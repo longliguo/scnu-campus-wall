@@ -1,0 +1,15 @@
+**/target/
+.idea/
+*.iml
+
+# Local planning files
+/.planning/
+
+# Local configuration
+.env
+.env.local
+.env.*.local
+
+# JVM crash reports
+hs_err_pid*.log
+replay_pid*.log

@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <groupId>edu.scnu</groupId>
+        <artifactId>scnu-campus-wall</artifactId>
+        <version>1.0.0-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>scnu-campus-wall-trigger</artifactId>
+
+    <dependencies>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-web</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.alibaba</groupId>
+            <artifactId>fastjson</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-tx</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.commons</groupId>
+            <artifactId>commons-lang3</artifactId>
+        </dependency>
+
+        <!-- 系统模块 -->
+        <dependency>
+            <groupId>edu.scnu</groupId>
+            <artifactId>scnu-campus-wall-api</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>edu.scnu</groupId>
+            <artifactId>scnu-campus-wall-types</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>edu.scnu</groupId>
+            <artifactId>scnu-campus-wall-domain</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>edu.scnu</groupId>
+            <artifactId>scnu-campus-wall-case</artifactId>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <finalName>scnu-campus-wall-trigger</finalName>
+    </build>
+
+</project>
