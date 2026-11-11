@@ -1,0 +1,72 @@
+<script setup lang="ts">
+import { shallowRef, watch } from 'vue'
+import { api } from '../api/community'
+import { session, showError } from '../api/client'
+import { useInboxSummary } from '../composables/useInboxSummary'
+import type { Category } from '../api/types'
+import { requireSession } from '../ui'
+import WallIcon from './WallIcon.vue'
+import CategorySheet from './CategorySheet.vue'
+
+const props = defineProps<{ active?: 'campus' | 'discover' | 'messages' | 'mine' }>()
+const tabs = [
+  { key: 'campus', label: '校园' },
+  { key: 'discover', label: '发现' },
+  { key: 'publish', label: '发布' },
+  { key: 'messages', label: '消息' },
+  { key: 'mine', label: '我的' },
+]
+const categories = shallowRef<Category[]>([])
+const show = shallowRef(false)
+const loading = shallowRef(false)
+const { unreadCount, refresh } = useInboxSummary()
+watch(session, () => { void refresh().catch(() => {}) }, { immediate: true })
+
+async function select(key: string) {
+  if (key === props.active) return
+  if (key !== 'publish') {
+    uni.reLaunch({ url: `/pages/${key}/index` })
+    return
+  }
+  if (!requireSession() || loading.value) return
+  show.value = true
+  if (categories.value.length) return
+  loading.value = true
+  try { categories.value = await api.categories() }
+  catch (error) { show.value = false; showError(error) }
+  finally { loading.value = false }
+}
+
+function publish(category: string) {
+  show.value = false
+  uni.navigateTo({ url: `/pages/publish/index?category=${category}` })
+}
+</script>
+
+<template>
+  <view class="wall-fixed nav">
+    <button v-for="tab in tabs" :key="tab.key" class="nav-item"
+      :class="{ current: tab.key === active, publish: tab.key === 'publish' }"
+      :aria-label="tab.label" @tap="select(tab.key)">
+      <view v-if="tab.key === 'publish'" class="plus"><WallIcon name="plus" /></view>
+      <template v-else>
+        <WallIcon class="nav-icon" :name="tab.key + (tab.key === active ? '-active' : '')" />
+        <text>{{ tab.label }}</text>
+        <text v-if="tab.key === 'messages' && unreadCount" class="nav-badge">{{ unreadCount }}</text>
+      </template>
+    </button>
+  </view>
+  <CategorySheet v-if="show" title="选择发布的分类" :categories="categories" :loading="loading"
+    @select="publish" @close="show = false" />
+</template>
+
+<style scoped>
+.nav { bottom: 0; z-index: 10; display: grid; grid-template-columns: repeat(5, 1fr); background: #fff; border-top: 1rpx solid #efefef; padding: 10rpx 0 calc(12rpx + env(safe-area-inset-bottom)); }
+.nav-item { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5rpx; height: 88rpx; padding: 0; border-radius: 0; color: #6c6c6c; background: transparent; font-size: 21rpx; }
+.nav-badge { position: absolute; left: calc(50% + 16rpx); top: 0; min-width: 29rpx; padding: 1rpx 5rpx; border-radius: 20rpx; color: #fff; background: #f42e24; font-size: 19rpx; }
+.current { color: #367ccd; }
+.nav-icon { width: 48rpx; height: 44rpx; }
+.publish { justify-content: flex-start; overflow: visible; }
+.plus { display: flex; align-items: center; justify-content: center; width: 72rpx; height: 72rpx; margin-top: -14rpx; border-radius: 50%; background: #3b83e5; box-shadow: 0 0 0 7rpx #fff; }
+.plus .wall-icon { width: 45rpx; height: 45rpx; }
+</style>

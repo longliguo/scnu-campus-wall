@@ -1,6 +1,8 @@
 spring:
   application:
     name: scnu-campus-wall
+  profiles:
+    default: local
   autoconfigure:
     # Enable datasource auto-configuration when persistence is introduced.
     exclude: org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration

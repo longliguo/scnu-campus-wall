@@ -1,0 +1,37 @@
+package edu.scnu.campuswall.trigger.http;
+
+import edu.scnu.campuswall.api.dto.PageResponseDTO;
+import edu.scnu.campuswall.api.dto.PostDTO;
+import edu.scnu.campuswall.domain.community.model.PageVO;
+import edu.scnu.campuswall.domain.post.model.aggregate.PostAggregate;
+import edu.scnu.campuswall.domain.post.service.InteractionService;
+import edu.scnu.campuswall.domain.profile.service.ProfileService;
+import org.springframework.context.annotation.Profile;
+import org.springframework.stereotype.Component;
+
+@Component
+@Profile("local")
+public class PostResponseMapper {
+    private final ProfileService profiles;
+    private final InteractionService interactions;
+
+    public PostResponseMapper(ProfileService profiles, InteractionService interactions) {
+        this.profiles = profiles;
+        this.interactions = interactions;
+    }
+
+    PageResponseDTO<PostDTO> page(PageVO<PostAggregate> source, String viewer) {
+        return new PageResponseDTO<>(source.items().stream().map(post -> dto(post, viewer, false)).toList(),
+                source.hasMore());
+    }
+
+    PostDTO dto(PostAggregate post, String viewer, boolean detail) {
+        var author = "campus".equals(post.authorId()) ? null : profiles.get(post.authorId());
+        var reaction = interactions.status(post.id(), viewer);
+        return new PostDTO(post.id(), post.authorId(), author == null ? "校园墙" : author.nickname(),
+                author == null ? "" : author.avatar(), post.category().code(), post.category().label(), post.content(),
+                post.images(), post.contactType(), detail && viewer != null ? post.contactAccount() : "",
+                post.pinned(), post.createdAt(), post.views(), reaction.likes(), reaction.comments(),
+                reaction.liked(), reaction.favorited());
+    }
+}

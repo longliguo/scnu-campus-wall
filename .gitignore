@@ -13,3 +13,10 @@
 # JVM crash reports
 hs_err_pid*.log
 replay_pid*.log
+
+# Mini program
+/miniprogram/node_modules/
+/miniprogram/dist/
+/miniprogram/unpackage/
+/miniprogram/project.private.config.json
+/miniprogram/vite.config.ts.timestamp-*.mjs
