@@ -3,7 +3,7 @@ import { shallowRef } from 'vue'
 import { api } from '../api/community'
 import { showError, upload } from '../api/client'
 
-const props = defineProps<{ postId: number; quote?: { id: number; author: string; content: string } }>()
+const props = defineProps<{ postId: string; quote?: { id: string; author: string; content: string } }>()
 const emit = defineEmits<{ close: []; sent: [] }>()
 const content = shallowRef('')
 const image = shallowRef('')

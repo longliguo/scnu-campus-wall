@@ -97,6 +97,7 @@ async function publish() {
       contactType: contactType.value, contactAccount: contactAccount.value,
     })
     uni.setStorageSync('campus-wall-category', category.value)
+    uni.setStorageSync('campus-wall-feed-dirty', true)
     uni.redirectTo({ url: `/pages/post/index?id=${post.id}` })
   } catch (error) { showError(error) }
   finally { saving.value = false }

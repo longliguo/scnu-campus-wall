@@ -8,15 +8,15 @@ import java.util.List;
 import java.util.Optional;
 
 public interface IInteractionRepository {
-    boolean setLike(long postId, String user, boolean active);
-    boolean setFavorite(long postId, String user, boolean active);
-    InteractionVO status(long postId, String user);
-    List<Long> favoritePosts(String user);
-    List<CommentEntity> comments(long postId);
-    Optional<CommentEntity> findComment(long id);
-    boolean setCommentLike(long commentId, String user, boolean active);
-    CommentReactionVO commentReaction(long commentId, String user);
-    CommentEntity addComment(long postId, String user, Long parentId, String content, List<String> images);
-    boolean report(long postId, String user, String type, String reason, List<String> images);
+    boolean setLike(String postId, String user, boolean active);
+    boolean setFavorite(String postId, String user, boolean active);
+    InteractionVO status(String postId, String user);
+    List<String> favoritePosts(String user);
+    List<CommentEntity> comments(String postId);
+    Optional<CommentEntity> findComment(String id);
+    boolean setCommentLike(String commentId, String user, boolean active);
+    CommentReactionVO commentReaction(String commentId, String user);
+    CommentEntity addComment(String postId, String user, String parentId, String replyToId, String content, List<String> images);
+    boolean report(String postId, String user, String type, String reason, List<String> images);
     void feedback(String user, String content);
 }

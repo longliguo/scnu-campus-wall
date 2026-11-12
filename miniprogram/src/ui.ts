@@ -2,16 +2,6 @@ import { session } from './api/client'
 
 const notificationKey = 'campus-wall-notifications-enabled'
 
-export function noticesReadThrough(user: string, type: 'like' | 'comment') {
-  const key = 'campus-wall-notices-read-' + user
-  return Math.max(Number(uni.getStorageSync(key + '-' + type)) || 0, Number(uni.getStorageSync(key)) || 0)
-}
-
-export function markNoticesRead(user: string, type: 'like' | 'comment', through: number) {
-  uni.setStorageSync('campus-wall-notices-read-' + user + '-' + type, Math.max(noticesReadThrough(user, type), through))
-  uni.$emit('campus-wall-notices-read')
-}
-
 export function notificationEnabled() {
   return uni.getStorageSync(notificationKey) === true
 }
@@ -32,10 +22,11 @@ export function openNotificationSettings(onEnabled: () => void) {
 export function clearBrowseCache() {
   uni.removeStorageSync('campus-wall-search')
   uni.removeStorageSync('campus-wall-category')
+  uni.setStorageSync('campus-wall-feed-dirty', true)
   uni.showToast({ title: '已清理搜索与分类记录', icon: 'none' })
 }
 
-export function openPost(id: number, commentId?: number | null) {
+export function openPost(id: string, commentId?: string | null) {
   const suffix = commentId ? `&commentId=${commentId}` : ''
   uni.navigateTo({ url: `/pages/post/index?id=${id}${suffix}` })
 }

@@ -6,7 +6,7 @@ import Avatar from './Avatar.vue'
 import WallIcon from './WallIcon.vue'
 
 defineProps<{ post: Post; removable?: boolean; removing?: boolean }>()
-defineEmits<{ open: [id: number]; remove: [id: number] }>()
+defineEmits<{ open: [id: string]; remove: [id: string] }>()
 </script>
 
 <template>

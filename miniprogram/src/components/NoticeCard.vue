@@ -22,7 +22,7 @@ defineEmits<{ reply: [notice: Notice] }>()
       </button>
     </view>
     <text v-if="notice.type === 'comment'" class="notice-content">{{ notice.content }}</text>
-    <button class="original row" :disabled="notice.postAvailable === false" @tap="openPost(notice.postId, notice.commentId)">
+    <button class="original row" :disabled="notice.postAvailable === false" @tap="notice.postId && openPost(notice.postId, notice.commentId)">
       <text class="original-tag">{{ notice.type === 'like' && notice.commentId ? '原评论' : '原贴' }}</text>
       <text class="original-preview">{{ notice.type === 'like' && notice.commentId && notice.postAvailable !== false ? notice.content : notice.postPreview }}</text>
     </button>

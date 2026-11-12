@@ -2,12 +2,14 @@ import { shallowRef } from 'vue'
 import { message } from '../api/client'
 import { mergePage, type Page } from '../api/protocol'
 
-export function usePagedList<T extends { id: number }>(fetchPage: (page: number) => Promise<Page<T>>) {
-  const items = shallowRef<T[]>([])
-  const hasMore = shallowRef(false)
+export type ListSnapshot<T> = { items: T[]; hasMore: boolean; page: number }
+
+export function usePagedList<T extends { id: string | number }>(fetchPage: (page: number) => Promise<Page<T>>, initial?: ListSnapshot<T>) {
+  const items = shallowRef<T[]>(initial?.items ?? [])
+  const hasMore = shallowRef(initial?.hasMore ?? false)
   const loading = shallowRef(false)
   const error = shallowRef('')
-  let page = 0
+  let page = initial?.page ?? 0
   let generation = 0
 
   function clear() {
@@ -39,5 +41,6 @@ export function usePagedList<T extends { id: number }>(fetchPage: (page: number)
     }
   }
 
-  return { items, hasMore, loading, error, clear, load }
+  const snapshot = (): ListSnapshot<T> => ({ items: items.value, hasMore: hasMore.value, page })
+  return { snapshot, items, hasMore, loading, error, clear, load }
 }

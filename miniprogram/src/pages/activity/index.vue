@@ -10,7 +10,7 @@ import ListState from '../../components/ListState.vue'
 import WallEmpty from '../../components/WallEmpty.vue'
 
 const kind = shallowRef<'posts' | 'favorites'>('posts')
-const removing = shallowRef(0)
+const removing = shallowRef('')
 const { items, loading, error, hasMore, load } = usePagedList(page => api.activity(kind.value, page))
 
 onLoad(query => {
@@ -21,7 +21,7 @@ onShow(() => { void load() })
 onPullDownRefresh(async () => { await load(); uni.stopPullDownRefresh() })
 onReachBottom(() => { void load(false) })
 
-function confirmRemove(id: number) {
+function confirmRemove(id: string) {
   if (removing.value) return
   uni.showModal({
     title: '删除帖子',
@@ -30,9 +30,9 @@ function confirmRemove(id: number) {
     success: async result => {
       if (!result.confirm || removing.value) return
       removing.value = id
-      try { await api.removePost(id); await load() }
+      try { await api.removePost(id); uni.setStorageSync('campus-wall-feed-dirty', true); await load() }
       catch (error) { showError(error) }
-      finally { removing.value = 0 }
+      finally { removing.value = '' }
     },
   })
 }

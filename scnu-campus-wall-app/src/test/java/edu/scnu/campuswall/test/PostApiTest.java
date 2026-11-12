@@ -25,9 +25,11 @@ class PostApiTest {
                     multipart("image/png", png), 200).path("url").asText();
             String payload = "{\"category\":\"life\",\"content\":\"联调蓝花楹\",\"images\":[\"" + image + "\"]}";
             api.call("POST", "/posts", second, payload, 403);
-            long id = api.call("POST", "/posts", first, payload, 201).path("id").asLong();
+            String id = api.call("POST", "/posts", first, payload, 201).path("id").asText();
+            assertEquals(4, java.util.UUID.fromString(id).version());
+            api.call("GET", "/posts/1", null, null, 404);
             var page = api.call("GET", "/posts?category=life&q=%E8%93%9D%E8%8A%B1%E6%A5%B9", null, null, 200);
-            assertEquals(id, page.path("items").get(0).path("id").asLong());
+            assertEquals(id, page.path("items").get(0).path("id").asText());
             assertFalse(page.path("hasMore").asBoolean());
             assertEquals(1, api.call("GET", "/me/posts", first, null, 200).path("items").size());
             assertEquals(0, api.call("GET", "/me/posts", second, null, 200).path("items").size());

@@ -12,7 +12,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.UnaryOperator;
 
 @Repository
-@Profile("local")
+@Profile("test-memory")
 public class LocalProfileRepository implements IProfileRepository {
     private final Map<String, ProfileEntity> profiles = new ConcurrentHashMap<>(Map.of(
             "student-a", new ProfileEntity("student-a", "南海同学 A", "", "unverified", ""),

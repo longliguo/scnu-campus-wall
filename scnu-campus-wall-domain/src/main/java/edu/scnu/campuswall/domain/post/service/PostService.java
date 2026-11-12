@@ -9,15 +9,14 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.UUID;
 
 @Service
-@Profile("local")
+@Profile({"local", "test-memory"})
 public class PostService {
-    private static final Comparator<PostAggregate> NEWEST = Comparator.comparingLong(PostAggregate::id).reversed();
     private final IPostRepository posts;
     private final MediaService media;
 
@@ -40,46 +39,35 @@ public class PostService {
         String type = contactType == null ? "" : contactType.strip();
         String account = contactAccount == null ? "" : contactAccount.strip();
         if (!validContact(type, account)) throw CommunityException.invalid("请输入有效的微信或 QQ 联系方式");
-        var post = new PostAggregate(posts.nextId(), user, selected, content,
-                attachments, type, account, false, Instant.now(), 0, false);
-        posts.save(post);
-        return post;
+        return posts.insert(new PostAggregate(UUID.randomUUID().toString(), user, selected, content,
+                attachments, type, account, false, 0, Instant.now(), 0, false));
     }
 
     public PageVO<PostAggregate> list(String category, String keyword, String author, int page, int size) {
         CategoryEnumVO selected = category == null || category.isBlank() ? null : CategoryEnumVO.of(category);
         String query = keyword == null ? "" : keyword.strip().toLowerCase(Locale.ROOT);
-        return PageVO.slice(posts.findAll().stream()
-                .filter(post -> !post.removed())
-                .filter(post -> selected == null || selected == post.category())
-                .filter(post -> author == null || author.equals(post.authorId()))
-                .filter(post -> post.content().toLowerCase(Locale.ROOT).contains(query))
-                .sorted(Comparator.comparing(PostAggregate::pinned).reversed().thenComparing(NEWEST))
-                .toList(), page, size);
+        return posts.list(selected, query, author, page, size);
     }
 
     public PageVO<PostAggregate> hot(int page, int size) {
-        return PageVO.slice(posts.findAll().stream()
-                .filter(post -> !post.removed())
-                .sorted(Comparator.comparingLong(PostAggregate::views).reversed().thenComparing(NEWEST))
-                .toList(), page, size);
+        return posts.hot(page, size);
     }
 
-    public PostAggregate get(long id) {
+    public PostAggregate get(String id) {
         return find(id).orElseThrow(() -> CommunityException.missing("帖子不存在"));
     }
 
-    public Optional<PostAggregate> find(long id) {
+    public Optional<PostAggregate> find(String id) {
         return posts.find(id).filter(post -> !post.removed());
     }
 
-    public PostAggregate view(long id) {
+    public PostAggregate view(String id) {
         return posts.update(id, post -> post.removed() ? post : post.viewed())
                 .filter(post -> !post.removed())
                 .orElseThrow(() -> CommunityException.missing("帖子不存在"));
     }
 
-    public void remove(long id, String user) {
+    public void remove(String id, String user) {
         posts.update(id, post -> post.remove(user))
                 .orElseThrow(() -> CommunityException.missing("帖子不存在"));
     }

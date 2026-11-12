@@ -15,7 +15,7 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 @Service
-@Profile("local")
+@Profile({"local", "test-memory"})
 public class InteractionService {
     private final IInteractionRepository interactions;
     private final MediaService media;
@@ -29,7 +29,7 @@ public class InteractionService {
 
     public record AddedComment(CommentEntity comment, String replyTo) {}
 
-    public AddedComment comment(long postId, String user, Long parentId, String content, List<String> images) {
+    public AddedComment comment(String postId, String user, String parentId, String content, List<String> images) {
         List<String> attachments = images == null ? List.of() : images;
         if (attachments.size() > 1) throw CommunityException.invalid("每条评论最多添加一张图片");
         String body = content == null ? "" : content.strip();
@@ -38,21 +38,22 @@ public class InteractionService {
         }
         attachments.forEach(url -> media.requireOwner(url, user));
         CommentEntity parent = parentId == null ? null : interactions.findComment(parentId)
-                .filter(item -> item.postId() == postId)
+                .filter(item -> postId.equals(item.postId()))
                 .orElseThrow(() -> CommunityException.invalid("回复目标不属于当前帖子"));
-        Long threadId = parent == null ? null : (parent.parentId() == null ? parentId : parent.parentId());
-        return new AddedComment(interactions.addComment(postId, user, threadId, body, attachments),
+        String threadId = parent == null ? null : (parent.parentId() == null ? parentId : parent.parentId());
+        return new AddedComment(interactions.addComment(postId, user, threadId, parentId, body, attachments),
                 parent == null ? null : parent.authorId());
     }
 
-    public PageVO<CommentThread> list(long postId, String sort, int page, int size) {
+    public PageVO<CommentThread> list(String postId, String sort, int page, int size) {
         if (!"time".equals(sort) && !"heat".equals(sort)) {
             throw CommunityException.invalid("请选择有效的评论排序");
         }
         List<CommentEntity> all = interactions.comments(postId);
-        Map<Long, List<CommentEntity>> replies = all.stream().filter(item -> item.parentId() != null)
+        Map<String, List<CommentEntity>> replies = all.stream().filter(item -> item.parentId() != null)
                 .collect(Collectors.groupingBy(CommentEntity::parentId));
-        Comparator<CommentThread> newest = Comparator.comparingLong((CommentThread item) -> item.root().id()).reversed();
+        Comparator<CommentThread> newest = Comparator.comparing((CommentThread item) -> item.root().createdAt()).reversed()
+                .thenComparing(item -> item.root().id(), Comparator.reverseOrder());
         Comparator<CommentThread> order = "heat".equals(sort)
                 ? Comparator.comparingInt(CommentThread::heat).reversed().thenComparing(newest)
                 : newest;
@@ -64,36 +65,36 @@ public class InteractionService {
                 .sorted(order).toList(), page, size);
     }
 
-    public boolean like(long postId, String user, boolean active) {
+    public boolean like(String postId, String user, boolean active) {
         return interactions.setLike(postId, user, active);
     }
 
-    public CommentEntity requireComment(long postId, long commentId) {
-        return interactions.findComment(commentId).filter(comment -> comment.postId() == postId)
+    public CommentEntity requireComment(String postId, String commentId) {
+        return interactions.findComment(commentId).filter(comment -> postId.equals(comment.postId()))
                 .orElseThrow(() -> CommunityException.missing("评论不存在"));
     }
 
-    public boolean likeComment(long commentId, String user, boolean active) {
+    public boolean likeComment(String commentId, String user, boolean active) {
         return interactions.setCommentLike(commentId, user, active);
     }
 
-    public CommentReactionVO commentReaction(long commentId, String user) {
+    public CommentReactionVO commentReaction(String commentId, String user) {
         return interactions.commentReaction(commentId, user);
     }
 
-    public void favorite(long postId, String user, boolean active) {
+    public void favorite(String postId, String user, boolean active) {
         interactions.setFavorite(postId, user, active);
     }
 
-    public InteractionVO status(long postId, String user) {
+    public InteractionVO status(String postId, String user) {
         return interactions.status(postId, user);
     }
 
-    public List<Long> favorites(String user) {
+    public List<String> favorites(String user) {
         return interactions.favoritePosts(user);
     }
 
-    public boolean report(long postId, String user, String type, String reason, List<String> images) {
+    public boolean report(String postId, String user, String type, String reason, List<String> images) {
         String category = type == null ? "其他原因" : requireText(type, 30, "举报类型");
         String description = requireText(reason, 200, "举报描述");
         List<String> evidence = images == null ? List.of() : images;

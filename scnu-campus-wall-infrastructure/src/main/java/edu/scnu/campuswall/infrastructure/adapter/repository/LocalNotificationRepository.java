@@ -13,28 +13,43 @@ import java.util.Map;
 import java.util.Objects;
 
 @Repository
-@Profile("local")
+@Profile("test-memory")
 public class LocalNotificationRepository implements INotificationRepository {
     private final Map<String, List<NotificationEntity>> inboxes = new HashMap<>();
-    private long id;
+    private final java.util.Set<String> read = new java.util.HashSet<>();
 
     @Override
-    public synchronized NotificationEntity add(String recipient, String actor, String type, long postId,
-                                               Long commentId, String content) {
-        var notification = new NotificationEntity(++id, recipient, actor, type, postId, commentId, content, Instant.now());
+    public synchronized NotificationEntity add(String recipient, String actor, String type, String postId,
+                                               String commentId, String content) {
+        var notification = new NotificationEntity(java.util.UUID.randomUUID().toString(), recipient, actor, type, postId, commentId, content, Instant.now());
         inboxes.computeIfAbsent(recipient, key -> new ArrayList<>()).add(notification);
         return notification;
     }
 
     @Override
-    public synchronized void removeLike(String recipient, String actor, long postId, Long commentId) {
+    public synchronized void removeLike(String recipient, String actor, String postId, String commentId) {
         var inbox = inboxes.get(recipient);
         if (inbox != null) inbox.removeIf(item -> "like".equals(item.type())
-                && item.postId() == postId && Objects.equals(item.commentId(), commentId) && item.actor().equals(actor));
+                && postId.equals(item.postId()) && Objects.equals(item.commentId(), commentId) && item.actor().equals(actor));
     }
 
     @Override
-    public synchronized List<NotificationEntity> findByRecipient(String recipient) {
-        return List.copyOf(inboxes.getOrDefault(recipient, List.of()));
+    public synchronized List<NotificationEntity> findByRecipient(String recipient, String type, boolean unreadOnly) {
+        return inboxes.getOrDefault(recipient, List.of()).stream()
+                .filter(event -> type.equals(event.type()))
+                .filter(event -> !unreadOnly || !read.contains(event.id())).toList();
+    }
+
+    @Override
+    public synchronized void markRead(String recipient, String type, String throughId) {
+        var inbox = inboxes.getOrDefault(recipient, List.of());
+        var anchor = inbox.stream().filter(event -> event.id().equals(throughId) && event.type().equals(type))
+                .findFirst().orElse(null);
+        var order = java.util.Comparator.comparing(NotificationEntity::createdAt).thenComparing(NotificationEntity::id);
+        for (var event : inbox) {
+            if ((type == null || type.equals(event.type())) && (throughId == null || (anchor != null && order.compare(event, anchor) <= 0))) {
+                read.add(event.id());
+            }
+        }
     }
 }

@@ -2,5 +2,5 @@ package edu.scnu.campuswall.domain.notification.model.entity;
 
 import java.time.Instant;
 
-public record NotificationEntity(long id, String recipient, String actor, String type, long postId,
-                                 Long commentId, String content, Instant createdAt) {}
+public record NotificationEntity(String id, String recipient, String actor, String type, String postId,
+                                 String commentId, String content, Instant createdAt) {}

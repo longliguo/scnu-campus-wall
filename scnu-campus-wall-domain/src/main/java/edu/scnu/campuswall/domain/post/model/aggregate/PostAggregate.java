@@ -6,16 +6,16 @@ import edu.scnu.campuswall.domain.post.model.valobj.CategoryEnumVO;
 import java.time.Instant;
 import java.util.List;
 
-public record PostAggregate(long id, String authorId, CategoryEnumVO category, String content,
+public record PostAggregate(String id, String authorId, CategoryEnumVO category, String content,
                             List<String> images, String contactType, String contactAccount,
-                            boolean pinned, Instant createdAt, long views, boolean removed) {
+                            boolean pinned, long pinOrder, Instant createdAt, long views, boolean removed) {
     public PostAggregate {
         images = List.copyOf(images);
     }
 
     public PostAggregate viewed() {
         return new PostAggregate(id, authorId, category, content, images, contactType, contactAccount,
-                pinned, createdAt, views + 1, removed);
+                pinned, pinOrder, createdAt, views + 1, removed);
     }
 
     public PostAggregate remove(String user) {
@@ -24,6 +24,6 @@ public record PostAggregate(long id, String authorId, CategoryEnumVO category, S
         }
         if (removed) return this;
         return new PostAggregate(id, authorId, category, content, images, contactType, contactAccount,
-                pinned, createdAt, views, true);
+                pinned, pinOrder, createdAt, views, true);
     }
 }

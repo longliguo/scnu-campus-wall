@@ -17,7 +17,7 @@ class ApiTest {
     void servesCampusCategoriesWithoutAnExplicitProfile() {
         try (var context = new SpringApplicationBuilder(Application.class)
                 .properties("server.address=127.0.0.1", "server.port=0")
-                .run()) {
+                .run("--spring.profiles.default=test-memory")) {
             var webContext = assertInstanceOf(ServletWebServerApplicationContext.class, context);
             int port = webContext.getWebServer().getPort();
             assertTrue(port > 0);

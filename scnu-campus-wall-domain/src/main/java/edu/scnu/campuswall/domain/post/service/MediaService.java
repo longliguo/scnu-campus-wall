@@ -13,7 +13,7 @@ import java.util.Locale;
 import java.util.UUID;
 
 @Service
-@Profile("local")
+@Profile({"local", "test-memory"})
 public class MediaService {
     public static final String PATH = "/api/v1/media/";
     private final IMediaRepository media;
@@ -38,7 +38,9 @@ public class MediaService {
 
     public void requireOwner(String url, String user) {
         if (url == null || !url.startsWith(PATH)) throw CommunityException.invalid("图片必须先上传");
-        if (!get(url.substring(PATH.length())).owner().equals(user)) {
+        var owner = media.findOwner(url.substring(PATH.length()))
+                .orElseThrow(() -> CommunityException.missing("图片不存在"));
+        if (!owner.equals(user)) {
             throw new CommunityException(CommunityException.Kind.FORBIDDEN, "请使用自己上传的图片");
         }
     }

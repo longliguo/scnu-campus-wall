@@ -2,14 +2,16 @@ package edu.scnu.campuswall.domain.post.adapter.repository;
 
 import edu.scnu.campuswall.domain.post.model.aggregate.PostAggregate;
 
-import java.util.List;
+import edu.scnu.campuswall.domain.community.model.PageVO;
+import edu.scnu.campuswall.domain.post.model.valobj.CategoryEnumVO;
+
 import java.util.Optional;
 import java.util.function.UnaryOperator;
 
 public interface IPostRepository {
-    long nextId();
-    void save(PostAggregate post);
-    List<PostAggregate> findAll();
-    Optional<PostAggregate> find(long id);
-    Optional<PostAggregate> update(long id, UnaryOperator<PostAggregate> change);
+    PostAggregate insert(PostAggregate post);
+    PageVO<PostAggregate> list(CategoryEnumVO category, String keyword, String author, int page, int size);
+    PageVO<PostAggregate> hot(int page, int size);
+    Optional<PostAggregate> find(String id);
+    Optional<PostAggregate> update(String id, UnaryOperator<PostAggregate> change);
 }

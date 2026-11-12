@@ -21,7 +21,7 @@ final class ApiClient implements AutoCloseable {
     ApiClient(boolean dev) {
         context = (ServletWebServerApplicationContext) new SpringApplicationBuilder(Application.class)
                 .properties("server.port=0", "server.address=127.0.0.1", "spring.main.banner-mode=off",
-                        "spring.profiles.active=" + (dev ? "local" : "default")).run();
+                        "spring.profiles.active=" + (dev ? "test-memory" : "default")).run();
     }
 
     JsonNode call(String method, String path, String token, String body, int status) throws Exception {

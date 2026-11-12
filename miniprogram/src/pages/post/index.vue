@@ -12,7 +12,7 @@ import CommentComposer from '../../components/CommentComposer.vue'
 import WallEmpty from '../../components/WallEmpty.vue'
 import WallIcon from '../../components/WallIcon.vue'
 
-const id = shallowRef(0)
+const id = shallowRef('')
 const post = shallowRef<Post>()
 const postError = shallowRef('')
 const postLoading = shallowRef(false)
@@ -20,7 +20,9 @@ const sort = shallowRef<'heat' | 'time'>('heat')
 const composing = shallowRef(false)
 const reply = shallowRef<Comment>()
 const busy = shallowRef(false)
-const voting = shallowRef(0)
+const voting = shallowRef('')
+const expandedThreads = shallowRef<string[]>([])
+const replyPreviewSize = 3
 const { items, error, loading, hasMore, clear, load } = usePagedList(page => api.comments(id.value, sort.value, page))
 
 async function refresh() {
@@ -47,7 +49,7 @@ async function toggle(kind: 'like' | 'favorite') {
   busy.value = true
   try {
     const status = await api.toggle(id.value, kind, kind === 'like' ? !post.value.liked : !post.value.favorited)
-    post.value = { ...post.value, ...status }
+    updatePost({ ...post.value, ...status })
   } catch (cause) { showError(cause) }
   finally { busy.value = false }
 }
@@ -60,8 +62,23 @@ function compose(comment?: Comment) {
 
 async function commentSent() {
   composing.value = false
-  if (post.value) post.value = { ...post.value, comments: post.value.comments + 1 }
+  if (post.value) updatePost({ ...post.value, comments: post.value.comments + 1 })
   await load()
+}
+
+function updatePost(updated: Post) {
+  post.value = updated
+  uni.$emit('campus-wall-post-reaction', updated)
+}
+
+function setThreadExpanded(thread: string, expanded: boolean) {
+  expandedThreads.value = expanded
+    ? [...new Set([...expandedThreads.value, thread])]
+    : expandedThreads.value.filter(item => item !== thread)
+}
+
+function visibleReplies(thread: Comment) {
+  return expandedThreads.value.includes(thread.id) ? thread.replies : thread.replies.slice(0, replyPreviewSize)
 }
 
 function report() {
@@ -76,10 +93,11 @@ async function vote(comment: Comment) {
     const reaction = await api.likeComment(id.value, comment.id, !comment.liked)
     items.value = items.value.map(root => {
       if (root.id === comment.id) return { ...root, ...reaction }
+      if (!root.replies.some(item => item.id === comment.id)) return root
       return { ...root, replies: root.replies.map(item => item.id === comment.id ? { ...item, ...reaction } : item) }
     })
   } catch (cause) { showError(cause) }
-  finally { voting.value = 0 }
+  finally { voting.value = '' }
 }
 
 function preview(index: number) {
@@ -106,14 +124,15 @@ function share() {
 }
 
 onLoad(async options => {
-  const value = Number(options?.id)
-  id.value = Number.isSafeInteger(value) && value > 0 ? value : 0
+  id.value = String(options?.id || '')
   await refresh()
-  const target = Number(options?.commentId)
-  if (!Number.isSafeInteger(target) || target <= 0) return
+  const target = String(options?.commentId || '')
+  if (!target) return
   const containsTarget = () => items.value.some(item => item.id === target || item.replies.some(child => child.id === target))
   while (hasMore.value && !loading.value && !error.value && !containsTarget()) await load(false)
   if (containsTarget()) {
+    const thread = items.value.find(item => item.replies.some(child => child.id === target))
+    if (thread) setThreadExpanded(thread.id, true)
     await nextTick()
     uni.pageScrollTo({ selector: '#comment-' + target, duration: 250 })
   }
@@ -170,27 +189,47 @@ onShareAppMessage(() => ({ title: post.value?.content.slice(0, 48) || '南海华
         <view v-for="comment in items" :id="'comment-' + comment.id" :key="comment.id" class="comment-row">
           <Avatar :name="comment.author" :path="comment.avatar" />
           <view class="comment-main">
-            <text class="comment-author">{{ comment.author }}</text>
+            <view class="comment-byline">
+              <text class="comment-author">{{ comment.author }}</text>
+              <text v-if="comment.postAuthor" class="owner-mark">楼主</text>
+            </view>
             <text class="body-copy comment-copy">{{ comment.content }}</text>
             <image v-for="path in comment.images || []" :key="path" :src="imageUrl(path)" class="comment-image" mode="aspectFill" @tap="previewComment(path)" />
             <view class="row comment-meta">
               <text>{{ displayTime(comment.createdAt) }}</text><button class="reply" @tap="compose(comment)">回复</button>
-              <button class="comment-like row" :class="{ liked: comment.liked }" :disabled="!!voting"
+              <button class="comment-like row" :class="{ liked: comment.liked }"
                 :aria-label="comment.liked ? '取消评论点赞' : '点赞评论'" @tap="vote(comment)">
-                <WallIcon :name="comment.liked ? 'like-active' : 'like'" />{{ comment.likes || 0 }}
+                <WallIcon :name="comment.liked ? 'like-active' : 'like'" /><text v-if="comment.likes">{{ comment.likes }}</text>
               </button>
             </view>
-            <view v-for="item in comment.replies" :id="'comment-' + item.id" :key="item.id" class="nested">
-              <text class="comment-author">{{ item.author }}</text>
+            <view v-if="comment.replies.length" class="reply-panel">
+              <view v-for="item in visibleReplies(comment)" :id="'comment-' + item.id" :key="item.id" class="nested">
+                <Avatar :name="item.author" :path="item.avatar" />
+                <view class="comment-main">
+                  <view class="comment-byline">
+                    <text class="comment-author">{{ item.author }}</text>
+                    <text v-if="item.postAuthor" class="owner-mark">楼主</text>
+                    <template v-if="item.replyToAuthor">
+                      <text class="reply-arrow" aria-hidden="true">▸</text>
+                      <text class="comment-author">{{ item.replyToAuthor }}</text>
+                      <text v-if="item.replyToPostAuthor" class="owner-mark">楼主</text>
+                    </template>
+                  </view>
               <text class="body-copy comment-copy">{{ item.content }}</text>
               <image v-for="path in item.images || []" :key="path" :src="imageUrl(path)" class="comment-image" mode="aspectFill" @tap="previewComment(path)" />
               <view class="row comment-meta">
                 <text>{{ displayTime(item.createdAt) }}</text><button class="reply" @tap="compose(item)">回复</button>
-                <button class="comment-like row" :class="{ liked: item.liked }" :disabled="!!voting"
+                <button class="comment-like row" :class="{ liked: item.liked }"
                   :aria-label="item.liked ? '取消评论点赞' : '点赞评论'" @tap="vote(item)">
-                  <WallIcon :name="item.liked ? 'like-active' : 'like'" />{{ item.likes || 0 }}
+                  <WallIcon :name="item.liked ? 'like-active' : 'like'" /><text v-if="item.likes">{{ item.likes }}</text>
                 </button>
               </view>
+                </view>
+              </view>
+              <button v-if="comment.replies.length > replyPreviewSize" class="thread-toggle"
+                @tap="setThreadExpanded(comment.id, !expandedThreads.includes(comment.id))">
+                {{ expandedThreads.includes(comment.id) ? '收起 ⌃' : '展示剩余的 ' + (comment.replies.length - replyPreviewSize) + ' 条回复 ⌄' }}
+              </button>
             </view>
           </view>
         </view>
@@ -243,13 +282,20 @@ onShareAppMessage(() => ({ title: post.value?.content.slice(0, 48) || '南海华
 .comment-row { display: flex; align-items: flex-start; gap: 14rpx; margin: 16rpx 0 38rpx; }
 .comment-row > .avatar { width: 59rpx; height: 59rpx; }
 .comment-main { flex: 1; min-width: 0; }
-.comment-author { display: block; color: #717171; font-size: 24rpx; }
-.comment-copy { display: block; color: #111; font-size: 27rpx; }
-.comment-meta { color: #777; font-size: 22rpx; gap: 15rpx; }
+.comment-byline { display: flex; align-items: center; gap: 6rpx; min-width: 0; }
+.comment-author { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #888; font-size: 23rpx; }
+.owner-mark { flex: none; padding: 2rpx 5rpx; border-radius: 4rpx; background: #167cde; color: #fff; font-size: 16rpx; line-height: 1.25; }
+.reply-arrow { flex: none; color: #999; font-size: 20rpx; }
+.comment-copy { display: block; margin-top: 7rpx; color: #111; font-size: 28rpx; line-height: 1.45; }
+.comment-meta { color: #8c8c8c; font-size: 22rpx; gap: 14rpx; }
 .comment-image { width: 148rpx; height: 148rpx; margin: 8rpx 0; border-radius: 5rpx; }
-.nested { border-radius: 8rpx; background: #eaeaea; padding: 14rpx; margin: 9rpx 0; }
-.reply { padding: 9rpx 5rpx; background: transparent; color: #657485; font-size: 22rpx; }
-.comment-like { margin-left: auto; padding: 7rpx 8rpx; background: transparent; color: #777; font-size: 22rpx; gap: 4rpx; }
+.reply-panel { border-radius: 8rpx; background: #fff; padding: 18rpx 16rpx 8rpx; margin-top: 10rpx; }
+.nested { display: flex; align-items: flex-start; gap: 13rpx; padding-bottom: 15rpx; }
+.nested > .avatar { width: 41rpx; height: 41rpx; }
+.nested .comment-copy { font-size: 26rpx; }
+.thread-toggle { padding: 6rpx 0 12rpx 54rpx; background: transparent; color: #858585; font-size: 22rpx; }
+.reply { padding: 9rpx 5rpx; background: transparent; color: #858585; font-size: 22rpx; }
+.comment-like { margin-left: auto; min-width: 53rpx; min-height: 46rpx; justify-content: flex-end; padding: 7rpx 8rpx; background: transparent; color: #777; font-size: 22rpx; gap: 4rpx; }
 .comment-like .wall-icon { width: 26rpx; height: 26rpx; }
 .comment-like.liked { color: #347dd7; }
 .composer { bottom: 0; z-index: 9; background: #fff; border-top: 1rpx solid #eee; padding: 12rpx 22rpx calc(12rpx + env(safe-area-inset-bottom)); }

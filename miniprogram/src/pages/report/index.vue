@@ -10,7 +10,7 @@ import ListState from '../../components/ListState.vue'
 
 const reasons = ['其他原因', '广告营销', '侮辱谩骂', '垃圾信息', '诈骗', '骚扰', '色情暴力', '违法内容',
   '政治内容', '未成年人内容', '仇恨言论', '冒充他人']
-const id = shallowRef(0)
+const id = shallowRef('')
 const post = shallowRef<Post>()
 const type = shallowRef('')
 const reason = shallowRef('')
@@ -21,7 +21,7 @@ const error = shallowRef('')
 let returnTimer: ReturnType<typeof setTimeout> | undefined
 
 async function load() {
-  if (!Number.isSafeInteger(id.value) || id.value <= 0) { error.value = '帖子地址无效'; return }
+  if (!id.value) { error.value = '帖子地址无效'; return }
   error.value = ''
   loading.value = true
   try { post.value = await api.reportTarget(id.value) }
@@ -57,7 +57,7 @@ async function submit() {
 }
 
 onLoad(options => {
-  id.value = Number(options?.id)
+  id.value = String(options?.id || '')
   void load()
 })
 onUnload(() => { if (returnTimer) clearTimeout(returnTimer) })
@@ -76,7 +76,7 @@ onUnload(() => { if (returnTimer) clearTimeout(returnTimer) })
           </view>
         </view>
       </view>
-      <view class="report-card">
+      <view class="report-card reason-card">
         <text class="label"><text class="required">*</text> 举报类型</text>
         <view class="reason-list">
           <button v-for="item in reasons" :key="item" class="reason" :class="{ picked: type === item }"
@@ -118,9 +118,11 @@ onUnload(() => { if (returnTimer) clearTimeout(returnTimer) })
 .target-images image { width: 100%; height: 116rpx; }
 .label { display: block; color: #333; font-weight: 700; font-size: 26rpx; }
 .required { color: #ef4335; }
-.reason-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16rpx 19rpx; margin-top: 20rpx; }
-.reason { padding: 10rpx 0; min-height: 57rpx; border-radius: 6rpx; background: #f4f4f4; color: #595959; font-size: 24rpx; }
-.reason.picked { background: #356bea; color: #fff; }
+.reason-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18rpx; margin-top: 22rpx; }
+.reason-card { padding: 30rpx 19rpx; }
+.reason-card .label { color: #505050; font-size: 25rpx; }
+.reason { display: flex; justify-content: center; align-items: center; width: 100%; min-width: 0; height: 64rpx; margin: 0; padding: 0 8rpx; border-radius: 9rpx; background: #f3f3f3; color: #737373; font-size: 23rpx; line-height: 1.2; }
+.reason.picked { background: #eaf2ff; color: #316fc2; box-shadow: inset 0 0 0 2rpx #79a8e9; }
 .description { width: 100%; height: 162rpx; border: 1rpx solid #dedede; border-radius: 8rpx; padding: 15rpx 19rpx; margin: 16rpx 0 5rpx; font-size: 26rpx; }
 .limit { color: #777; font-size: 23rpx; }
 .evidence-list { margin-top: 22rpx; }

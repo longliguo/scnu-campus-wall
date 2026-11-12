@@ -3,7 +3,7 @@ import type { Post } from '../api/types'
 import { imageUrl } from '../api/client'
 
 defineProps<{ posts: Post[] }>()
-defineEmits<{ open: [id: number] }>()
+defineEmits<{ open: [id: string] }>()
 </script>
 
 <template>

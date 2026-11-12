@@ -7,31 +7,55 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Repository;
 
 import java.time.Instant;
+import edu.scnu.campuswall.domain.community.model.PageVO;
+
+import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.UnaryOperator;
 
 @Repository
-@Profile("local")
+@Profile("test-memory")
 public class LocalPostRepository implements IPostRepository {
-    private final ConcurrentHashMap<Long, PostAggregate> posts = new ConcurrentHashMap<>();
-    private final AtomicLong ids = new AtomicLong();
+    private final ConcurrentHashMap<String, PostAggregate> posts = new ConcurrentHashMap<>();
 
     public LocalPostRepository() {
-        save(new PostAggregate(nextId(), "campus", CategoryEnumVO.LIFE,
+        insert(new PostAggregate(java.util.UUID.randomUUID().toString(), "campus", CategoryEnumVO.LIFE,
                 "欢迎来到南海华师校园墙。分享校园生活、交换闲置，遇到问题也可以在这里求助。",
-                List.of(), "", "", true, Instant.now(), 0, false));
+                List.of(), "", "", true, 0, Instant.now(), 0, false));
     }
 
-    @Override public long nextId() { return ids.incrementAndGet(); }
-    @Override public void save(PostAggregate post) { posts.put(post.id(), post); }
-    @Override public List<PostAggregate> findAll() { return List.copyOf(posts.values()); }
-    @Override public Optional<PostAggregate> find(long id) { return Optional.ofNullable(posts.get(id)); }
+    @Override public PostAggregate insert(PostAggregate post) {
+        posts.put(post.id(), post);
+        return post;
+    }
+    @Override
+    public PageVO<PostAggregate> list(CategoryEnumVO category, String keyword, String author, int page, int size) {
+        return PageVO.slice(posts.values().stream().filter(post -> !post.removed())
+                .filter(post -> category == null || category == post.category())
+                .filter(post -> author == null || author.equals(post.authorId()))
+                .filter(post -> post.content().toLowerCase(Locale.ROOT).contains(keyword))
+                .sorted(Comparator.comparing(PostAggregate::pinned).reversed()
+                        .thenComparing(Comparator.comparingLong(PostAggregate::pinOrder).reversed())
+                        .thenComparing(PostAggregate::createdAt, Comparator.reverseOrder())
+                        .thenComparing(Comparator.comparing(PostAggregate::id).reversed()))
+                .toList(), page, size);
+    }
 
     @Override
-    public Optional<PostAggregate> update(long id, UnaryOperator<PostAggregate> change) {
+    public PageVO<PostAggregate> hot(int page, int size) {
+        return PageVO.slice(posts.values().stream().filter(post -> !post.removed())
+                .sorted(Comparator.comparingLong(PostAggregate::views).reversed()
+                        .thenComparing(PostAggregate::createdAt, Comparator.reverseOrder())
+                        .thenComparing(Comparator.comparing(PostAggregate::id).reversed()))
+                .toList(), page, size);
+    }
+    @Override public Optional<PostAggregate> find(String id) { return Optional.ofNullable(posts.get(id)); }
+
+    @Override
+    public Optional<PostAggregate> update(String id, UnaryOperator<PostAggregate> change) {
         return Optional.ofNullable(posts.computeIfPresent(id, (key, post) -> change.apply(post)));
     }
 }

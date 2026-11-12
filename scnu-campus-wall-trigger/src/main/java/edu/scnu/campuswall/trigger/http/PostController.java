@@ -19,7 +19,7 @@ import java.util.Arrays;
 import java.util.List;
 
 @RestController
-@Profile("local")
+@Profile({"local", "test-memory"})
 @RequestMapping("/api/v1")
 public class PostController {
     private final PostService posts;
@@ -75,14 +75,14 @@ public class PostController {
     }
 
     @GetMapping("/posts/{id}")
-    public PostDTO detail(@PathVariable long id,
+    public PostDTO detail(@PathVariable String id,
                           @RequestHeader(name = "Authorization", required = false) String authorization) {
         String viewer = viewer(authorization);
         return mapper.dto(posts.view(id), viewer, true);
     }
 
     @GetMapping("/posts/{id}/report-target")
-    public PostDTO reportTarget(@PathVariable long id,
+    public PostDTO reportTarget(@PathVariable String id,
             @RequestHeader(name = "Authorization", required = false) String authorization) {
         String user = profiles.requireUser(authorization);
         return mapper.dto(posts.get(id), user, false);

@@ -31,7 +31,7 @@ export function decodeUpload(status: number, raw: string): string {
   return result.url
 }
 
-export function mergePage<T extends { id: number }>(previous: T[], page: Page<T>, refresh: boolean): Page<T> {
+export function mergePage<T extends { id: string | number }>(previous: T[], page: Page<T>, refresh: boolean): Page<T> {
   if (refresh) return page
   const items = new Map(previous.map(item => [item.id, item]))
   for (const item of page.items) items.set(item.id, item)

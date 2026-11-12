@@ -3,7 +3,7 @@ package edu.scnu.campuswall.api.dto;
 import java.time.Instant;
 import java.util.List;
 
-public record PostDTO(long id, String authorId, String author, String avatar, String category, String categoryLabel,
+public record PostDTO(String id, String authorId, String author, String avatar, String category, String categoryLabel,
                       String content, List<String> images, String contactType, String contactAccount, boolean pinned,
                       Instant createdAt, long views, int likes, int comments, boolean liked, boolean favorited) {
     public record CategoryDTO(String code, String label) {}

@@ -11,22 +11,24 @@ export const api = {
   posts: (page: number, category = '', q = '') =>
     request<Page<Post>>('/posts', 'GET', { page, category, q }),
   hot: () => request<Page<Post>>('/posts/hot'),
-  post: (id: number) => request<Post>(`/posts/${id}`),
+  post: (id: string) => request<Post>(`/posts/${id}`),
   publish: (input: PublishInput) => request<Post>('/posts', 'POST', input),
-  comments: (id: number, sort: 'heat' | 'time', page: number) =>
+  comments: (id: string, sort: 'heat' | 'time', page: number) =>
     request<Page<Comment>>(`/posts/${id}/comments`, 'GET', { sort, page }),
-  comment: (id: number, content: string, parentId?: number, images: string[] = []) =>
+  comment: (id: string, content: string, parentId?: string, images: string[] = []) =>
     request<Comment>(`/posts/${id}/comments`, 'POST', { content, parentId, images }),
-  likeComment: (id: number, commentId: number, active: boolean) =>
+  likeComment: (id: string, commentId: string, active: boolean) =>
     request<CommentReaction>(`/posts/${id}/comments/${commentId}/like`, 'PUT', { active }),
-  removePost: (id: number) => request<void>(`/posts/${id}`, 'DELETE'),
-  toggle: (id: number, kind: 'like' | 'favorite', active: boolean) =>
+  removePost: (id: string) => request<void>(`/posts/${id}`, 'DELETE'),
+  toggle: (id: string, kind: 'like' | 'favorite', active: boolean) =>
     request<Reaction>(`/posts/${id}/${kind}`, 'PUT', { active }),
-  reportTarget: (postId: number) => request<Post>(`/posts/${postId}/report-target`),
-  report: (postId: number, type: string, reason: string, images: string[]) =>
+  reportTarget: (postId: string) => request<Post>(`/posts/${postId}/report-target`),
+  report: (postId: string, type: string, reason: string, images: string[]) =>
     request<{ created: boolean }>('/reports', 'POST', { postId, type, reason, images }),
-  notices: (type: 'like' | 'comment', page: number) =>
-    request<Page<Notice>>('/me/notifications', 'GET', { type, page }),
+  notices: (type: 'like' | 'comment', page: number, unreadOnly = false) =>
+    request<Page<Notice>>('/me/notifications', 'GET', { type, page, unreadOnly }),
+  markNoticesRead: (type?: 'like' | 'comment', throughId?: string) =>
+    request<void>('/me/notifications/read', 'PUT', { type, throughId }),
   mine: () => request<Profile>('/me'),
   edit: (nickname: string, avatar: string) => request<Profile>('/me', 'PUT', { nickname, avatar }),
   verify: (role: string) =>

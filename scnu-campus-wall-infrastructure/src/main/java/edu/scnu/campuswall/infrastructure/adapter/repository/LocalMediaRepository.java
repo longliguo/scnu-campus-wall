@@ -11,7 +11,7 @@ import java.util.Map;
 import java.util.Optional;
 
 @Repository
-@Profile("local")
+@Profile("test-memory")
 public class LocalMediaRepository implements IMediaRepository {
     private final Map<String, MediaEntity> images = new HashMap<>();
     private long totalBytes;

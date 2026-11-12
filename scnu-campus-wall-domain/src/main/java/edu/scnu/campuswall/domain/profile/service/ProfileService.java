@@ -9,7 +9,7 @@ import org.springframework.stereotype.Service;
 import java.util.Set;
 
 @Service
-@Profile("local")
+@Profile({"local", "test-memory"})
 public class ProfileService {
     private static final Set<String> ROLES = Set.of("student", "freshman", "alumni");
     private final IProfileRepository profiles;
@@ -19,7 +19,7 @@ public class ProfileService {
     }
 
     public String login(String account) {
-        if (account == null || profiles.find(account).isEmpty()) {
+        if (account == null || !Set.of("student-a", "student-b").contains(account) || profiles.find(account).isEmpty()) {
             throw CommunityException.invalid("请选择已预置的测试身份");
         }
         return profiles.createSession(account);

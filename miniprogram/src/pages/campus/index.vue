@@ -1,9 +1,15 @@
+<script lang="ts">
+import type { Category, Post } from '../../api/types'
+import type { ListSnapshot } from '../../composables/usePagedList'
+
+let cachedFeed: { category: string; list: ListSnapshot<Post>; categories: Category[]; hot: Post[]; top: number } | undefined
+</script>
+
 <script setup lang="ts">
-import { shallowRef } from 'vue'
-import { onShow, onPullDownRefresh, onReachBottom } from '@dcloudio/uni-app'
+import { nextTick, shallowRef } from 'vue'
+import { onHide, onUnload, onShow, onPageScroll, onPullDownRefresh, onReachBottom } from '@dcloudio/uni-app'
 import { api } from '../../api/community'
 import { showError } from '../../api/client'
-import type { Category, Post } from '../../api/types'
 import { usePagedList } from '../../composables/usePagedList'
 import { openPost } from '../../ui'
 import BottomNav from '../../components/BottomNav.vue'
@@ -15,13 +21,17 @@ import WallIcon from '../../components/WallIcon.vue'
 
 const storageKey = 'campus-wall-category'
 const category = shallowRef(String(uni.getStorageSync(storageKey) || ''))
-const categories = shallowRef<Category[]>([])
-const hot = shallowRef<Post[]>([])
+const restored = cachedFeed?.category === category.value ? cachedFeed : undefined
+const categories = shallowRef<Category[]>(restored?.categories ?? [])
+const hot = shallowRef<Post[]>(restored?.hot ?? [])
+let scrollTop = restored?.top ?? 0
+let shown = false
+let leavingTab = false
 let statusBar = 0
 // #ifdef MP-WEIXIN
 statusBar = uni.getWindowInfo().statusBarHeight || 0
 // #endif
-const { items, error, loading, hasMore, load, clear } = usePagedList(page => api.posts(page, category.value))
+const { items, error, loading, hasMore, load, clear, snapshot } = usePagedList(page => api.posts(page, category.value), restored?.list)
 
 async function refresh() {
   category.value = String(uni.getStorageSync(storageKey) || '')
@@ -38,7 +48,50 @@ function filter(code: string) {
 }
 
 function go(path: string) { uni.reLaunch({ url: '/pages/' + path + '/index' }) }
-onShow(refresh)
+onPageScroll(event => { scrollTop = event.scrollTop })
+function cacheFeed() {
+  if (leavingTab) return
+  const list = snapshot()
+  if (list.page > 0) cachedFeed = { category: category.value, list, categories: categories.value, hot: hot.value, top: scrollTop }
+}
+function leaveTab() {
+  // #ifdef H5
+  scrollTop = window.scrollY
+  // #endif
+  cacheFeed()
+  leavingTab = true
+}
+onHide(cacheFeed)
+function syncPostReaction(updated: Post) {
+  const apply = (posts: Post[]) => posts.map(item => item.id === updated.id ? {
+    ...item, likes: updated.likes, comments: updated.comments, liked: updated.liked, favorited: updated.favorited,
+  } : item)
+  items.value = apply(items.value)
+  hot.value = apply(hot.value)
+}
+uni.$on('campus-wall-post-reaction', syncPostReaction)
+onUnload(() => {
+  uni.$off('campus-wall-post-reaction', syncPostReaction)
+  cacheFeed()
+})
+onShow(async () => {
+  const firstShow = !shown
+  shown = true
+  const changed = uni.getStorageSync('campus-wall-feed-dirty')
+  if (changed || (firstShow && !restored)) {
+    if (changed) uni.removeStorageSync('campus-wall-feed-dirty')
+    await refresh()
+  } else if (firstShow && restored && scrollTop > 0) {
+    const position = scrollTop
+    await nextTick()
+    // #ifdef H5
+    requestAnimationFrame(() => requestAnimationFrame(() => window.scrollTo(0, position)))
+    // #endif
+    // #ifndef H5
+    uni.pageScrollTo({ scrollTop: position, duration: 0 })
+    // #endif
+  }
+})
 onPullDownRefresh(async () => { await refresh(); uni.stopPullDownRefresh() })
 onReachBottom(() => { void load(false) })
 </script>
@@ -68,7 +121,7 @@ onReachBottom(() => { void load(false) })
       <text v-else-if="items.length && !loading && !error" class="feed-end">我已经到底啦 (&gt;_&lt;)</text>
     </view>
   </view>
-  <BottomNav active="campus" />
+  <BottomNav active="campus" @leave="leaveTab" />
 </template>
 
 <style scoped>

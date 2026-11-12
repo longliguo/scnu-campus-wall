@@ -186,11 +186,11 @@ onShareAppMessage(() => ({ title: '南海华师校园墙', path: '/pages/campus/
 .user-id { display: inline-block; margin-top: 8rpx; border: 1rpx solid #ececec; border-radius: 18rpx; padding: 3rpx 13rpx; color: #777; font-size: 20rpx; }
 .edit { flex: none; gap: 2rpx; min-height: 60rpx; padding: 0; color: #777; background: transparent; font-size: 22rpx; }
 .edit .wall-icon { width: 20rpx; height: 20rpx; }
-.records { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20rpx; padding: 8rpx 36rpx 30rpx; }
-.record { position: relative; overflow: hidden; min-height: 112rpx; background: #eff9fd; text-align: left; border-radius: 12rpx; padding: 15rpx 15rpx 12rpx; }
-.record-label { gap: 3rpx; color: #3c4147; font-size: 21rpx; white-space: nowrap; }
+.records { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 38rpx; padding: 10rpx 38rpx 30rpx; }
+.record { position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: flex-start; width: 100%; min-width: 0; height: 126rpx; margin: 0; background: #eff9fd; text-align: left; border-radius: 13rpx; padding: 18rpx 18rpx 12rpx; }
+.record-label { gap: 3rpx; color: #3c4147; font-size: 22rpx; white-space: nowrap; }
 .record-label .wall-icon { width: 15rpx; height: 15rpx; }
-.record-count { display: block; position: relative; z-index: 1; margin-top: 8rpx; font-size: 36rpx; font-weight: 750; color: #3b83e5; }
+.record-count { display: block; position: relative; z-index: 1; margin-top: 6rpx; font-size: 40rpx; line-height: 1.2; font-weight: 750; color: #3b83e5; }
 .record-decoration { position: absolute; width: 72rpx; height: 72rpx; right: -18rpx; bottom: 10rpx; opacity: .28; }
 .menu-area { padding: 26rpx 28rpx 0; }
 .menu { background: #fff; border-radius: 10rpx; margin-bottom: 26rpx; padding: 0 26rpx; }

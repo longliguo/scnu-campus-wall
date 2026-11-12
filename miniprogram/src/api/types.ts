@@ -13,7 +13,7 @@ export interface Reaction {
   favorited: boolean
 }
 export interface Post extends Reaction {
-  id: number
+  id: string
   authorId: string
   author: string
   avatar: string
@@ -30,8 +30,11 @@ export interface Post extends Reaction {
 export type CommentReaction = Pick<Reaction, 'likes' | 'liked'>
 
 export interface Comment extends CommentReaction {
-  id: number
-  parentId: number | null
+  id: string
+  parentId: string | null
+  postAuthor: boolean
+  replyToAuthor: string | null
+  replyToPostAuthor: boolean
   author: string
   avatar: string
   content: string
@@ -40,12 +43,12 @@ export interface Comment extends CommentReaction {
   replies: Comment[]
 }
 export interface Notice {
-  id: number
+  id: string
   type: 'like' | 'comment'
   actor: string
   avatar: string
-  postId: number
-  commentId: number | null
+  postId: string | null
+  commentId: string | null
   postPreview: string
   postAvailable: boolean
   content: string

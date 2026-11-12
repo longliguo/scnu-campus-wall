@@ -13,7 +13,7 @@ import org.springframework.stereotype.Service;
 import java.util.List;
 
 @Service
-@Profile("local")
+@Profile({"local", "test-memory"})
 public class InteractionCaseImpl implements IInteractionCase {
     private final PostService posts;
     private final InteractionService interactions;
@@ -26,7 +26,7 @@ public class InteractionCaseImpl implements IInteractionCase {
     }
 
     @Override
-    public synchronized InteractionVO like(long postId, String user, boolean active) {
+    public InteractionVO like(String postId, String user, boolean active) {
         var post = posts.get(postId);
         if (interactions.like(postId, user, active)) {
             notifications.like(post.authorId(), user, postId, null, "", active);
@@ -35,14 +35,14 @@ public class InteractionCaseImpl implements IInteractionCase {
     }
 
     @Override
-    public synchronized InteractionVO favorite(long postId, String user, boolean active) {
+    public InteractionVO favorite(String postId, String user, boolean active) {
         posts.get(postId);
         interactions.favorite(postId, user, active);
         return interactions.status(postId, user);
     }
 
     @Override
-    public synchronized CommentReactionVO likeComment(long postId, long commentId, String user, boolean active) {
+    public CommentReactionVO likeComment(String postId, String commentId, String user, boolean active) {
         posts.get(postId);
         var comment = interactions.requireComment(postId, commentId);
         if (interactions.likeComment(commentId, user, active)) {
@@ -53,7 +53,7 @@ public class InteractionCaseImpl implements IInteractionCase {
     }
 
     @Override
-    public synchronized CommentEntity comment(long postId, String user, Long parentId, String content,
+    public CommentEntity comment(String postId, String user, String parentId, String content,
                                                 List<String> images) {
         var post = posts.get(postId);
         var added = interactions.comment(postId, user, parentId, content, images);
@@ -65,7 +65,7 @@ public class InteractionCaseImpl implements IInteractionCase {
     }
 
     @Override
-    public synchronized void removePost(long postId, String user) {
+    public void removePost(String postId, String user) {
         posts.remove(postId, user);
     }
 }

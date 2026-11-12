@@ -9,7 +9,7 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
-@Profile("local")
+@Profile({"local", "test-memory"})
 @RequestMapping("/api/v1")
 public class ProfileController {
     private final ProfileService profiles;

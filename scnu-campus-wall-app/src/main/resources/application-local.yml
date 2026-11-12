@@ -1,7 +1,19 @@
 server:
   address: 127.0.0.1
 spring:
+  config:
+    import: "optional:file:./.env[.properties],optional:file:../.env[.properties]"
+  datasource:
+    url: ${CAMPUS_DB_URL:jdbc:mysql://127.0.0.1:13306/scnu_campus_wall?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true&allowPublicKeyRetrieval=true&sslMode=DISABLED}
+    username: ${CAMPUS_DB_USER:root}
+    password: ${CAMPUS_DB_PASSWORD}
   servlet:
     multipart:
       max-file-size: 5MB
       max-request-size: 6MB
+campus:
+  minio:
+    endpoint: ${CAMPUS_MINIO_ENDPOINT:http://127.0.0.1:19000}
+    user: ${CAMPUS_MINIO_USER:root}
+    password: ${CAMPUS_MINIO_PASSWORD}
+    bucket: ${CAMPUS_MINIO_BUCKET:campus-wall}

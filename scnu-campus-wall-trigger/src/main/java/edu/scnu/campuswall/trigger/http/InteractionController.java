@@ -13,6 +13,7 @@ import edu.scnu.campuswall.domain.post.service.InteractionService;
 import edu.scnu.campuswall.domain.post.service.PostService;
 import edu.scnu.campuswall.domain.profile.service.ProfileService;
 import org.springframework.context.annotation.Profile;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
@@ -20,7 +21,7 @@ import java.util.List;
 import java.util.Optional;
 
 @RestController
-@Profile("local")
+@Profile({"local", "test-memory"})
 @RequestMapping("/api/v1")
 public class InteractionController {
     private final PostService posts;
@@ -41,30 +42,33 @@ public class InteractionController {
     }
 
     @GetMapping("/posts/{id}/comments")
-    public PageResponseDTO<CommentResponseDTO> comments(@PathVariable long id,
+    public PageResponseDTO<CommentResponseDTO> comments(@PathVariable String id,
             @RequestHeader(name = "Authorization", required = false) String authorization,
             @RequestParam(defaultValue = "heat") String sort, @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "20") int size) {
-        posts.get(id);
+        String postId = id;
+        String postAuthor = posts.get(postId).authorId();
         String viewer = authorization == null ? null : profiles.requireUser(authorization);
-        var threads = interactions.list(id, sort, page, size);
-        var items = threads.items().stream().map(thread -> commentDTO(thread.root(), viewer, thread.replies().stream()
-                .map(reply -> commentDTO(reply, viewer, List.of())).toList())).toList();
+        var threads = interactions.list(postId, sort, page, size);
+        var items = threads.items().stream().map(thread -> commentDTO(thread.root(), viewer, postAuthor, thread.replies().stream()
+                .map(reply -> commentDTO(reply, viewer, postAuthor, List.of())).toList())).toList();
         return new PageResponseDTO<>(items, threads.hasMore());
     }
 
+    @Transactional(isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     @PostMapping("/posts/{id}/comments")
     @ResponseStatus(HttpStatus.CREATED)
-    public CommentResponseDTO comment(@PathVariable long id,
+    public CommentResponseDTO comment(@PathVariable String id,
             @RequestHeader(name = "Authorization", required = false) String authorization,
             @RequestBody CommentRequestDTO request) {
         String user = profiles.requireUser(authorization);
         return commentDTO(interactionCase.comment(id, user, request.parentId(),
-                request.content(), request.images()), user, List.of());
+                request.content(), request.images()), user, posts.get(id).authorId(), List.of());
     }
 
+    @Transactional(isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     @PutMapping("/posts/{id}/comments/{commentId}/like")
-    public CommentReactionResponseDTO likeComment(@PathVariable long id, @PathVariable long commentId,
+    public CommentReactionResponseDTO likeComment(@PathVariable String id, @PathVariable String commentId,
             @RequestHeader(name = "Authorization", required = false) String authorization,
             @RequestBody ToggleRequestDTO request) {
         var reaction = interactionCase.likeComment(id, commentId, profiles.requireUser(authorization), active(request));
@@ -73,20 +77,21 @@ public class InteractionController {
 
     @DeleteMapping("/posts/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void removePost(@PathVariable long id,
+    public void removePost(@PathVariable String id,
             @RequestHeader(name = "Authorization", required = false) String authorization) {
         interactionCase.removePost(id, profiles.requireUser(authorization));
     }
 
+    @Transactional(isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     @PutMapping("/posts/{id}/like")
-    public ReactionResponseDTO like(@PathVariable long id,
+    public ReactionResponseDTO like(@PathVariable String id,
             @RequestHeader(name = "Authorization", required = false) String authorization,
             @RequestBody ToggleRequestDTO request) {
         return reaction(interactionCase.like(id, profiles.requireUser(authorization), active(request)));
     }
 
     @PutMapping("/posts/{id}/favorite")
-    public ReactionResponseDTO favorite(@PathVariable long id,
+    public ReactionResponseDTO favorite(@PathVariable String id,
             @RequestHeader(name = "Authorization", required = false) String authorization,
             @RequestBody ToggleRequestDTO request) {
         return reaction(interactionCase.favorite(id, profiles.requireUser(authorization), active(request)));
@@ -105,8 +110,9 @@ public class InteractionController {
     public PageResponseDTO<NotificationResponseDTO> notifications(
             @RequestHeader(name = "Authorization", required = false) String authorization,
             @RequestParam(defaultValue = "comment") String type, @RequestParam(defaultValue = "1") int page,
+            @RequestParam(defaultValue = "false") boolean unreadOnly,
             @RequestParam(defaultValue = "20") int size) {
-        var inbox = notifications.list(profiles.requireUser(authorization), type, page, size);
+        var inbox = notifications.list(profiles.requireUser(authorization), type, unreadOnly, page, size);
         var items = inbox.items().stream().map(event -> {
             var actor = profiles.get(event.actor());
             var post = posts.find(event.postId());
@@ -118,12 +124,20 @@ public class InteractionController {
         return new PageResponseDTO<>(items, inbox.hasMore());
     }
 
+    @PutMapping("/me/notifications/read")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void markNoticesRead(@RequestHeader(name = "Authorization", required = false) String authorization,
+                                @RequestBody MarkNoticesReadRequestDTO request) {
+        notifications.markRead(profiles.requireUser(authorization), request.type(), request.throughId());
+    }
+
     @PostMapping("/reports")
     public ReportResponseDTO report(@RequestHeader(name = "Authorization", required = false) String authorization,
                                     @RequestBody ReportRequestDTO request) {
         String user = profiles.requireUser(authorization);
-        posts.get(request.postId());
-        return new ReportResponseDTO(interactions.report(request.postId(), user, request.type(), request.reason(), request.images()));
+        String postId = request.postId();
+        posts.get(postId);
+        return new ReportResponseDTO(interactions.report(postId, user, request.type(), request.reason(), request.images()));
     }
 
     @PostMapping("/feedback")
@@ -132,11 +146,15 @@ public class InteractionController {
         interactions.feedback(profiles.requireUser(authorization), request.content());
     }
 
-    private CommentResponseDTO commentDTO(CommentEntity comment, String viewer, List<CommentResponseDTO> replies) {
+    private CommentResponseDTO commentDTO(CommentEntity comment, String viewer, String postAuthor, List<CommentResponseDTO> replies) {
         var profile = profiles.get(comment.authorId());
         var reaction = interactions.commentReaction(comment.id(), viewer);
+        String replyAuthorId = comment.replyToId() != null && !comment.replyToId().equals(comment.parentId())
+                ? interactions.requireComment(comment.postId(), comment.replyToId()).authorId() : null;
+        String replyToAuthor = replyAuthorId == null ? null : profiles.get(replyAuthorId).nickname();
         return new CommentResponseDTO(comment.id(), comment.parentId(), profile.nickname(), profile.avatar(),
-                comment.content(), comment.images(), comment.createdAt(), reaction.likes(), reaction.liked(), replies);
+                comment.content(), comment.images(), comment.createdAt(), reaction.likes(), reaction.liked(), replies,
+                postAuthor.equals(comment.authorId()), replyToAuthor, postAuthor.equals(replyAuthorId));
     }
 
     private static boolean active(ToggleRequestDTO request) {

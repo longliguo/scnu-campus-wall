@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { shallowRef } from 'vue'
 import { onShow, onPullDownRefresh } from '@dcloudio/uni-app'
-import { session, message } from '../../api/client'
+import { api } from '../../api/community'
+import { session, message, showError } from '../../api/client'
 import type { Notice } from '../../api/types'
 import { useInboxSummary } from '../../composables/useInboxSummary'
-import { markNoticesRead, requireSession } from '../../ui'
+import { requireSession } from '../../ui'
 import BottomNav from '../../components/BottomNav.vue'
 import CommentComposer from '../../components/CommentComposer.vue'
 import ListState from '../../components/ListState.vue'
@@ -31,11 +32,13 @@ function openInbox(type: 'like' | 'comment') {
 
 async function clearUnread() {
   if (!user.value) return
-  await load()
-  if (error.value || !user.value) return
-  markNoticesRead(user.value, 'like', Date.parse(unreadLikes.value[0]?.createdAt || '') || 0)
-  markNoticesRead(user.value, 'comment', Date.parse(unreadComments.value[0]?.createdAt || '') || 0)
-  uni.showToast({ title: '已标记为已读', icon: 'none' })
+  loading.value = true
+  try {
+    await api.markNoticesRead()
+    await refresh(true)
+    uni.showToast({ title: '已标记为已读', icon: 'none' })
+  } catch (cause) { showError(cause) }
+  finally { loading.value = false }
 }
 
 onShow(load)
@@ -66,7 +69,7 @@ onPullDownRefresh(async () => { await load(); uni.stopPullDownRefresh() })
         <NoticeCard v-for="notice in unreadComments" :key="notice.id" :notice="notice" @reply="reply = $event" />
       </view>
     </view>
-    <CommentComposer v-if="reply?.commentId" :post-id="reply.postId"
+    <CommentComposer v-if="reply?.commentId && reply.postId" :post-id="reply.postId"
       :quote="{ id: reply.commentId, author: reply.actor, content: reply.content }"
       @close="reply = undefined" @sent="reply = undefined" />
   </view>

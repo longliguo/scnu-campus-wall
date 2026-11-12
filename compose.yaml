@@ -1,0 +1,49 @@
+name: scnu-campus-wall
+services:
+  mysql:
+    image: ${CAMPUS_MYSQL_IMAGE:-mysql:8.0}
+    container_name: scnu-campus-wall-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${CAMPUS_DB_PASSWORD:?Set CAMPUS_DB_PASSWORD in .env}
+      MYSQL_ROOT_HOST: '%'
+      MYSQL_DATABASE: scnu_campus_wall
+    ports:
+      - '127.0.0.1:13306:3306'
+    volumes:
+      - ./docker-data/mysql:/var/lib/mysql
+      - ./docs/database/mysql-schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'MYSQL_PWD="$$MYSQL_ROOT_PASSWORD" mysql -h127.0.0.1 -uroot --database=scnu_campus_wall -Nse "SELECT COUNT(*) FROM post_category"']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+  redis:
+    image: redis:7-alpine
+    container_name: scnu-campus-wall-redis
+    restart: unless-stopped
+    environment:
+      CAMPUS_REDIS_PASSWORD: ${CAMPUS_REDIS_PASSWORD:?Set CAMPUS_REDIS_PASSWORD in .env}
+    command: ['sh', '-ec', 'exec redis-server --appendonly yes --user default off --user root on ">$$CAMPUS_REDIS_PASSWORD" "~*" "&*" "+@all"']
+    ports:
+      - '127.0.0.1:16379:6379'
+    volumes:
+      - ./docker-data/redis:/data
+    healthcheck:
+      test: ['CMD-SHELL', 'REDISCLI_AUTH="$$CAMPUS_REDIS_PASSWORD" redis-cli --user root ping | grep -qx PONG']
+      interval: 5s
+      timeout: 5s
+      retries: 12
+  minio:
+    image: ghcr.io/coollabsio/minio:RELEASE.2025-10-15T17-29-55Z@sha256:69b55a1c1c5dc285ce04db96689f5b2102317fc77a50680a1874ca6efd1c87f9
+    container_name: scnu-campus-wall-minio
+    restart: unless-stopped
+    environment:
+      MINIO_ROOT_USER: ${CAMPUS_MINIO_USER:-root}
+      MINIO_ROOT_PASSWORD: ${CAMPUS_MINIO_PASSWORD:?Set CAMPUS_MINIO_PASSWORD in .env}
+    command: ['server', '/data', '--console-address', ':9001']
+    ports:
+      - '127.0.0.1:19000:9000'
+      - '127.0.0.1:19001:9001'
+    volumes:
+      - ./docker-data/minio:/data
