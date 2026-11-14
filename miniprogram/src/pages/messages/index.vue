@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { shallowRef } from 'vue'
 import { onShow, onPullDownRefresh } from '@dcloudio/uni-app'
-import { api } from '../../api/community'
-import { session, message, showError } from '../../api/client'
+import { session, message } from '../../api/client'
 import type { Notice } from '../../api/types'
 import { useInboxSummary } from '../../composables/useInboxSummary'
 import { requireSession } from '../../ui'
@@ -13,7 +12,7 @@ import NoticeCard from '../../components/NoticeCard.vue'
 import WallIcon from '../../components/WallIcon.vue'
 import WallEmpty from '../../components/WallEmpty.vue'
 
-const { user, unreadLikes, unreadComments, refresh } = useInboxSummary()
+const { unreadLikes, unreadComments, refresh } = useInboxSummary()
 const loading = shallowRef(false)
 const error = shallowRef('')
 const reply = shallowRef<Notice>()
@@ -28,17 +27,6 @@ async function load() {
 
 function openInbox(type: 'like' | 'comment') {
   if (requireSession()) uni.navigateTo({ url: '/pages/inbox/index?type=' + type })
-}
-
-async function clearUnread() {
-  if (!user.value) return
-  loading.value = true
-  try {
-    await api.markNoticesRead()
-    await refresh(true)
-    uni.showToast({ title: '已标记为已读', icon: 'none' })
-  } catch (cause) { showError(cause) }
-  finally { loading.value = false }
 }
 
 onShow(load)
@@ -58,7 +46,6 @@ onPullDownRefresh(async () => { await load(); uni.stopPullDownRefresh() })
       </button>
     </view>
     <view class="inbox-panel">
-      <button class="read-all row" :disabled="!user || loading" @tap="clearUnread"><WallIcon name="eraser" />清空所有未读消息</button>
       <view v-if="!session" class="empty-panel">
         <WallEmpty label="登录后可查看收到的互动" />
         <button class="link" @tap="requireSession">选择身份</button>
@@ -83,8 +70,6 @@ onPullDownRefresh(async () => { await load(); uni.stopPullDownRefresh() })
 .notice-option .wall-icon { width: 48rpx; height: 48rpx; }
 .notice-option .arrow { width: 19rpx; height: 19rpx; }
 .inbox-panel { flex: 1; display: flex; flex-direction: column; min-height: 0; border-radius: 38rpx 38rpx 0 0; background: #fff; }
-.read-all { width: 100%; justify-content: center; min-height: 90rpx; padding: 10rpx; background: transparent; color: #777; font-size: 27rpx; }
-.read-all[disabled] { background: transparent; color: #999; }
 .empty-panel { flex: 1; min-height: 470rpx; padding: 55rpx 20rpx 30rpx; display: flex; flex-direction: column; align-items: center; justify-content: center; }
 .notice-option { position: relative; overflow: visible; }
 .option-badge { position: absolute; right: -6rpx; top: -11rpx; min-width: 30rpx; padding: 2rpx 5rpx; border-radius: 20rpx; color: #fff; background: #f42e24; font-size: 19rpx; }

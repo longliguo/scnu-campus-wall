@@ -32,6 +32,6 @@ public class PostResponseMapper {
                 author == null ? "" : author.avatar(), post.category().code(), post.category().label(), post.content(),
                 post.images(), post.contactType(), detail && viewer != null ? post.contactAccount() : "",
                 post.pinned(), post.createdAt(), post.views(), reaction.likes(), reaction.comments(),
-                reaction.liked(), reaction.favorited());
+                reaction.liked(), reaction.favorited(), author != null && "verified".equals(author.verification()));
     }
 }

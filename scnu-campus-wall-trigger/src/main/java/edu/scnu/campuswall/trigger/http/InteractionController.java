@@ -119,7 +119,8 @@ public class InteractionController {
             String content = post.map(item -> item.content()).orElse("帖子已删除");
             String preview = content.substring(0, Math.min(60, content.length()));
             return new NotificationResponseDTO(event.id(), event.type(), actor.nickname(), actor.avatar(), event.postId(),
-                    event.commentId(), preview, post.isPresent(), event.content(), event.createdAt());
+                    event.commentId(), preview, post.isPresent(), event.content(), event.createdAt(),
+                    "verified".equals(actor.verification()));
         }).toList();
         return new PageResponseDTO<>(items, inbox.hasMore());
     }
@@ -151,10 +152,12 @@ public class InteractionController {
         var reaction = interactions.commentReaction(comment.id(), viewer);
         String replyAuthorId = comment.replyToId() != null && !comment.replyToId().equals(comment.parentId())
                 ? interactions.requireComment(comment.postId(), comment.replyToId()).authorId() : null;
-        String replyToAuthor = replyAuthorId == null ? null : profiles.get(replyAuthorId).nickname();
+        var replyProfile = replyAuthorId == null ? null : profiles.get(replyAuthorId);
+        String replyToAuthor = replyProfile == null ? null : replyProfile.nickname();
         return new CommentResponseDTO(comment.id(), comment.parentId(), profile.nickname(), profile.avatar(),
                 comment.content(), comment.images(), comment.createdAt(), reaction.likes(), reaction.liked(), replies,
-                postAuthor.equals(comment.authorId()), replyToAuthor, postAuthor.equals(replyAuthorId));
+                postAuthor.equals(comment.authorId()), replyToAuthor, postAuthor.equals(replyAuthorId),
+                "verified".equals(profile.verification()), replyProfile != null && "verified".equals(replyProfile.verification()));
     }
 
     private static boolean active(ToggleRequestDTO request) {

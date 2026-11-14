@@ -30,7 +30,7 @@ async function refresh() {
   postLoading.value = true
   postError.value = ''
   try {
-    post.value = await api.post(id.value)
+    updatePost(await api.post(id.value))
     await load()
   }
   catch (cause) { postError.value = message(cause) }
@@ -148,7 +148,7 @@ onShareAppMessage(() => ({ title: post.value?.content.slice(0, 48) || '南海华
       <view class="post-section">
         <view class="row author-row">
           <Avatar :name="post.author" :path="post.avatar" />
-          <view class="author"><text>{{ post.author }}</text><text class="muted">{{ relativeTime(post.createdAt) }}</text></view>
+          <view class="author"><view class="comment-byline"><text>{{ post.author }}</text><text v-if="post.authorVerified" class="owner-mark">校园认证</text></view><text class="muted">{{ relativeTime(post.createdAt) }}</text></view>
           <button class="post-like row" :class="{ liked: post.liked }" :aria-label="post.liked ? '取消点赞' : '点赞'"
             :disabled="busy" @tap="toggle('like')">
             <WallIcon :name="post.liked ? 'like-active' : 'like'" /><text class="like-count">{{ post.likes }}</text>
@@ -192,6 +192,7 @@ onShareAppMessage(() => ({ title: post.value?.content.slice(0, 48) || '南海华
             <view class="comment-byline">
               <text class="comment-author">{{ comment.author }}</text>
               <text v-if="comment.postAuthor" class="owner-mark">楼主</text>
+              <text v-if="comment.authorVerified" class="owner-mark">校园认证</text>
             </view>
             <text class="body-copy comment-copy">{{ comment.content }}</text>
             <image v-for="path in comment.images || []" :key="path" :src="imageUrl(path)" class="comment-image" mode="aspectFill" @tap="previewComment(path)" />
@@ -209,10 +210,12 @@ onShareAppMessage(() => ({ title: post.value?.content.slice(0, 48) || '南海华
                   <view class="comment-byline">
                     <text class="comment-author">{{ item.author }}</text>
                     <text v-if="item.postAuthor" class="owner-mark">楼主</text>
+                    <text v-if="item.authorVerified" class="owner-mark">校园认证</text>
                     <template v-if="item.replyToAuthor">
                       <text class="reply-arrow" aria-hidden="true">▸</text>
                       <text class="comment-author">{{ item.replyToAuthor }}</text>
                       <text v-if="item.replyToPostAuthor" class="owner-mark">楼主</text>
+                      <text v-if="item.replyToVerified" class="owner-mark">校园认证</text>
                     </template>
                   </view>
               <text class="body-copy comment-copy">{{ item.content }}</text>
@@ -233,7 +236,7 @@ onShareAppMessage(() => ({ title: post.value?.content.slice(0, 48) || '南海华
             </view>
           </view>
         </view>
-        <ListState v-if="loading || error" :loading="loading" :error="error" :empty="!items.length" label="" @retry="load()" />
+        <ListState v-if="loading || error" :loading="loading" :error="error" :empty="!items.length" label="" loading-label="评论正在拼命加载中..." @retry="load()" />
         <view v-else-if="!items.length" class="comment-empty"><WallEmpty label="还没有评论，来聊聊吧" /></view>
         <button v-if="hasMore && !error" class="link wide" :disabled="loading" @tap="load(false)">加载更多评论</button>
       </view>

@@ -16,6 +16,7 @@ export interface Post extends Reaction {
   id: string
   authorId: string
   author: string
+  authorVerified: boolean
   avatar: string
   category: string
   categoryLabel: string
@@ -33,8 +34,10 @@ export interface Comment extends CommentReaction {
   id: string
   parentId: string | null
   postAuthor: boolean
+  authorVerified: boolean
   replyToAuthor: string | null
   replyToPostAuthor: boolean
+  replyToVerified: boolean
   author: string
   avatar: string
   content: string
@@ -46,6 +49,7 @@ export interface Notice {
   id: string
   type: 'like' | 'comment'
   actor: string
+  actorVerified: boolean
   avatar: string
   postId: string | null
   commentId: string | null

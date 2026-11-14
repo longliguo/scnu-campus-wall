@@ -68,7 +68,7 @@ onUnload(() => { if (returnTimer) clearTimeout(returnTimer) })
     <ListState v-if="!post" :loading="loading" :error="error" :empty="true" label="暂无帖子" @retry="load" />
     <template v-else>
       <view class="report-card">
-        <view class="row target"><text>举报</text><view class="author row"><Avatar :name="post.author" :path="post.avatar" /><text>{{ post.author }}</text></view><text>发表的</text><text class="target-tag">帖子</text></view>
+        <view class="row target"><text>举报</text><view class="author row"><Avatar :name="post.author" :path="post.avatar" /><text>{{ post.author }}</text><text v-if="post.authorVerified" class="verified-mark">校园认证</text></view><text>发表的</text><text class="target-tag">帖子</text></view>
         <view class="target-preview">
           <text class="excerpt">{{ post.content }}</text>
           <view v-if="post.images.length" class="target-images">
@@ -110,6 +110,7 @@ onUnload(() => { if (returnTimer) clearTimeout(returnTimer) })
 .report-card { border-radius: 22rpx; background: #fff; padding: 25rpx 20rpx 28rpx; margin-bottom: 26rpx; }
 .target { gap: 6rpx; flex-wrap: wrap; color: #575757; font-size: 26rpx; }
 .target .author, .target-tag { color: #4c76b0; border: 1rpx solid #9eb1c8; padding: 2rpx 10rpx; border-radius: 21rpx; gap: 6rpx; }
+.verified-mark { flex: none; padding: 2rpx 5rpx; border-radius: 4rpx; background: #167cde; color: #fff; font-size: 16rpx; line-height: 1.25; }
 .target .avatar { width: 36rpx; height: 36rpx; }
 .target-tag { border-radius: 6rpx; }
 .target-preview { margin-top: 16rpx; border-radius: 20rpx; padding: 19rpx 20rpx; background: #f1f2f4; }

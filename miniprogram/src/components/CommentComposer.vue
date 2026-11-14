@@ -9,15 +9,30 @@ const content = shallowRef('')
 const image = shallowRef('')
 const uploaded = shallowRef('')
 const saving = shallowRef(false)
+const uploading = shallowRef(false)
+let imageVersion = 0
 
 function chooseImage() {
-  uni.chooseImage({ count: 1, sizeType: ['compressed'], success(result) {
+  uni.chooseImage({ count: 1, sizeType: ['compressed'], async success(result) {
     image.value = typeof result.tempFilePaths === 'string' ? result.tempFilePaths : result.tempFilePaths[0] || ''
     uploaded.value = ''
+    if (!image.value) return
+    const version = ++imageVersion
+    uploading.value = true
+    try {
+      const url = await upload(image.value)
+      if (version === imageVersion) uploaded.value = url
+    } catch (error) {
+      if (version === imageVersion) showError(error)
+    } finally {
+      if (version === imageVersion) uploading.value = false
+    }
   } })
 }
 
 function removeImage() {
+  imageVersion++
+  uploading.value = false
   image.value = uploaded.value = ''
 }
 
@@ -26,7 +41,7 @@ function close() {
 }
 
 async function send() {
-  if (saving.value) return
+  if (saving.value || uploading.value) return
   const body = content.value.trim()
   if (!body && !image.value) {
     uni.showToast({ title: '请输入评论或添加图片', icon: 'none' })
@@ -50,11 +65,13 @@ async function send() {
       <view class="comment-draft">
         <textarea v-model="content" class="comment-input" :disabled="saving" maxlength="500" placeholder="发表你的看法..." />
         <view v-if="image" class="comment-picture">
-          <image :src="image" mode="aspectFill" /><button class="remove" :disabled="saving" aria-label="移除图片" @tap="removeImage">×</button>
+          <image :src="image" mode="aspectFill" />
+          <text v-if="uploading || uploaded" class="upload-status">{{ uploading ? '上传中...' : '✓ 上传成功' }}</text>
+          <button class="remove" :disabled="saving" aria-label="移除图片" @tap="removeImage">×</button>
         </view>
         <button v-else class="choose-image" :disabled="saving" aria-label="添加评论图片" @tap="chooseImage">＋</button>
       </view>
-      <button class="wall-action send-comment" :loading="saving" :disabled="saving" @tap="send">✓ 发表</button>
+      <button class="wall-action send-comment" :loading="saving" :disabled="saving || uploading" @tap="send">✓ 发表</button>
     </view>
   </view>
 </template>
@@ -67,9 +84,10 @@ async function send() {
 .comment-draft { padding: 21rpx 24rpx 26rpx; background: #f7f7f7; }
 .comment-input { display: block; width: 100%; height: 222rpx; font-size: 27rpx; }
 .choose-image, .comment-picture { width: 150rpx; height: 150rpx; border-radius: 6rpx; }
-.choose-image { padding: 0; display: flex; align-items: center; justify-content: center; background: #e9f1ff; color: #0666f5; font-size: 37rpx; }
-.comment-picture { position: relative; overflow: hidden; }
-.comment-picture image { width: 100%; height: 100%; }
-.remove { position: absolute; top: 4rpx; right: 4rpx; width: 35rpx; padding: 0; border-radius: 50%; color: #fff; background: #333b; }
+.choose-image { margin-left: 0; margin-right: auto; padding: 0; display: flex; align-items: center; justify-content: center; background: #e9f1ff; color: #0666f5; font-size: 37rpx; }
+.comment-picture { position: relative; }
+.comment-picture image { width: 100%; height: 100%; border-radius: 6rpx; }
+.upload-status { position: absolute; bottom: 0; left: 0; right: 0; padding: 3rpx 6rpx; color: #56d900; background: #0008; font-size: 20rpx; border-radius: 0 0 6rpx 6rpx; }
+.remove { position: absolute; top: -8rpx; right: -8rpx; width: 36rpx; height: 36rpx; min-height: 0; line-height: 36rpx; padding: 0; border-radius: 50%; color: #fff; background: #ff250f; font-size: 30rpx; }
 .send-comment { margin-top: 54rpx; }
 </style>

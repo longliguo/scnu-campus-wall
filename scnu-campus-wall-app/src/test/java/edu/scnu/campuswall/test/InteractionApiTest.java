@@ -9,6 +9,32 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class InteractionApiTest {
     @Test
+    void exposesAuthorVerificationOnPostsAndComments() throws Exception {
+        try (var api = new ApiClient(true)) {
+            String author = api.login("student-a");
+            String visitor = api.login("student-b");
+            String id = publish(api, author, "认证标识测试");
+            assertFalse(api.call("GET", "/posts/" + id, null, null, 200).path("authorVerified").asBoolean());
+            api.call("POST", "/me/verification", author, "{\"role\":\"student\",\"sample\":\"demo\",\"accepted\":true}", 200);
+            assertTrue(api.call("GET", "/posts/" + id, null, null, 200).path("authorVerified").asBoolean());
+            api.call("POST", "/posts/" + id + "/comments", author, "{\"content\":\"楼主评论\"}", 201);
+            var comment = api.call("GET", "/posts/" + id + "/comments", visitor, null, 200).path("items").get(0);
+            assertTrue(comment.path("postAuthor").asBoolean());
+            assertTrue(comment.path("authorVerified").asBoolean());
+            api.call("PUT", "/posts/" + id + "/like", visitor, "{\"active\":true}", 200);
+            assertFalse(api.call("GET", "/me/notifications?type=like", author, null, 200)
+                    .path("items").get(0).path("actorVerified").asBoolean(true));
+            api.call("PUT", "/posts/" + id + "/like", visitor, "{\"active\":false}", 200);
+            api.call("POST", "/me/verification", visitor, "{\"role\":\"student\",\"sample\":\"demo\",\"accepted\":true}", 200);
+            api.call("PUT", "/posts/" + id + "/like", visitor, "{\"active\":true}", 200);
+            assertTrue(api.call("GET", "/me/notifications?type=like", author, null, 200)
+                    .path("items").get(0).path("actorVerified").asBoolean());
+            api.call("POST", "/posts/" + id + "/comments", visitor, "{\"content\":\"已认证评论\"}", 201);
+            assertTrue(api.call("GET", "/me/notifications?type=comment", author, null, 200)
+                    .path("items").get(0).path("actorVerified").asBoolean());
+        }
+    }
+    @Test
     void supportsCommentImagesAndOwnerPostRemoval() throws Exception {
         try (var api = new ApiClient(true)) {
             String author = api.login("student-a");

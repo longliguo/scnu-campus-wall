@@ -32,14 +32,11 @@ const menus = [
   [
     { label: '社区规范&小黑屋', icon: 'rules', action: 'rules' },
     { label: '分享好友', icon: 'share-active', action: 'share' },
-    { label: '商务联系', icon: 'partner', action: 'contact' },
-    { label: '联系墙墙', icon: 'comment', action: 'contact' },
+    { label: '联系作者', icon: 'comment', action: 'contact' },
   ],
   [
     { label: '问题反馈', icon: 'help', action: 'feedback' },
     { label: '清除缓存', icon: 'trash-active', action: 'cache' },
-    { label: '版本信息', icon: 'settings', action: 'version' },
-    { label: '重新登录', icon: 'settings', action: 'login' },
   ],
 ]
 
@@ -93,7 +90,6 @@ function go(url: string) {
 
 function openMenu(item: { label: string; icon: string; action: string }) {
   const { action } = item
-  if (action === 'login') { switching.value = true; return }
   if (action === 'cache') {
     uni.showModal({
       title: '清除缓存', content: '清除本机的搜索和分类浏览记录？',
@@ -130,7 +126,7 @@ onShareAppMessage(() => ({ title: '南海华师校园墙', path: '/pages/campus/
       <view class="row identity">
         <Avatar class="profile-avatar" :name="profile?.nickname || '未登录'" :path="profile?.avatar" />
         <view class="identity-text">
-          <text class="name">{{ profile?.nickname || '尚未登录' }}</text>
+          <view class="name-line"><text class="name">{{ profile?.nickname || '尚未登录' }}</text><text v-if="profile?.verification === 'verified'" class="verified-mark">校园认证</text></view>
           <text v-if="profile" class="user-id">用户ID：{{ profile.id }}</text>
           <text v-else class="muted">登录后查看个人记录</text>
         </view>
@@ -139,7 +135,7 @@ onShareAppMessage(() => ({ title: '南海华师校园墙', path: '/pages/campus/
       </view>
       <view class="records">
         <button v-for="(item, index) in records" :key="item.label" class="record" @tap="go(item.url)">
-          <text class="record-label row">{{ item.label }}<WallIcon name="chevron" /></text>
+          <view class="record-label row"><text>{{ item.label }}</text><WallIcon name="chevron" /></view>
           <text class="record-count">{{ counts[index] ?? '—' }}</text>
           <WallIcon class="record-decoration" :name="item.icon" />
         </button>
@@ -183,6 +179,8 @@ onShareAppMessage(() => ({ title: '南海华师校园墙', path: '/pages/campus/
 .profile-avatar { width: 98rpx; height: 98rpx; }
 .identity-text { flex: 1; min-width: 0; }
 .name { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #111; font-size: 32rpx; font-weight: 760; }
+.name-line { display: flex; align-items: center; gap: 6rpx; min-width: 0; }
+.verified-mark { flex: none; padding: 2rpx 5rpx; border-radius: 4rpx; background: #167cde; color: #fff; font-size: 16rpx; line-height: 1.25; }
 .user-id { display: inline-block; margin-top: 8rpx; border: 1rpx solid #ececec; border-radius: 18rpx; padding: 3rpx 13rpx; color: #777; font-size: 20rpx; }
 .edit { flex: none; gap: 2rpx; min-height: 60rpx; padding: 0; color: #777; background: transparent; font-size: 22rpx; }
 .edit .wall-icon { width: 20rpx; height: 20rpx; }

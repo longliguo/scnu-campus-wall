@@ -4,6 +4,7 @@ import { onLoad, onShow, onPullDownRefresh, onReachBottom } from '@dcloudio/uni-
 import { api } from '../../api/community'
 import { showError } from '../../api/client'
 import { usePagedList } from '../../composables/usePagedList'
+import { usePostSync } from '../../composables/usePostSync'
 import { openPost } from '../../ui'
 import PostCard from '../../components/PostCard.vue'
 import ListState from '../../components/ListState.vue'
@@ -12,6 +13,7 @@ import WallEmpty from '../../components/WallEmpty.vue'
 const kind = shallowRef<'posts' | 'favorites'>('posts')
 const removing = shallowRef('')
 const { items, loading, error, hasMore, load } = usePagedList(page => api.activity(kind.value, page))
+usePostSync(items)
 
 onLoad(query => {
   if (query?.kind === 'favorites') kind.value = 'favorites'

@@ -13,7 +13,7 @@ defineEmits<{ reply: [notice: Notice] }>()
     <view class="row notice-head">
       <Avatar :name="notice.actor" :path="notice.avatar" />
       <view class="actor">
-        <text class="actor-name">{{ notice.actor }}</text>
+        <view class="actor-line"><text class="actor-name">{{ notice.actor }}</text><text v-if="notice.actorVerified" class="verified-mark">校园认证</text></view>
         <text class="notice-time">{{ relativeTime(notice.createdAt) }} · {{ notice.type === 'like'
           ? (notice.commentId ? '点赞了你的评论' : '点赞了你的帖子') : '评论或回复了你' }}</text>
       </view>
@@ -36,6 +36,8 @@ defineEmits<{ reply: [notice: Notice] }>()
 .actor { flex: 1; min-width: 0; }
 .actor-name, .notice-time { display: block; }
 .actor-name { color: #495d83; font-size: 24rpx; }
+.actor-line { display: flex; align-items: center; gap: 6rpx; }
+.verified-mark { flex: none; padding: 2rpx 5rpx; border-radius: 4rpx; background: #167cde; color: #fff; font-size: 16rpx; line-height: 1.25; }
 .notice-time { color: #777; font-size: 22rpx; }
 .reply { gap: 5rpx; border: 1rpx solid #f1f1f1; border-radius: 30rpx; padding: 7rpx 12rpx; color: #333; background: #fff; font-size: 24rpx; }
 .reply .wall-icon { width: 22rpx; height: 22rpx; }

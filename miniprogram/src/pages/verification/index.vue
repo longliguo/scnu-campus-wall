@@ -53,6 +53,7 @@ async function submit() {
   pending.value = true
   try {
     await api.verify(role.value)
+    uni.setStorageSync('campus-wall-feed-dirty', true)
     evidence.value = ''
     Object.assign(form, { name: '', studentNo: '', grade: '', major: '' })
     step.value = 3

@@ -32,6 +32,7 @@ export function decodeUpload(status: number, raw: string): string {
 }
 
 export function mergePage<T extends { id: string | number }>(previous: T[], page: Page<T>, refresh: boolean): Page<T> {
+  if (!page || !Array.isArray(page.items) || typeof page.hasMore !== 'boolean') throw new Error('分页响应异常，请重试')
   if (refresh) return page
   const items = new Map(previous.map(item => [item.id, item]))
   for (const item of page.items) items.set(item.id, item)

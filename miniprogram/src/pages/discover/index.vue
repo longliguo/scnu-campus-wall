@@ -5,6 +5,7 @@ import { api } from '../../api/community'
 import { message } from '../../api/client'
 import type { Post } from '../../api/types'
 import { usePagedList } from '../../composables/usePagedList'
+import { usePostSync } from '../../composables/usePostSync'
 import { openPost } from '../../ui'
 import BottomNav from '../../components/BottomNav.vue'
 import ListState from '../../components/ListState.vue'
@@ -21,6 +22,7 @@ const hot = shallowRef<Post[]>([])
 const hotError = shallowRef('')
 const hotLoading = shallowRef(false)
 const { items, loading, error, hasMore, clear, load } = usePagedList(page => api.posts(page, '', active.value))
+usePostSync(items)
 
 async function loadHot() {
   hotLoading.value = true
@@ -105,9 +107,9 @@ onReachBottom(() => { if (active.value) void load(false) })
 .history { padding-top: 10rpx; }
 .section-title { color: #101010; font-size: 30rpx; font-weight: 750; }
 .history-heading { justify-content: space-between; min-height: 44rpx; }
-.history .clear { display: flex; flex: none; margin: 0 0 0 auto; background: transparent; color: #777; min-height: 42rpx; padding: 0; gap: 5rpx; font-size: 24rpx; }
+.history .clear { display: flex; flex: none; margin: 0 0 0 auto; background: transparent; color: #777; min-height: 42rpx; padding: 0; gap: 5rpx; font-size: 30rpx; }
 .history .clear[disabled] { background: transparent; color: #999; }
-.clear .wall-icon { width: 23rpx; height: 23rpx; }
+.clear .wall-icon { width: 30rpx; height: 30rpx; }
 .history-empty { display: block; padding: 14rpx 0 12rpx; text-align: center; color: #777; font-size: 23rpx; }
 .word { min-height: 52rpx; max-width: 100%; gap: 2rpx; padding: 0 8rpx; background: #f1f1f1; border-radius: 6rpx; color: #333; }
 .word button, .word uni-button { min-width: 0; padding: 9rpx 5rpx; background: transparent; font-size: 25rpx; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }

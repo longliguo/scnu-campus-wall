@@ -21,3 +21,7 @@ test('分页合并时保留唯一的条目，刷新时丢弃旧列表', () => {
   assert.deepEqual(mergePage(previous, { items: [{ id: 3 }], hasMore: true }, true),
     { items: [{ id: 3 }], hasMore: true })
 })
+
+test('分页响应缺少列表时保留旧数据并报告异常', () => {
+  assert.throws(() => mergePage([{ id: 1 }], {}, true), /分页响应异常/)
+})

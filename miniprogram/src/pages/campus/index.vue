@@ -64,7 +64,8 @@ function leaveTab() {
 onHide(cacheFeed)
 function syncPostReaction(updated: Post) {
   const apply = (posts: Post[]) => posts.map(item => item.id === updated.id ? {
-    ...item, likes: updated.likes, comments: updated.comments, liked: updated.liked, favorited: updated.favorited,
+    ...item, views: updated.views, likes: updated.likes, comments: updated.comments, liked: updated.liked,
+    favorited: updated.favorited, authorVerified: updated.authorVerified,
   } : item)
   items.value = apply(items.value)
   hot.value = apply(hot.value)
