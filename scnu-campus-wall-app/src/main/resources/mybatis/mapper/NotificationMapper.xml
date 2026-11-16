@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="edu.scnu.campuswall.infrastructure.dao.INotificationDao">
+    <resultMap id="notificationRow" type="map" autoMapping="true">
+        <result property="create_time" column="create_time" javaType="java.sql.Timestamp"/>
+    </resultMap>
+    <insert id="insert">
+        INSERT INTO notification (id, recipient_id, actor_id, event_type, post_id, comment_id, preview)
+        VALUES (#{id}, #{recipient}, #{actor}, #{type}, #{postId}, #{commentId}, #{content})
+    </insert>
+    <delete id="removeLike">
+        DELETE FROM notification WHERE recipient_id = #{recipient} AND event_type = 'like'
+          AND actor_id = #{actor} AND post_id = #{postId} AND comment_id &lt;=&gt; #{commentId}
+    </delete>
+    <select id="find" resultMap="notificationRow">
+        SELECT n.id, n.event_type, n.post_id, n.comment_id, n.preview, n.create_time, u.user_code
+        FROM notification n JOIN campus_user u ON u.id = n.actor_id
+        WHERE n.recipient_id = #{recipient} AND n.event_type = #{type}
+        <if test="unreadOnly">AND ISNULL(n.read_time)</if>
+        <if test="cursor != null">AND (n.create_time &lt; #{cursor.time} OR (n.create_time = #{cursor.time} AND n.id &lt; #{cursor.id}))</if>
+        ORDER BY n.create_time DESC, n.id DESC
+        <choose>
+            <when test="cursor == null">LIMIT #{limit} OFFSET #{offset}</when>
+            <otherwise>LIMIT #{limit}</otherwise>
+        </choose>
+    </select>
+    <update id="markAllRead">
+        UPDATE notification SET read_time = UTC_TIMESTAMP(6) WHERE recipient_id = #{recipient} AND ISNULL(read_time)
+    </update>
+    <update id="markThrough">
+        UPDATE notification n JOIN notification anchor
+          ON anchor.id = #{throughId} AND anchor.recipient_id = n.recipient_id AND anchor.event_type = n.event_type
+        SET n.read_time = UTC_TIMESTAMP(6)
+        WHERE n.recipient_id = #{recipient} AND n.event_type = #{type} AND ISNULL(n.read_time)
+          AND (n.create_time, n.id) &lt;= (anchor.create_time, anchor.id)
+    </update>
+</mapper>

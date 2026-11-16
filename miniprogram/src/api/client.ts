@@ -27,12 +27,13 @@ export function imageUrl(path: string) {
 
 type Method = 'GET' | 'POST' | 'PUT' | 'DELETE'
 
-export function request<T>(path: string, method: Method = 'GET', data?: object, authenticated = true): Promise<T> {
+export function request<T>(path: string, method: Method = 'GET', data?: object, authenticated = true, timeout?: number): Promise<T> {
   const token = authenticated ? session.value : ''
   return new Promise((resolve, reject) => {
     uni.request({
       url: origin + '/api/v1' + path,
       method,
+      timeout,
       data,
       header: token ? { Authorization: `Bearer ${token}` } : {},
       success(result) {
@@ -42,7 +43,9 @@ export function request<T>(path: string, method: Method = 'GET', data?: object, 
           reject(handleError(error, token))
         }
       },
-      fail() { reject(new Error('无法连接联调服务，请检查后端是否已启动')) },
+      fail(error) {
+        reject(new Error(error.errMsg.includes('timeout') ? '搜索超时，请重试' : '无法连接联调服务，请检查后端是否已启动'))
+      },
     })
   })
 }

@@ -28,6 +28,8 @@ class PostApiTest {
             String id = api.call("POST", "/posts", first, payload, 201).path("id").asText();
             assertEquals(4, java.util.UUID.fromString(id).version());
             api.call("GET", "/posts/1", null, null, 404);
+            api.call("GET", "/posts?q=t", null, null, 400);
+            api.call("GET", "/posts?q=%E6%88%91", null, null, 400);
             var page = api.call("GET", "/posts?category=life&q=%E8%93%9D%E8%8A%B1%E6%A5%B9", null, null, 200);
             assertEquals(id, page.path("items").get(0).path("id").asText());
             assertFalse(page.path("hasMore").asBoolean());

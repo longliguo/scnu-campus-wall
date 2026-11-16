@@ -1,5 +1,10 @@
 server:
   address: 127.0.0.1
+mybatis:
+  mapper-locations: classpath*:mybatis/mapper/*.xml
+logging:
+  level:
+    edu.scnu.campuswall.infrastructure.dao: DEBUG
 spring:
   config:
     import: "optional:file:./.env[.properties],optional:file:../.env[.properties]"

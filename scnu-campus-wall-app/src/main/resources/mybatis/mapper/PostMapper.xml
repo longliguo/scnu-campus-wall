@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="edu.scnu.campuswall.infrastructure.dao.IPostDao">
+    <resultMap id="postRow" type="map" autoMapping="true">
+        <result property="create_time" column="create_time" javaType="java.sql.Timestamp"/>
+    </resultMap>
+    <resultMap id="favoriteRow" type="map" extends="postRow" autoMapping="true">
+        <result property="favorite_time" column="favorite_time" javaType="java.sql.Timestamp"/>
+    </resultMap>
+    <sql id="columns">
+        p.id, p.content, p.contact_type, p.contact_account, p.is_pinned, p.pin_order,
+        p.create_time, p.view_count, p.remove_time, u.user_code
+    </sql>
+    <sql id="order">
+        <choose><when test="hot">p.view_count DESC, p.create_time DESC, p.id DESC</when>
+        <otherwise>p.is_pinned DESC, p.pin_order DESC, p.create_time DESC, p.id DESC</otherwise></choose>
+    </sql>
+    <select id="categoryId" resultType="string">SELECT id FROM post_category WHERE code = #{code}</select>
+    <insert id="insert">
+        INSERT INTO post (id, author_id, category_id, content, contact_type, contact_account, is_pinned, pin_order)
+        VALUES (#{id}, #{authorId}, #{categoryId}, #{content}, NULLIF(#{contactType}, ''),
+                NULLIF(#{contactAccount}, ''), #{pinned}, #{pinOrder})
+    </insert>
+    <insert id="insertMedia">
+        INSERT INTO post_media (post_id, position_no, media_id) VALUES (#{postId}, #{position}, #{mediaId})
+    </insert>
+
+    <select id="page" resultMap="postRow">
+        SELECT <if test="searchPhrase != null">/*+ MAX_EXECUTION_TIME(2000) */</if> <include refid="columns"/>, c.code FROM post p STRAIGHT_JOIN campus_user u ON u.id = p.author_id
+        STRAIGHT_JOIN post_category c ON c.id = p.category_id
+        WHERE ISNULL(p.remove_time)
+        <if test="category != null">AND p.category_id = (SELECT pc.id FROM post_category AS pc WHERE pc.code = #{category})</if>
+        <if test="author != null">AND p.author_id = (SELECT cu.id FROM campus_user AS cu WHERE cu.user_code = #{author})</if>
+        <if test="cursor != null">
+            AND (p.is_pinned &lt; #{cursor.pinned}
+                OR (p.is_pinned = #{cursor.pinned} AND (p.pin_order &lt; #{cursor.rank}
+                    OR (p.pin_order = #{cursor.rank} AND (p.create_time &lt; #{cursor.time} OR (p.create_time = #{cursor.time} AND p.id &lt; #{cursor.id}))))))
+        </if>
+        <if test="searchPhrase != null">
+            AND MATCH(p.content) AGAINST (#{searchPhrase} IN BOOLEAN MODE)
+        </if>
+
+        ORDER BY <include refid="order"/>
+        <choose>
+            <when test="cursor == null">LIMIT #{limit} OFFSET #{offset}</when>
+            <otherwise>LIMIT #{limit}</otherwise>
+        </choose>
+    </select>
+
+    <select id="favorites" resultMap="favoriteRow">
+        SELECT <include refid="columns"/>, f.create_time AS favorite_time, f.id AS favorite_id,
+               (SELECT c.code FROM post_category AS c WHERE c.id = p.category_id) AS code
+        FROM post_favorite f JOIN post p ON p.id = f.post_id
+        JOIN campus_user u ON u.id = p.author_id
+        WHERE f.user_id = #{userId} AND ISNULL(p.remove_time)
+          AND EXISTS (SELECT 1 FROM post_category AS pc WHERE pc.id = p.category_id)
+        <if test="cursor != null">AND (f.create_time &lt; #{cursor.time} OR (f.create_time = #{cursor.time} AND f.id &lt; #{cursor.id}))</if>
+        ORDER BY f.create_time DESC, f.id DESC
+        <choose>
+            <when test="cursor == null">LIMIT #{limit} OFFSET #{offset}</when>
+            <otherwise>LIMIT #{limit}</otherwise>
+        </choose>
+    </select>
+
+    <select id="find" resultMap="postRow">
+        SELECT <include refid="columns"/>, c.code FROM post p JOIN campus_user u ON u.id = p.author_id
+        JOIN post_category c ON c.id = p.category_id WHERE p.id = #{id}
+        <if test="lock">FOR UPDATE OF p</if>
+    </select>
+    <select id="media" resultType="map">
+        SELECT a.post_id, m.media_code FROM post_media a JOIN media_object m ON m.id = a.media_id
+        WHERE a.post_id IN <foreach collection="postIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+        ORDER BY a.post_id, a.position_no
+    </select>
+    <update id="updateViews">UPDATE post SET view_count = #{views} WHERE id = #{id}</update>
+    <update id="remove">UPDATE post SET remove_time = UTC_TIMESTAMP(6) WHERE id = #{id}</update>
+</mapper>

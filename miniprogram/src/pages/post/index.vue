@@ -23,7 +23,7 @@ const busy = shallowRef(false)
 const voting = shallowRef('')
 const expandedThreads = shallowRef<string[]>([])
 const replyPreviewSize = 3
-const { items, error, loading, hasMore, clear, load } = usePagedList(page => api.comments(id.value, sort.value, page))
+const { items, error, loading, hasMore, clear, load, retry } = usePagedList((page, cursor) => api.comments(id.value, sort.value, page, cursor))
 
 async function refresh() {
   if (!id.value) { postError.value = '帖子地址无效'; return }
@@ -236,9 +236,9 @@ onShareAppMessage(() => ({ title: post.value?.content.slice(0, 48) || '南海华
             </view>
           </view>
         </view>
-        <ListState v-if="loading || error" :loading="loading" :error="error" :empty="!items.length" label="" loading-label="评论正在拼命加载中..." @retry="load()" />
+        <ListState paginated v-if="loading || error" :loading="loading" :error="error" :empty="!items.length" label="" loading-label="评论正在拼命加载中..." @retry="retry" />
         <view v-else-if="!items.length" class="comment-empty"><WallEmpty label="还没有评论，来聊聊吧" /></view>
-        <button v-if="hasMore && !error" class="link wide" :disabled="loading" @tap="load(false)">加载更多评论</button>
+        <button v-if="hasMore && !loading && !error" class="link wide" :disabled="loading" @tap="load(false)">加载更多评论</button>
       </view>
       <view class="wall-fixed composer" @tap="compose()">
         <view class="row">

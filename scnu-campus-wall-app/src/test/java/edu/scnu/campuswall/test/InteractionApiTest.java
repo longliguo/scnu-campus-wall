@@ -130,6 +130,62 @@ class InteractionApiTest {
         }
     }
 
+    @Test
+    void paginatesFavoritesAndCommentThreads() throws Exception {
+        try (var api = new ApiClient(true)) {
+            String author = api.login("student-a");
+            String viewer = api.login("student-b");
+            String first = publish(api, author, "第一条帖子");
+            String second = publish(api, author, "第二条帖子");
+            var mine = api.call("GET", "/me/posts?size=1", author, null, 200);
+            var earlier = api.call("GET", "/me/posts?size=1&cursor=" + mine.path("nextCursor").asText(), author, null, 200);
+            assertEquals(first, earlier.path("items").get(0).path("id").asText());
+            api.call("GET", "/me/posts?cursor=invalid", author, null, 400);
+            var feed = api.call("GET", "/posts?category=life&size=1", null, null, 200);
+            var nextFeed = api.call("GET", "/posts?category=life&size=1&cursor=" + feed.path("nextCursor").asText(),
+                    null, null, 200);
+            assertNotEquals(feed.path("items").get(0).path("id"), nextFeed.path("items").get(0).path("id"));
+            api.call("PUT", "/posts/" + first + "/like", viewer, "{\"active\":true}", 200);
+            api.call("PUT", "/posts/" + second + "/like", viewer, "{\"active\":true}", 200);
+            var notices = api.call("GET", "/me/notifications?type=like&size=1", author, null, 200);
+            var earlierNotices = api.call("GET", "/me/notifications?type=like&size=1&cursor="
+                    + notices.path("nextCursor").asText(), author, null, 200);
+            assertEquals(first, earlierNotices.path("items").get(0).path("postId").asText());
+            api.call("PUT", "/posts/" + first + "/favorite", viewer, "{\"active\":true}", 200);
+            api.call("PUT", "/posts/" + second + "/favorite", viewer, "{\"active\":true}", 200);
+            var favorites = api.call("GET", "/me/favorites?size=1", viewer, null, 200);
+            assertEquals(second, favorites.path("items").get(0).path("id").asText());
+            assertTrue(favorites.path("hasMore").asBoolean());
+            assertTrue(favorites.path("nextCursor").isTextual());
+            var last = api.call("GET", "/me/favorites?size=1&cursor=" + favorites.path("nextCursor").asText(),
+                    viewer, null, 200);
+            assertEquals(first, last.path("items").get(0).path("id").asText());
+            assertFalse(last.path("hasMore").asBoolean());
+            api.call("DELETE", "/posts/" + second, author, null, 204);
+            assertEquals(first, api.call("GET", "/me/favorites?size=1", viewer, null, 200)
+                    .path("items").get(0).path("id").asText());
+
+            String comments = "/posts/" + first + "/comments";
+            String root = api.call("POST", comments, viewer, "{\"content\":\"根评论\"}", 201).path("id").asText();
+            String newest = api.call("POST", comments, viewer, "{\"content\":\"最新评论\"}", 201).path("id").asText();
+            api.call("POST", comments, author, "{\"content\":\"回复\",\"parentId\":\"" + root + "\"}", 201);
+            var hot = api.call("GET", comments + "?sort=heat&size=1", viewer, null, 200);
+            assertTrue(hot.path("hasMore").asBoolean());
+            assertEquals(root, hot.path("items").get(0).path("id").asText());
+            assertEquals(1, hot.path("items").get(0).path("replies").size());
+            var recent = api.call("GET", comments + "?sort=time&size=1", viewer, null, 200);
+            assertEquals(newest, recent.path("items").get(0).path("id").asText());
+            var lastThread = api.call("GET", comments + "?sort=heat&size=1&cursor=" + hot.path("nextCursor").asText(),
+                    viewer, null, 200);
+            var older = api.call("GET", comments + "?sort=time&size=1&cursor=" + recent.path("nextCursor").asText(),
+                    viewer, null, 200);
+            assertEquals(root, older.path("items").get(0).path("id").asText());
+            assertEquals(newest, lastThread.path("items").get(0).path("id").asText());
+            assertFalse(lastThread.path("hasMore").asBoolean());
+        }
+    }
+
+
     private String publish(ApiClient api, String token, String content) throws Exception {
         return api.call("POST", "/posts", token, "{\"category\":\"life\",\"content\":\"" + content + "\"}", 201)
                 .path("id").asText();

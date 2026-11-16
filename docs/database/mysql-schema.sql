@@ -19,8 +19,8 @@ CREATE TABLE campus_user (
     UNIQUE KEY uk_user_code (user_code),
     KEY idx_user_avatar_media_id (avatar_media_id),
     CONSTRAINT chk_user_verification CHECK (
-        (verification_status = 'verified' AND campus_role IS NOT NULL AND campus_role IN ('student', 'freshman', 'alumni'))
-        OR (verification_status = 'unverified' AND campus_role IS NULL))
+        (verification_status = 'verified' AND NOT ISNULL(campus_role) AND campus_role IN ('student', 'freshman', 'alumni'))
+        OR (verification_status = 'unverified' AND ISNULL(campus_role)))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='校园墙用户资料与认证结果';
 
 CREATE TABLE user_session (
@@ -91,12 +91,14 @@ CREATE TABLE post (
     update_time DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6) COMMENT '记录最后修改时间',
     PRIMARY KEY (id),
     KEY idx_post_feed (remove_time, is_pinned DESC, pin_order DESC, create_time DESC, id DESC),
+    KEY idx_post_hot (remove_time, view_count DESC, create_time DESC, id DESC),
+    FULLTEXT INDEX ft_post_content (content) WITH PARSER ngram,
     KEY idx_post_category_feed (category_id, remove_time, is_pinned DESC, pin_order DESC, create_time DESC, id DESC),
     KEY idx_post_author_feed (author_id, remove_time, is_pinned DESC, pin_order DESC, create_time DESC, id DESC),
     CONSTRAINT chk_post_contact CHECK (
-        (contact_type IS NULL AND contact_account IS NULL)
-        OR (contact_type IS NOT NULL AND contact_type IN ('wechat', 'qq')
-            AND contact_account IS NOT NULL AND CHAR_LENGTH(TRIM(contact_account)) > 0)),
+        (ISNULL(contact_type) AND ISNULL(contact_account))
+        OR (NOT ISNULL(contact_type) AND contact_type IN ('wechat', 'qq')
+            AND NOT ISNULL(contact_account) AND CHAR_LENGTH(TRIM(contact_account)) > 0)),
     CONSTRAINT chk_post_pinned CHECK (is_pinned IN (0, 1)),
     CONSTRAINT chk_post_pin_order CHECK (is_pinned = 1 OR pin_order = 0)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='校园帖子，含置顶、软删除、浏览量及可选联系方式';
@@ -130,9 +132,9 @@ CREATE TABLE post_comment (
     KEY idx_comment_reply_target (post_id, reply_to_comment_id),
     KEY idx_comment_author_id (author_id),
     KEY idx_comment_media_id (media_id),
-    CONSTRAINT chk_comment_reply CHECK ((root_comment_id IS NULL AND reply_to_comment_id IS NULL)
-        OR (root_comment_id IS NOT NULL AND reply_to_comment_id IS NOT NULL)),
-    CONSTRAINT chk_comment_content CHECK (CHAR_LENGTH(TRIM(content)) > 0 OR media_id IS NOT NULL)
+    CONSTRAINT chk_comment_reply CHECK ((ISNULL(root_comment_id) AND ISNULL(reply_to_comment_id))
+        OR (NOT ISNULL(root_comment_id) AND NOT ISNULL(reply_to_comment_id))),
+    CONSTRAINT chk_comment_content CHECK (CHAR_LENGTH(TRIM(content)) > 0 OR NOT ISNULL(media_id))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='帖子评论与回复，按顶层评论归组并保留实际回复对象';
 
 CREATE TABLE post_like (
@@ -186,7 +188,7 @@ CREATE TABLE notification (
     KEY idx_notification_retract (recipient_id, event_type, actor_id, post_id, comment_id),
     KEY idx_notification_actor_id (actor_id),
     KEY idx_notification_post_comment (post_id, comment_id),
-    CONSTRAINT chk_notification_event CHECK (event_type = 'like' OR (event_type = 'comment' AND comment_id IS NOT NULL))
+    CONSTRAINT chk_notification_event CHECK (event_type = 'like' OR (event_type = 'comment' AND NOT ISNULL(comment_id)))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='站内互动通知及已读状态';
 
 CREATE TABLE post_report (

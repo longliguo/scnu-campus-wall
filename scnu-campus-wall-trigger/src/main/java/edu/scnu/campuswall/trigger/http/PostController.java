@@ -1,6 +1,7 @@
 package edu.scnu.campuswall.trigger.http;
 
 import edu.scnu.campuswall.api.dto.PageResponseDTO;
+import edu.scnu.campuswall.domain.community.model.PageCursor;
 import edu.scnu.campuswall.api.dto.PostDTO;
 import edu.scnu.campuswall.api.dto.PostDTO.*;
 import edu.scnu.campuswall.domain.post.model.valobj.CategoryEnumVO;
@@ -44,9 +45,10 @@ public class PostController {
     public PageResponseDTO<PostDTO> list(@RequestHeader(name = "Authorization", required = false) String authorization,
                                         @RequestParam(required = false) String category,
                                         @RequestParam(required = false) String q,
+                                        @RequestParam(required = false) String cursor,
                                         @RequestParam(defaultValue = "1") int page,
                                         @RequestParam(defaultValue = "20") int size) {
-        return mapper.page(posts.list(category, q, null, page, size), viewer(authorization));
+        return mapper.page(posts.list(category, q, null, page, size, PageCursor.parse(cursor)), viewer(authorization));
     }
 
     @GetMapping("/posts/hot")
@@ -58,10 +60,11 @@ public class PostController {
 
     @GetMapping("/me/posts")
     public PageResponseDTO<PostDTO> mine(@RequestHeader(name = "Authorization", required = false) String authorization,
-                                       @RequestParam(defaultValue = "1") int page,
+                                       @RequestParam(required = false) String cursor,
+                                        @RequestParam(defaultValue = "1") int page,
                                        @RequestParam(defaultValue = "20") int size) {
         String user = profiles.requireUser(authorization);
-        return mapper.page(posts.list(null, null, user, page, size), user);
+        return mapper.page(posts.list(null, null, user, page, size, PageCursor.parse(cursor)), user);
     }
 
     @PostMapping("/posts")

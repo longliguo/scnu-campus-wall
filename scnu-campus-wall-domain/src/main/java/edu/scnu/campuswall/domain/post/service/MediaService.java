@@ -1,6 +1,7 @@
 package edu.scnu.campuswall.domain.post.service;
 
 import edu.scnu.campuswall.domain.community.model.CommunityException;
+import edu.scnu.campuswall.domain.post.adapter.port.IMediaStoragePort;
 import edu.scnu.campuswall.domain.post.adapter.repository.IMediaRepository;
 import edu.scnu.campuswall.domain.post.model.entity.MediaEntity;
 import org.springframework.context.annotation.Profile;
@@ -17,9 +18,11 @@ import java.util.UUID;
 public class MediaService {
     public static final String PATH = "/api/v1/media/";
     private final IMediaRepository media;
+    private final IMediaStoragePort storage;
 
-    public MediaService(IMediaRepository media) {
+    public MediaService(IMediaRepository media, IMediaStoragePort storage) {
         this.media = media;
+        this.storage = storage;
     }
 
     public String upload(String owner, byte[] bytes) {
@@ -28,12 +31,24 @@ public class MediaService {
         }
         String type = imageType(bytes);
         String id = UUID.randomUUID().toString();
-        media.save(new MediaEntity(id, owner, type, bytes));
+        var reference = media.stage(id, owner, type, bytes.length);
+        try {
+            storage.put(reference.bucket(), reference.key(), type, bytes);
+            media.markReady(reference.recordId());
+        } catch (RuntimeException error) {
+            try {
+                media.markFailed(reference.recordId());
+            } catch (RuntimeException updateError) {
+                error.addSuppressed(updateError);
+            }
+            throw error;
+        }
         return PATH + id;
     }
 
     public MediaEntity get(String id) {
-        return media.find(id).orElseThrow(() -> CommunityException.missing("图片不存在"));
+        var reference = media.find(id).orElseThrow(() -> CommunityException.missing("图片不存在"));
+        return new MediaEntity(id, reference.owner(), reference.type(), storage.get(reference.bucket(), reference.key()));
     }
 
     public void requireOwner(String url, String user) {

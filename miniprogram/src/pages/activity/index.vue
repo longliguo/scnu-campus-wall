@@ -12,7 +12,7 @@ import WallEmpty from '../../components/WallEmpty.vue'
 
 const kind = shallowRef<'posts' | 'favorites'>('posts')
 const removing = shallowRef('')
-const { items, loading, error, hasMore, load } = usePagedList(page => api.activity(kind.value, page))
+const { items, loading, error, hasMore, load, retry } = usePagedList((page, cursor) => api.activity(kind.value, page, cursor))
 usePostSync(items)
 
 onLoad(query => {
@@ -44,9 +44,9 @@ function confirmRemove(id: string) {
   <view class="wall-page activity">
     <PostCard v-for="post in items" :key="post.id" :post="post" :removable="kind === 'posts'" :removing="!!removing"
       @open="openPost" @remove="confirmRemove" />
-    <ListState v-if="loading || error" :loading="loading" :error="error" :empty="false" label="" @retry="load()" />
+    <ListState paginated v-if="loading || error" :loading="loading" :error="error" :empty="!items.length" label="" @retry="retry" />
     <WallEmpty v-else-if="!items.length" :label="kind === 'posts' ? '还没有发布帖子~' : '您暂时还没有收藏帖子哦~'" />
-    <button v-if="hasMore && !error" class="link wide" :disabled="loading" @tap="load(false)">加载更多</button>
+    <button v-if="hasMore && !loading && !error" class="link wide" :disabled="loading" @tap="load(false)">加载更多</button>
     <text v-else-if="items.length && !loading && !error" class="end">我已经到底啦 (&gt;_&lt;)</text>
   </view>
 </template>

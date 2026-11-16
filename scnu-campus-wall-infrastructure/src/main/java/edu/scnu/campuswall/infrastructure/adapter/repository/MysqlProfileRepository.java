@@ -2,7 +2,8 @@ package edu.scnu.campuswall.infrastructure.adapter.repository;
 
 import edu.scnu.campuswall.domain.profile.adapter.repository.IProfileRepository;
 import edu.scnu.campuswall.domain.profile.model.entity.ProfileEntity;
-import edu.scnu.campuswall.infrastructure.dao.CampusJdbc;
+import edu.scnu.campuswall.infrastructure.dao.CampusIds;
+import edu.scnu.campuswall.infrastructure.dao.IProfileDao;
 import org.apache.commons.codec.digest.DigestUtils;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Repository;
@@ -15,15 +16,12 @@ import java.util.function.UnaryOperator;
 @Repository
 @Profile("local")
 public class MysqlProfileRepository implements IProfileRepository {
-    private static final String PROFILE = """
-            SELECT u.user_code, u.nickname, u.verification_status, u.campus_role, m.media_code
-            FROM campus_user u LEFT JOIN media_object m ON m.id = u.avatar_media_id
-            WHERE u.user_code = ?
-            """;
-    private final CampusJdbc db;
+    private final CampusIds db;
+    private final IProfileDao profiles;
 
-    public MysqlProfileRepository(CampusJdbc db) {
+    public MysqlProfileRepository(CampusIds db, IProfileDao profiles) {
         this.db = db;
+        this.profiles = profiles;
     }
 
     @Override
@@ -32,39 +30,30 @@ public class MysqlProfileRepository implements IProfileRepository {
     }
 
     private Optional<ProfileEntity> find(String id, boolean lock) {
-        return db.sql(PROFILE + (lock ? " FOR UPDATE OF u" : ""), id).query((rs, row) ->
-                new ProfileEntity(rs.getString("user_code"), rs.getString("nickname"),
-                        CampusJdbc.imageUrl(rs.getString("media_code")), rs.getString("verification_status"),
-                        Optional.ofNullable(rs.getString("campus_role")).orElse(""))).optional();
+        return Optional.ofNullable(profiles.findProfile(id, lock)).map(row ->
+                new ProfileEntity((String) row.get("user_code"), (String) row.get("nickname"),
+                        CampusIds.imageUrl((String) row.get("media_code")), (String) row.get("verification_status"),
+                        Optional.ofNullable((String) row.get("campus_role")).orElse("")));
     }
 
     @Override
     @Transactional
     public ProfileEntity update(String id, UnaryOperator<ProfileEntity> change) {
         var profile = change.apply(find(id, true).orElseThrow());
-        db.sql("""
-                UPDATE campus_user SET nickname = ?, avatar_media_id = ?, verification_status = ?, campus_role = ?
-                WHERE user_code = ?
-                """, profile.nickname(), db.mediaId(profile.avatar()), profile.verification(),
-                profile.role().isEmpty() ? null : profile.role(), id).update();
+        profiles.updateProfile(id, profile.nickname(), db.mediaId(profile.avatar()), profile.verification(),
+                profile.role().isEmpty() ? null : profile.role());
         return profile;
     }
 
     @Override
     public String createSession(String userId) {
         String token = UUID.randomUUID().toString();
-        db.sql("""
-                INSERT INTO user_session (user_id, token_hash, expires_at)
-                VALUES (?, ?, UTC_TIMESTAMP(6) + INTERVAL 30 DAY)
-                """, db.userId(userId), DigestUtils.sha256(token)).update();
+        profiles.createSession(db.userId(userId), DigestUtils.sha256(token));
         return token;
     }
 
     @Override
     public Optional<String> findSessionOwner(String token) {
-        return db.sql("""
-                SELECT u.user_code FROM user_session s JOIN campus_user u ON u.id = s.user_id
-                WHERE s.token_hash = ? AND s.expires_at > UTC_TIMESTAMP(6)
-                """, DigestUtils.sha256(token)).query(String.class).optional();
+        return Optional.ofNullable(profiles.findSessionOwner(DigestUtils.sha256(token)));
     }
 }

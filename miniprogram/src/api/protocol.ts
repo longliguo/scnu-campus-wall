@@ -1,6 +1,7 @@
 export interface Page<T> {
   items: T[]
   hasMore: boolean
+  nextCursor?: string | null
 }
 
 export class ApiError extends Error {

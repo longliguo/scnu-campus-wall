@@ -2,10 +2,10 @@ package edu.scnu.campuswall.trigger.http;
 
 import edu.scnu.campuswall.api.dto.InteractionDTO.*;
 import edu.scnu.campuswall.api.dto.PageResponseDTO;
+import edu.scnu.campuswall.domain.community.model.PageCursor;
 import edu.scnu.campuswall.api.dto.PostDTO;
 import edu.scnu.campuswall.cases.community.IInteractionCase;
 import edu.scnu.campuswall.domain.community.model.CommunityException;
-import edu.scnu.campuswall.domain.community.model.PageVO;
 import edu.scnu.campuswall.domain.notification.service.NotificationService;
 import edu.scnu.campuswall.domain.post.model.entity.CommentEntity;
 import edu.scnu.campuswall.domain.post.model.valobj.InteractionVO;
@@ -13,12 +13,10 @@ import edu.scnu.campuswall.domain.post.service.InteractionService;
 import edu.scnu.campuswall.domain.post.service.PostService;
 import edu.scnu.campuswall.domain.profile.service.ProfileService;
 import org.springframework.context.annotation.Profile;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
-import java.util.Optional;
 
 @RestController
 @Profile({"local", "test-memory"})
@@ -44,18 +42,17 @@ public class InteractionController {
     @GetMapping("/posts/{id}/comments")
     public PageResponseDTO<CommentResponseDTO> comments(@PathVariable String id,
             @RequestHeader(name = "Authorization", required = false) String authorization,
-            @RequestParam(defaultValue = "heat") String sort, @RequestParam(defaultValue = "1") int page,
+            @RequestParam(defaultValue = "heat") String sort, @RequestParam(required = false) String cursor, @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "20") int size) {
         String postId = id;
         String postAuthor = posts.get(postId).authorId();
         String viewer = authorization == null ? null : profiles.requireUser(authorization);
-        var threads = interactions.list(postId, sort, page, size);
+        var threads = interactions.list(postId, sort, page, size, PageCursor.parse(cursor));
         var items = threads.items().stream().map(thread -> commentDTO(thread.root(), viewer, postAuthor, thread.replies().stream()
                 .map(reply -> commentDTO(reply, viewer, postAuthor, List.of())).toList())).toList();
-        return new PageResponseDTO<>(items, threads.hasMore());
+        return new PageResponseDTO<>(items, threads.hasMore(), threads.nextCursor());
     }
 
-    @Transactional(isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     @PostMapping("/posts/{id}/comments")
     @ResponseStatus(HttpStatus.CREATED)
     public CommentResponseDTO comment(@PathVariable String id,
@@ -66,7 +63,6 @@ public class InteractionController {
                 request.content(), request.images()), user, posts.get(id).authorId(), List.of());
     }
 
-    @Transactional(isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     @PutMapping("/posts/{id}/comments/{commentId}/like")
     public CommentReactionResponseDTO likeComment(@PathVariable String id, @PathVariable String commentId,
             @RequestHeader(name = "Authorization", required = false) String authorization,
@@ -82,7 +78,6 @@ public class InteractionController {
         interactionCase.removePost(id, profiles.requireUser(authorization));
     }
 
-    @Transactional(isolation = org.springframework.transaction.annotation.Isolation.READ_COMMITTED)
     @PutMapping("/posts/{id}/like")
     public ReactionResponseDTO like(@PathVariable String id,
             @RequestHeader(name = "Authorization", required = false) String authorization,
@@ -100,19 +95,18 @@ public class InteractionController {
     @GetMapping("/me/favorites")
     public PageResponseDTO<PostDTO> favorites(
             @RequestHeader(name = "Authorization", required = false) String authorization,
-            @RequestParam(defaultValue = "1") int page, @RequestParam(defaultValue = "20") int size) {
+            @RequestParam(required = false) String cursor, @RequestParam(defaultValue = "1") int page, @RequestParam(defaultValue = "20") int size) {
         String user = profiles.requireUser(authorization);
-        var selected = interactions.favorites(user).stream().map(posts::find).flatMap(Optional::stream).toList();
-        return mapper.page(PageVO.slice(selected, page, size), user);
+        return mapper.page(posts.favorites(user, page, size, PageCursor.parse(cursor)), user);
     }
 
     @GetMapping("/me/notifications")
     public PageResponseDTO<NotificationResponseDTO> notifications(
             @RequestHeader(name = "Authorization", required = false) String authorization,
-            @RequestParam(defaultValue = "comment") String type, @RequestParam(defaultValue = "1") int page,
+            @RequestParam(defaultValue = "comment") String type, @RequestParam(required = false) String cursor, @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "false") boolean unreadOnly,
             @RequestParam(defaultValue = "20") int size) {
-        var inbox = notifications.list(profiles.requireUser(authorization), type, unreadOnly, page, size);
+        var inbox = notifications.list(profiles.requireUser(authorization), type, unreadOnly, page, size, PageCursor.parse(cursor));
         var items = inbox.items().stream().map(event -> {
             var actor = profiles.get(event.actor());
             var post = posts.find(event.postId());
@@ -122,7 +116,7 @@ public class InteractionController {
                     event.commentId(), preview, post.isPresent(), event.content(), event.createdAt(),
                     "verified".equals(actor.verification()));
         }).toList();
-        return new PageResponseDTO<>(items, inbox.hasMore());
+        return new PageResponseDTO<>(items, inbox.hasMore(), inbox.nextCursor());
     }
 
     @PutMapping("/me/notifications/read")

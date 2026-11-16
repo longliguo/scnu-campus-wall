@@ -8,13 +8,13 @@ export const api = {
     setSession(result.token)
   },
   categories: () => request<Category[]>('/categories'),
-  posts: (page: number, category = '', q = '') =>
-    request<Page<Post>>('/posts', 'GET', { page, category, q }),
+  posts: (page: number, category = '', q = '', cursor?: string) =>
+    request<Page<Post>>('/posts', 'GET', { page, category, q, cursor }, true, q ? 5000 : undefined),
   hot: () => request<Page<Post>>('/posts/hot'),
   post: (id: string) => request<Post>(`/posts/${id}`),
   publish: (input: PublishInput) => request<Post>('/posts', 'POST', input),
-  comments: (id: string, sort: 'heat' | 'time', page: number) =>
-    request<Page<Comment>>(`/posts/${id}/comments`, 'GET', { sort, page }),
+  comments: (id: string, sort: 'heat' | 'time', page: number, cursor?: string) =>
+    request<Page<Comment>>(`/posts/${id}/comments`, 'GET', { sort, page, cursor }),
   comment: (id: string, content: string, parentId?: string, images: string[] = []) =>
     request<Comment>(`/posts/${id}/comments`, 'POST', { content, parentId, images }),
   likeComment: (id: string, commentId: string, active: boolean) =>
@@ -25,14 +25,14 @@ export const api = {
   reportTarget: (postId: string) => request<Post>(`/posts/${postId}/report-target`),
   report: (postId: string, type: string, reason: string, images: string[]) =>
     request<{ created: boolean }>('/reports', 'POST', { postId, type, reason, images }),
-  notices: (type: 'like' | 'comment', page: number, unreadOnly = false) =>
-    request<Page<Notice>>('/me/notifications', 'GET', { type, page, unreadOnly }),
+  notices: (type: 'like' | 'comment', page: number, unreadOnly = false, cursor?: string) =>
+    request<Page<Notice>>('/me/notifications', 'GET', { type, page, unreadOnly, cursor }),
   markNoticesRead: (type?: 'like' | 'comment', throughId?: string) =>
     request<void>('/me/notifications/read', 'PUT', { type, throughId }),
   mine: () => request<Profile>('/me'),
   edit: (nickname: string, avatar: string) => request<Profile>('/me', 'PUT', { nickname, avatar }),
   verify: (role: string) =>
     request<Profile>('/me/verification', 'POST', { role, sample: 'demo', accepted: true }),
-  activity: (kind: 'posts' | 'favorites', page: number) => request<Page<Post>>(`/me/${kind}`, 'GET', { page }),
+  activity: (kind: 'posts' | 'favorites', page: number, cursor?: string) => request<Page<Post>>(`/me/${kind}`, 'GET', { page, cursor }),
   feedback: (content: string) => request<void>('/feedback', 'POST', { content }),
 }

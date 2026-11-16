@@ -1,20 +1,24 @@
 package edu.scnu.campuswall.infrastructure.adapter.repository;
 
+import edu.scnu.campuswall.domain.community.model.PageCursor;
+import edu.scnu.campuswall.domain.community.model.PageVO;
 import edu.scnu.campuswall.domain.post.adapter.repository.IInteractionRepository;
 import edu.scnu.campuswall.domain.post.model.entity.CommentEntity;
 import edu.scnu.campuswall.domain.post.model.valobj.CommentReactionVO;
+import edu.scnu.campuswall.domain.post.model.valobj.CommentThreadVO;
 import edu.scnu.campuswall.domain.post.model.valobj.InteractionVO;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Repository;
 
 import java.time.Instant;
 import java.util.*;
+import java.util.stream.Collectors;
 
 @Repository
 @Profile("test-memory")
 public class LocalInteractionRepository implements IInteractionRepository {
     private final Map<String, Set<String>> likes = new HashMap<>();
-    private final Map<String, Set<String>> favorites = new HashMap<>();
+    private final Map<String, Map<String, PageCursor>> favorites = new HashMap<>();
     private final Map<String, CommentEntity> comments = new LinkedHashMap<>();
     private final Map<String, Set<String>> commentLikes = new HashMap<>();
     private final Map<String, List<CommentEntity>> byPost = new HashMap<>();
@@ -31,27 +35,35 @@ public class LocalInteractionRepository implements IInteractionRepository {
 
     @Override
     public synchronized boolean setFavorite(String postId, String user, boolean active) {
-        return set(favorites.computeIfAbsent(user, id -> new LinkedHashSet<>()), postId, active);
+        var selected = favorites.computeIfAbsent(user, id -> new HashMap<>());
+        return active ? selected.putIfAbsent(postId, new PageCursor(0, 0, Instant.now(), postId)) == null
+                : selected.remove(postId) != null;
     }
 
     @Override
     public synchronized InteractionVO status(String postId, String user) {
         Set<String> postLikes = likes.getOrDefault(postId, Set.of());
         boolean liked = user != null && postLikes.contains(user);
-        boolean favorited = user != null && favorites.getOrDefault(user, Set.of()).contains(postId);
+        boolean favorited = user != null && favorites.getOrDefault(user, Map.of()).containsKey(postId);
         return new InteractionVO(postLikes.size(), byPost.getOrDefault(postId, List.of()).size(), liked, favorited);
     }
 
-    @Override
-    public synchronized List<String> favoritePosts(String user) {
-        var selected = new ArrayList<>(favorites.getOrDefault(user, Set.of()));
-        Collections.reverse(selected);
-        return selected;
+    synchronized Map<String, PageCursor> favoritePosts(String user) {
+        return Map.copyOf(favorites.getOrDefault(user, Map.of()));
     }
 
     @Override
-    public synchronized List<CommentEntity> comments(String postId) {
-        return List.copyOf(byPost.getOrDefault(postId, List.of()));
+    public synchronized PageVO<CommentThreadVO> commentThreads(String postId, boolean byHeat, int page, int size, PageCursor cursor) {
+        var all = byPost.getOrDefault(postId, List.of());
+        var chronological = Comparator.comparing(CommentEntity::createdAt).thenComparing(CommentEntity::id);
+        var replies = all.stream().filter(comment -> comment.parentId() != null).sorted(chronological)
+                .collect(Collectors.groupingBy(CommentEntity::parentId));
+        var roots = PageVO.seek(all.stream().filter(comment -> comment.parentId() == null), cursor, page, size,
+                root -> new PageCursor(0, byHeat ? (long) replies.getOrDefault(root.id(), List.of()).size()
+                        + commentLikes.getOrDefault(root.id(), Set.of()).size() : 0, root.createdAt(), root.id()));
+        var threads = roots.items().stream()
+                .map(root -> new CommentThreadVO(root, List.copyOf(replies.getOrDefault(root.id(), List.of())))).toList();
+        return new PageVO<>(threads, roots.hasMore(), roots.nextCursor());
     }
 
     @Override

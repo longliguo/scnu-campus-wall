@@ -1,5 +1,7 @@
 package edu.scnu.campuswall.infrastructure.adapter.repository;
 
+import edu.scnu.campuswall.domain.community.model.PageCursor;
+import edu.scnu.campuswall.domain.community.model.PageVO;
 import edu.scnu.campuswall.domain.notification.adapter.repository.INotificationRepository;
 import edu.scnu.campuswall.domain.notification.model.entity.NotificationEntity;
 import org.springframework.context.annotation.Profile;
@@ -7,6 +9,7 @@ import org.springframework.stereotype.Repository;
 
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -34,10 +37,11 @@ public class LocalNotificationRepository implements INotificationRepository {
     }
 
     @Override
-    public synchronized List<NotificationEntity> findByRecipient(String recipient, String type, boolean unreadOnly) {
-        return inboxes.getOrDefault(recipient, List.of()).stream()
+    public synchronized PageVO<NotificationEntity> findByRecipient(String recipient, String type, boolean unreadOnly, int page, int size, PageCursor cursor) {
+        var items = inboxes.getOrDefault(recipient, List.of()).stream()
                 .filter(event -> type.equals(event.type()))
-                .filter(event -> !unreadOnly || !read.contains(event.id())).toList();
+                .filter(event -> !unreadOnly || !read.contains(event.id()));
+        return PageVO.seek(items, cursor, page, size, event -> new PageCursor(0, 0, event.createdAt(), event.id()));
     }
 
     @Override

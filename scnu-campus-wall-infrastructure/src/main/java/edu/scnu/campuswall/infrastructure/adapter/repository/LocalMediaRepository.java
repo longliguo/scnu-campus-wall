@@ -1,8 +1,6 @@
 package edu.scnu.campuswall.infrastructure.adapter.repository;
 
-import edu.scnu.campuswall.domain.community.model.CommunityException;
 import edu.scnu.campuswall.domain.post.adapter.repository.IMediaRepository;
-import edu.scnu.campuswall.domain.post.model.entity.MediaEntity;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Repository;
 
@@ -13,20 +11,28 @@ import java.util.Optional;
 @Repository
 @Profile("test-memory")
 public class LocalMediaRepository implements IMediaRepository {
-    private final Map<String, MediaEntity> images = new HashMap<>();
-    private long totalBytes;
+    private final Map<String, MediaReference> staged = new HashMap<>();
+    private final Map<String, MediaReference> ready = new HashMap<>();
 
     @Override
-    public synchronized void save(MediaEntity media) {
-        if (totalBytes + media.bytes().length > 50L * 1024 * 1024) {
-            throw CommunityException.invalid("本地图片空间已满，重启联调服务后可继续");
-        }
-        images.put(media.id(), media);
-        totalBytes += media.bytes().length;
+    public synchronized MediaReference stage(String id, String owner, String type, int size) {
+        var reference = new MediaReference(id, owner, type, "", id);
+        staged.put(id, reference);
+        return reference;
     }
 
     @Override
-    public synchronized Optional<MediaEntity> find(String id) {
-        return Optional.ofNullable(images.get(id));
+    public synchronized void markReady(String recordId) {
+        ready.put(recordId, staged.remove(recordId));
+    }
+
+    @Override
+    public synchronized void markFailed(String recordId) {
+        staged.remove(recordId);
+    }
+
+    @Override
+    public synchronized Optional<MediaReference> find(String id) {
+        return Optional.ofNullable(ready.get(id));
     }
 }

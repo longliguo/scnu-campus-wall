@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="edu.scnu.campuswall.infrastructure.dao.ICommonDao">
+    <select id="userId" resultType="string">SELECT id FROM campus_user WHERE user_code = #{code}</select>
+    <select id="mediaId" resultType="string">SELECT id FROM media_object WHERE media_code = #{code} AND status = 'ready'</select>
+</mapper>

@@ -1,6 +1,7 @@
 package edu.scnu.campuswall.domain.post.service;
 
 import edu.scnu.campuswall.domain.community.model.CommunityException;
+import edu.scnu.campuswall.domain.community.model.PageCursor;
 import edu.scnu.campuswall.domain.community.model.PageVO;
 import edu.scnu.campuswall.domain.post.adapter.repository.IPostRepository;
 import edu.scnu.campuswall.domain.post.model.aggregate.PostAggregate;
@@ -43,10 +44,13 @@ public class PostService {
                 attachments, type, account, false, 0, Instant.now(), 0, false));
     }
 
-    public PageVO<PostAggregate> list(String category, String keyword, String author, int page, int size) {
+    public PageVO<PostAggregate> list(String category, String keyword, String author, int page, int size, PageCursor cursor) {
         CategoryEnumVO selected = category == null || category.isBlank() ? null : CategoryEnumVO.of(category);
         String query = keyword == null ? "" : keyword.strip().toLowerCase(Locale.ROOT);
-        return posts.list(selected, query, author, page, size);
+        if (!query.isEmpty() && query.codePointCount(0, query.length()) < 2) {
+            throw CommunityException.invalid("请输入至少 2 个字符");
+        }
+        return posts.list(selected, query, author, page, size, cursor);
     }
 
     public PageVO<PostAggregate> hot(int page, int size) {
@@ -55,6 +59,10 @@ public class PostService {
 
     public PostAggregate get(String id) {
         return find(id).orElseThrow(() -> CommunityException.missing("帖子不存在"));
+    }
+
+    public PageVO<PostAggregate> favorites(String user, int page, int size, PageCursor cursor) {
+        return posts.favorites(user, page, size, cursor);
     }
 
     public Optional<PostAggregate> find(String id) {

@@ -1,0 +1,106 @@
+package edu.scnu.campuswall.test;
+
+import org.apache.ibatis.builder.xml.XMLMapperBuilder;
+import org.apache.ibatis.session.Configuration;
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class MapperXmlTest {
+    @Test
+    void allMapperXmlFilesParse() throws Exception {
+        var configuration = new Configuration();
+        for (String name : java.util.List.of("Common", "Profile", "Post", "Media", "Interaction", "Notification")) {
+            String resource = "mybatis/mapper/" + name + "Mapper.xml";
+            try (var input = getClass().getClassLoader().getResourceAsStream(resource)) {
+                org.junit.jupiter.api.Assertions.assertNotNull(input, resource);
+                new XMLMapperBuilder(input, configuration, resource, configuration.getSqlFragments()).parse();
+            }
+        }
+    }
+
+    @Test
+    void profileMapperXmlDefinesQueries() throws Exception {
+        String resource = "mybatis/mapper/ProfileMapper.xml";
+        var configuration = new Configuration();
+        try (var input = getClass().getClassLoader().getResourceAsStream(resource)) {
+            org.junit.jupiter.api.Assertions.assertNotNull(input);
+            new XMLMapperBuilder(input, configuration, resource, configuration.getSqlFragments()).parse();
+        }
+        assertTrue(configuration.hasStatement("edu.scnu.campuswall.infrastructure.dao.IProfileDao.findProfile"));
+        assertTrue(configuration.hasStatement("edu.scnu.campuswall.infrastructure.dao.IProfileDao.updateProfile"));
+    }
+
+    @Test
+    void notificationMapperPaginatesUnreadRowsInStableOrder() throws Exception {
+        String resource = "mybatis/mapper/NotificationMapper.xml";
+        var configuration = new Configuration();
+        try (var input = getClass().getClassLoader().getResourceAsStream(resource)) {
+            org.junit.jupiter.api.Assertions.assertNotNull(input, resource);
+            new XMLMapperBuilder(input, configuration, resource, configuration.getSqlFragments()).parse();
+        }
+        var sql = configuration.getMappedStatement("edu.scnu.campuswall.infrastructure.dao.INotificationDao.find")
+                .getBoundSql(java.util.Map.of("recipient", "u", "type", "like", "unreadOnly", true,
+                        "limit", 21, "offset", 20L));
+        assertTrue(sql.getSql().contains("ISNULL(n.read_time)"));
+        assertTrue(sql.getSql().contains("ORDER BY n.create_time DESC, n.id DESC"));
+        assertTrue(sql.getSql().contains("LIMIT ? OFFSET ?"));
+        org.junit.jupiter.api.Assertions.assertEquals(java.util.List.of("recipient", "type", "limit", "offset"),
+                sql.getParameterMappings().stream().map(mapping -> mapping.getProperty()).toList());
+    }
+
+    @Test
+    void notificationPagesHandleFullLastAndEmptyPages() {
+        var repository = new edu.scnu.campuswall.infrastructure.adapter.repository.LocalNotificationRepository();
+        var expected = new java.util.ArrayList<edu.scnu.campuswall.domain.notification.model.entity.NotificationEntity>();
+        for (int i = 0; i < 205; i++) {
+            expected.add(repository.add("recipient", "actor", "like", "post", null, "preview"));
+        }
+        expected.sort(java.util.Comparator.comparing(
+                        edu.scnu.campuswall.domain.notification.model.entity.NotificationEntity::createdAt)
+                .thenComparing(edu.scnu.campuswall.domain.notification.model.entity.NotificationEntity::id).reversed());
+        for (int page = 1; page <= 3; page++) {
+            int start = (page - 1) * 100;
+            var result = repository.findByRecipient("recipient", "like", true, page, 100, null);
+            org.junit.jupiter.api.Assertions.assertEquals(
+                    expected.subList(start, Math.min(start + 100, expected.size())), result.items());
+            org.junit.jupiter.api.Assertions.assertEquals(page < 3, result.hasMore());
+        }
+        var empty = repository.findByRecipient("recipient", "like", true, 4, 100, null);
+        assertTrue(empty.items().isEmpty());
+        org.junit.jupiter.api.Assertions.assertFalse(empty.hasMore());
+    }
+
+    @Test
+    void postMapperProvidesStablePagination() throws Exception {
+        String resource = "mybatis/mapper/PostMapper.xml";
+        var configuration = new Configuration();
+        try (var input = getClass().getClassLoader().getResourceAsStream(resource)) {
+            org.junit.jupiter.api.Assertions.assertNotNull(input);
+            new XMLMapperBuilder(input, configuration, resource, configuration.getSqlFragments()).parse();
+        }
+        var sql = configuration.getMappedStatement("edu.scnu.campuswall.infrastructure.dao.IPostDao.page")
+                .getBoundSql(java.util.Map.of("hot", false, "category", "life", "keyword", "test", "author", "u", "limit", 21, "offset", 0));
+        assertTrue(sql.getSql().contains("p.category_id"));
+        org.junit.jupiter.api.Assertions.assertFalse(sql.getSql().contains("MATCH(p.content)"));
+        org.junit.jupiter.api.Assertions.assertFalse(sql.getSql().contains("LOCATE("));
+        var indexed = configuration.getMappedStatement("edu.scnu.campuswall.infrastructure.dao.IPostDao.page")
+                .getBoundSql(java.util.Map.of("hot", false, "keyword", "校园", "searchPhrase", "\"校园\"",
+                        "limit", 21, "offset", 0));
+        assertTrue(indexed.getSql().contains("MATCH(p.content) AGAINST (? IN BOOLEAN MODE)"));
+        assertTrue(indexed.getSql().contains("MAX_EXECUTION_TIME(2000)"));
+        org.junit.jupiter.api.Assertions.assertFalse(indexed.getSql().contains("LOCATE("));
+        assertTrue(indexed.getSql().contains("LIMIT ? OFFSET ?"));
+        assertTrue(sql.getSql().contains("ISNULL(p.remove_time)"));
+        org.junit.jupiter.api.Assertions.assertEquals(2, sql.getSql().split("\\bSTRAIGHT_JOIN\\b").length - 1);
+
+        var favorites = configuration.getMappedStatement("edu.scnu.campuswall.infrastructure.dao.IPostDao.favorites")
+                .getBoundSql(java.util.Map.of("userId", "u", "limit", 21, "offset", 20L)).getSql();
+        org.junit.jupiter.api.Assertions.assertEquals(2, favorites.split("\\bJOIN\\b").length - 1);
+        assertTrue(favorites.contains("ISNULL(p.remove_time)"));
+        assertTrue(favorites.contains("ORDER BY f.create_time DESC, f.id DESC"));
+        assertTrue(favorites.contains("LIMIT ? OFFSET ?"));
+        assertTrue(sql.getSql().contains("p.is_pinned DESC"));
+        assertTrue(sql.getSql().contains("LIMIT ? OFFSET ?"));
+    }
+}

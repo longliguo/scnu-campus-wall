@@ -45,6 +45,8 @@ infrastructure/
 
 - 领域和基础设施的通信通过 Domain 定义的接口及 `adapter` 中的实现。Port 适配器只通过 `gateway` 发起远程调用。Repository 适配器通过 `dao` 和 `redis` 读写本地数据。
 - DAO 和 PO 分别放在 `dao`、`dao/po`。Redis 操作放在 `redis`。Gateway 客户端和远程 DTO 分别放在 `gateway`、`gateway/dto`。启用 MyBatis 时，Mapper XML 位于 app 的 `src/main/resources/mybatis/mapper`。
+- 使用 MyBatis 访问关系数据库。SQL 必须写在 Mapper XML 中并与对应 Mapper 接口关联；禁止在业务代码或 Java 注解中直接编写、拼接 SQL。
+- 本地开发环境开启 MyBatis SQL 查询日志，允许输出查询参数；不得将日志文件提交到 Git。其他环境的日志不得输出口令、令牌、连接串或个人敏感信息。
 - `config` 只做技术配置。禁止创建 `persistent`、`scenario` 或另设通信包。禁止 Port 直接读写数据库或 Redis，禁止 Repository 直接访问 Gateway。
 
 ## 接口与用例命名

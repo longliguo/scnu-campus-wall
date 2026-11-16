@@ -31,7 +31,7 @@ let statusBar = 0
 // #ifdef MP-WEIXIN
 statusBar = uni.getWindowInfo().statusBarHeight || 0
 // #endif
-const { items, error, loading, hasMore, load, clear, snapshot } = usePagedList(page => api.posts(page, category.value), restored?.list)
+const { items, error, loading, hasMore, load, clear, snapshot, retry } = usePagedList((page, cursor) => api.posts(page, category.value, '', cursor), restored?.list)
 
 async function refresh() {
   category.value = String(uni.getStorageSync(storageKey) || '')
@@ -116,9 +116,9 @@ onReachBottom(() => { void load(false) })
     </scroll-view>
     <view class="feed">
       <PostCard v-for="post in items" :key="post.id" :post="post" @open="openPost" />
-      <ListState v-if="loading || error" :loading="loading" :error="error" :empty="!items.length" label="" @retry="load()" />
+      <ListState paginated v-if="loading || error" :loading="loading" :error="error" :empty="!items.length" label="" @retry="retry" />
       <view v-else-if="!items.length" class="feed-empty"><WallEmpty label="这个分区还没有帖子" /></view>
-      <button v-if="hasMore && !error" class="link wide" :disabled="loading" @tap="load(false)">加载更多</button>
+      <button v-if="hasMore && !loading && !error" class="link wide" :disabled="loading" @tap="load(false)">加载更多</button>
       <text v-else-if="items.length && !loading && !error" class="feed-end">我已经到底啦 (&gt;_&lt;)</text>
     </view>
   </view>

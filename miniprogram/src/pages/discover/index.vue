@@ -21,7 +21,7 @@ const active = shallowRef('')
 const hot = shallowRef<Post[]>([])
 const hotError = shallowRef('')
 const hotLoading = shallowRef(false)
-const { items, loading, error, hasMore, clear, load } = usePagedList(page => api.posts(page, '', active.value))
+const { items, loading, error, hasMore, clear, load, retry } = usePagedList((page, cursor) => api.posts(page, '', active.value, cursor))
 usePostSync(items)
 
 async function loadHot() {
@@ -33,7 +33,12 @@ async function loadHot() {
 }
 
 function search(value = query.value) {
-  active.value = query.value = value.trim()
+  const keyword = value.trim()
+  if (keyword && Array.from(keyword).length < 2) {
+    uni.showToast({ title: '请输入至少 2 个字符', icon: 'none' })
+    return
+  }
+  active.value = query.value = keyword
   clear()
   if (!active.value) return
   history.value = [active.value, ...history.value.filter(item => item !== active.value)].slice(0, 12)
@@ -81,9 +86,9 @@ onReachBottom(() => { if (active.value) void load(false) })
     </view>
     <view v-if="active" class="result">
       <PostCard v-for="post in items" :key="post.id" :post="post" @open="openPost" />
-      <ListState v-if="loading || error" :loading="loading" :error="error" :empty="!items.length" label="" @retry="load()" />
+      <ListState paginated v-if="loading || error" :loading="loading" :error="error" :empty="!items.length" label="" @retry="retry" />
       <view v-else-if="!items.length" class="discover-empty"><WallEmpty label="没找到相关帖子" /></view>
-      <button v-if="hasMore && !error" class="link wide" :disabled="loading" @tap="load(false)">加载更多</button>
+      <button v-if="hasMore && !loading && !error" class="link wide" :disabled="loading" @tap="load(false)">加载更多</button>
     </view>
     <view v-else class="hot-list">
       <view class="row hot-heading"><WallIcon name="flame" /><text class="section-title">热门帖子</text><text class="caption">大家都在看</text></view>

@@ -14,7 +14,7 @@ import WallEmpty from '../../components/WallEmpty.vue'
 const type = shallowRef<'like' | 'comment'>('comment')
 const reply = shallowRef<Notice>()
 const { refresh } = useInboxSummary()
-const { items, loading, error, hasMore, load } = usePagedList(page => api.notices(type.value, page))
+const { items, loading, error, hasMore, load, retry } = usePagedList((page, cursor) => api.notices(type.value, page, false, cursor))
 
 onLoad(async query => {
   type.value = query?.type === 'like' ? 'like' : 'comment'
@@ -35,7 +35,7 @@ onReachBottom(() => { void load(false) })
 <template>
   <view class="wall-page notice-page">
     <NoticeCard v-for="notice in items" :key="notice.id" :notice="notice" @reply="reply = $event" />
-    <ListState v-if="loading || error" :loading="loading" :error="error" :empty="false" label="" @retry="load()" />
+    <ListState paginated v-if="loading || error" :loading="loading" :error="error" :empty="!items.length" label="" @retry="retry" />
     <WallEmpty v-else-if="!items.length" :label="type === 'like' ? '您暂时还没有被点赞消息~' : '您暂时还没有被评论消息~'" />
     <button v-else-if="hasMore" class="link wide" @tap="load(false)">加载更多</button>
     <text v-else class="end">我已经到底啦 (&gt;_&lt;)</text>

@@ -1,18 +1,17 @@
 package edu.scnu.campuswall.domain.post.service;
 
 import edu.scnu.campuswall.domain.community.model.CommunityException;
+import edu.scnu.campuswall.domain.community.model.PageCursor;
 import edu.scnu.campuswall.domain.community.model.PageVO;
 import edu.scnu.campuswall.domain.post.adapter.repository.IInteractionRepository;
 import edu.scnu.campuswall.domain.post.model.entity.CommentEntity;
 import edu.scnu.campuswall.domain.post.model.valobj.CommentReactionVO;
+import edu.scnu.campuswall.domain.post.model.valobj.CommentThreadVO;
 import edu.scnu.campuswall.domain.post.model.valobj.InteractionVO;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
 
-import java.util.Comparator;
 import java.util.List;
-import java.util.Map;
-import java.util.stream.Collectors;
 
 @Service
 @Profile({"local", "test-memory"})
@@ -24,8 +23,6 @@ public class InteractionService {
         this.interactions = interactions;
         this.media = media;
     }
-
-    public record CommentThread(CommentEntity root, List<CommentEntity> replies, int heat) {}
 
     public record AddedComment(CommentEntity comment, String replyTo) {}
 
@@ -45,24 +42,11 @@ public class InteractionService {
                 parent == null ? null : parent.authorId());
     }
 
-    public PageVO<CommentThread> list(String postId, String sort, int page, int size) {
+    public PageVO<CommentThreadVO> list(String postId, String sort, int page, int size, PageCursor cursor) {
         if (!"time".equals(sort) && !"heat".equals(sort)) {
             throw CommunityException.invalid("请选择有效的评论排序");
         }
-        List<CommentEntity> all = interactions.comments(postId);
-        Map<String, List<CommentEntity>> replies = all.stream().filter(item -> item.parentId() != null)
-                .collect(Collectors.groupingBy(CommentEntity::parentId));
-        Comparator<CommentThread> newest = Comparator.comparing((CommentThread item) -> item.root().createdAt()).reversed()
-                .thenComparing(item -> item.root().id(), Comparator.reverseOrder());
-        Comparator<CommentThread> order = "heat".equals(sort)
-                ? Comparator.comparingInt(CommentThread::heat).reversed().thenComparing(newest)
-                : newest;
-        return PageVO.slice(all.stream().filter(item -> item.parentId() == null)
-                .map(root -> {
-                    var children = replies.getOrDefault(root.id(), List.of());
-                    return new CommentThread(root, children, children.size() + commentReaction(root.id(), null).likes());
-                })
-                .sorted(order).toList(), page, size);
+        return interactions.commentThreads(postId, "heat".equals(sort), page, size, cursor);
     }
 
     public boolean like(String postId, String user, boolean active) {
@@ -86,12 +70,12 @@ public class InteractionService {
         interactions.setFavorite(postId, user, active);
     }
 
-    public InteractionVO status(String postId, String user) {
-        return interactions.status(postId, user);
+    public java.util.Map<String, InteractionVO> statuses(List<String> postIds, String user) {
+        return interactions.statuses(postIds, user);
     }
 
-    public List<String> favorites(String user) {
-        return interactions.favoritePosts(user);
+    public InteractionVO status(String postId, String user) {
+        return interactions.status(postId, user);
     }
 
     public boolean report(String postId, String user, String type, String reason, List<String> images) {
