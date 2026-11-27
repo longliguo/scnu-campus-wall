@@ -8,10 +8,13 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
 
 import javax.imageio.ImageIO;
+import javax.imageio.ImageReader;
+import javax.imageio.stream.ImageInputStream;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.util.Locale;
 import java.util.UUID;
+import java.util.Iterator;
 
 @Service
 @Profile({"local", "test-memory"})
@@ -31,7 +34,7 @@ public class MediaService {
         }
         String type = imageType(bytes);
         String id = UUID.randomUUID().toString();
-        var reference = media.stage(id, owner, type, bytes.length);
+        IMediaRepository.MediaReference reference = media.stage(id, owner, type, bytes.length);
         try {
             storage.put(reference.bucket(), reference.key(), type, bytes);
             media.markReady(reference.recordId());
@@ -47,13 +50,14 @@ public class MediaService {
     }
 
     public MediaEntity get(String id) {
-        var reference = media.find(id).orElseThrow(() -> CommunityException.missing("图片不存在"));
+        IMediaRepository.MediaReference reference =
+                media.find(id).orElseThrow(() -> CommunityException.missing("图片不存在"));
         return new MediaEntity(id, reference.owner(), reference.type(), storage.get(reference.bucket(), reference.key()));
     }
 
     public void requireOwner(String url, String user) {
         if (url == null || !url.startsWith(PATH)) throw CommunityException.invalid("图片必须先上传");
-        var owner = media.findOwner(url.substring(PATH.length()))
+        String owner = media.findOwner(url.substring(PATH.length()))
                 .orElseThrow(() -> CommunityException.missing("图片不存在"));
         if (!owner.equals(user)) {
             throw new CommunityException(CommunityException.Kind.FORBIDDEN, "请使用自己上传的图片");
@@ -61,10 +65,10 @@ public class MediaService {
     }
 
     private static String imageType(byte[] bytes) {
-        try (var input = ImageIO.createImageInputStream(new ByteArrayInputStream(bytes))) {
-            var readers = ImageIO.getImageReaders(input);
+        try (ImageInputStream input = ImageIO.createImageInputStream(new ByteArrayInputStream(bytes))) {
+            Iterator<ImageReader> readers = ImageIO.getImageReaders(input);
             if (readers.hasNext()) {
-                var reader = readers.next();
+                ImageReader reader = readers.next();
                 try {
                     reader.setInput(input, true, true);
                     if ((long) reader.getWidth(0) * reader.getHeight(0) > 24_000_000) {

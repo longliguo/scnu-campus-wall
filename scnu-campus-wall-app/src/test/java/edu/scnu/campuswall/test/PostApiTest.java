@@ -1,16 +1,18 @@
 package edu.scnu.campuswall.test;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import org.junit.jupiter.api.Test;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
+import java.io.ByteArrayOutputStream;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class PostApiTest {
     @Test
     void uploadsAndListsPostsByCategoryAndKeyword() throws Exception {
-        try (var api = new ApiClient(true)) {
+        try (ApiClient api = new ApiClient(true)) {
             String first = api.login("student-a");
             String second = api.login("student-b");
             assertEquals(6, api.call("GET", "/categories", null, null, 200).size());
@@ -30,7 +32,7 @@ class PostApiTest {
             api.call("GET", "/posts/1", null, null, 404);
             api.call("GET", "/posts?q=t", null, null, 400);
             api.call("GET", "/posts?q=%E6%88%91", null, null, 400);
-            var page = api.call("GET", "/posts?category=life&q=%E8%93%9D%E8%8A%B1%E6%A5%B9", null, null, 200);
+            JsonNode page = api.call("GET", "/posts?category=life&q=%E8%93%9D%E8%8A%B1%E6%A5%B9", null, null, 200);
             assertEquals(id, page.path("items").get(0).path("id").asText());
             assertFalse(page.path("hasMore").asBoolean());
             assertEquals(1, api.call("GET", "/me/posts", first, null, 200).path("items").size());
@@ -42,7 +44,7 @@ class PostApiTest {
     }
 
     private static byte[] multipart(String type, byte[] content) {
-        var out = new java.io.ByteArrayOutputStream();
+        ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
         out.writeBytes(("--campus\r\nContent-Disposition: form-data; name=\"file\"; filename=\"test.png\"\r\n"
                 + "Content-Type: " + type + "\r\n\r\n").getBytes(StandardCharsets.UTF_8));
         out.writeBytes(content);

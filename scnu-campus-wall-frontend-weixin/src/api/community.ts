@@ -1,5 +1,5 @@
 import { request, setSession } from './client'
-import type { Page } from './protocol'
+import { requirePage, type Page } from './protocol'
 import type { Category, Comment, CommentReaction, Notice, Post, Profile, PublishInput, Reaction } from './types'
 
 export const api = {
@@ -10,7 +10,7 @@ export const api = {
   categories: () => request<Category[]>('/categories'),
   posts: (page: number, category = '', q = '', cursor?: string) =>
     request<Page<Post>>('/posts', 'GET', { page, category, q, cursor }, true, q ? 5000 : undefined),
-  hot: () => request<Page<Post>>('/posts/hot'),
+  hot: () => request<Page<Post>>('/posts/hot').then(requirePage),
   post: (id: string) => request<Post>(`/posts/${id}`),
   publish: (input: PublishInput) => request<Post>('/posts', 'POST', input),
   comments: (id: string, sort: 'heat' | 'time', page: number, cursor?: string) =>

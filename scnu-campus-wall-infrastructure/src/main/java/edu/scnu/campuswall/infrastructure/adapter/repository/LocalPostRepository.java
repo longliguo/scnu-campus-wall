@@ -16,6 +16,8 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.UnaryOperator;
+import java.util.Map;
+import java.util.stream.Stream;
 
 @Repository
 @Profile("test-memory")
@@ -55,8 +57,8 @@ public class LocalPostRepository implements IPostRepository {
     }
     @Override
     public PageVO<PostAggregate> favorites(String user, int page, int size, PageCursor cursor) {
-        var keys = interactions.favoritePosts(user);
-        var items = keys.keySet().stream().map(this::find).flatMap(Optional::stream)
+        Map<String, PageCursor> keys = interactions.favoritePosts(user);
+        Stream<PostAggregate> items = keys.keySet().stream().map(this::find).flatMap(Optional::stream)
                 .filter(post -> !post.removed());
         return PageVO.seek(items, cursor, page, size, post -> keys.get(post.id()));
     }

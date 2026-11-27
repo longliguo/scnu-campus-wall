@@ -16,9 +16,11 @@ public interface IPostDao {
                @Param("pinOrder") long pinOrder);
     int insertMedia(@Param("postId") String postId, @Param("position") int position, @Param("mediaId") String mediaId);
     List<Map<String, Object>> page(@Param("category") String category,
-                                   @Param("searchPhrase") String searchPhrase, @Param("author") String author,
+                                   @Param("author") String author,
                                    @Param("hot") boolean hot,
                                    @Param("limit") int limit, @Param("offset") long offset, @Param("cursor") PageCursor cursor);
+    List<Map<String, Object>> findVisibleByIds(@Param("postIds") List<String> postIds,
+                                               @Param("category") String category, @Param("author") String author);
     List<Map<String, Object>> favorites(@Param("userId") String userId, @Param("limit") int limit,
                                         @Param("offset") long offset, @Param("cursor") PageCursor cursor);
     Map<String, Object> find(@Param("id") String id, @Param("lock") boolean lock);

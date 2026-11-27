@@ -30,12 +30,13 @@ final class ApiClient implements AutoCloseable {
     }
 
     JsonNode call(String method, String path, String token, String type, byte[] body, int status) throws Exception {
-        var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + context.getWebServer().getPort()
+        HttpRequest.Builder request =
+                HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + context.getWebServer().getPort()
                 + "/api/v1" + path)).method(method, body == null ? HttpRequest.BodyPublishers.noBody()
                 : HttpRequest.BodyPublishers.ofByteArray(body));
         if (body != null) request.header("Content-Type", type);
         if (token != null) request.header("Authorization", "Bearer " + token);
-        var response = client.send(request.build(), HttpResponse.BodyHandlers.ofString());
+        HttpResponse<String> response = client.send(request.build(), HttpResponse.BodyHandlers.ofString());
         assertEquals(status, response.statusCode(), response.body());
         return response.body().isBlank() ? json.nullNode() : json.readTree(response.body());
     }

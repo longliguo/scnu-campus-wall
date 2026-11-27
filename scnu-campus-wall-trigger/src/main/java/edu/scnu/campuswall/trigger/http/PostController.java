@@ -8,6 +8,8 @@ import edu.scnu.campuswall.domain.post.model.valobj.CategoryEnumVO;
 import edu.scnu.campuswall.domain.post.service.MediaService;
 import edu.scnu.campuswall.domain.post.service.PostService;
 import edu.scnu.campuswall.domain.profile.service.ProfileService;
+import edu.scnu.campuswall.domain.post.model.aggregate.PostAggregate;
+import edu.scnu.campuswall.domain.post.model.entity.MediaEntity;
 import org.springframework.context.annotation.Profile;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -72,7 +74,7 @@ public class PostController {
     public PostDTO publish(@RequestHeader(name = "Authorization", required = false) String authorization,
                            @RequestBody PublishRequestDTO request) {
         String user = profiles.requireUser(authorization);
-        var post = posts.publish(user, request.category(), request.content(), request.images(),
+        PostAggregate post = posts.publish(user, request.category(), request.content(), request.images(),
                 request.contactType(), request.contactAccount());
         return mapper.dto(post, user, true);
     }
@@ -99,7 +101,7 @@ public class PostController {
 
     @GetMapping("/media/{id}")
     public ResponseEntity<byte[]> image(@PathVariable String id) {
-        var image = media.get(id);
+        MediaEntity image = media.get(id);
         return ResponseEntity.ok().header("X-Content-Type-Options", "nosniff")
                 .contentType(MediaType.parseMediaType(image.type())).body(image.bytes());
     }

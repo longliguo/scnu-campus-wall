@@ -14,6 +14,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.stream.Stream;
 
 @Repository
 @Profile("test-memory")
@@ -24,21 +25,22 @@ public class LocalNotificationRepository implements INotificationRepository {
     @Override
     public synchronized NotificationEntity add(String recipient, String actor, String type, String postId,
                                                String commentId, String content) {
-        var notification = new NotificationEntity(java.util.UUID.randomUUID().toString(), recipient, actor, type, postId, commentId, content, Instant.now());
+        NotificationEntity notification =
+                new NotificationEntity(java.util.UUID.randomUUID().toString(), recipient, actor, type, postId, commentId, content, Instant.now());
         inboxes.computeIfAbsent(recipient, key -> new ArrayList<>()).add(notification);
         return notification;
     }
 
     @Override
     public synchronized void removeLike(String recipient, String actor, String postId, String commentId) {
-        var inbox = inboxes.get(recipient);
+        List<NotificationEntity> inbox = inboxes.get(recipient);
         if (inbox != null) inbox.removeIf(item -> "like".equals(item.type())
                 && postId.equals(item.postId()) && Objects.equals(item.commentId(), commentId) && item.actor().equals(actor));
     }
 
     @Override
     public synchronized PageVO<NotificationEntity> findByRecipient(String recipient, String type, boolean unreadOnly, int page, int size, PageCursor cursor) {
-        var items = inboxes.getOrDefault(recipient, List.of()).stream()
+        Stream<NotificationEntity> items = inboxes.getOrDefault(recipient, List.of()).stream()
                 .filter(event -> type.equals(event.type()))
                 .filter(event -> !unreadOnly || !read.contains(event.id()));
         return PageVO.seek(items, cursor, page, size, event -> new PageCursor(0, 0, event.createdAt(), event.id()));
@@ -46,11 +48,13 @@ public class LocalNotificationRepository implements INotificationRepository {
 
     @Override
     public synchronized void markRead(String recipient, String type, String throughId) {
-        var inbox = inboxes.getOrDefault(recipient, List.of());
-        var anchor = inbox.stream().filter(event -> event.id().equals(throughId) && event.type().equals(type))
+        List<NotificationEntity> inbox = inboxes.getOrDefault(recipient, List.of());
+        NotificationEntity anchor =
+                inbox.stream().filter(event -> event.id().equals(throughId) && event.type().equals(type))
                 .findFirst().orElse(null);
-        var order = java.util.Comparator.comparing(NotificationEntity::createdAt).thenComparing(NotificationEntity::id);
-        for (var event : inbox) {
+        Comparator<NotificationEntity> order =
+                java.util.Comparator.comparing(NotificationEntity::createdAt).thenComparing(NotificationEntity::id);
+        for (NotificationEntity event : inbox) {
             if ((type == null || type.equals(event.type())) && (throughId == null || (anchor != null && order.compare(event, anchor) <= 0))) {
                 read.add(event.id());
             }

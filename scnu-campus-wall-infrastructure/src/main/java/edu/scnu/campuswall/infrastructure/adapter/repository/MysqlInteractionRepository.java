@@ -21,6 +21,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.Collectors;
+import java.util.HashMap;
 
 @Repository
 @Profile("local")
@@ -64,8 +65,8 @@ public class MysqlInteractionRepository implements IInteractionRepository {
         if (postIds.isEmpty()) {
             return Map.of();
         }
-        var result = new java.util.HashMap<String, InteractionVO>();
-        for (var row : interactions.statuses(postIds, user == null ? null : db.userId(user))) {
+        HashMap<String, InteractionVO> result = new java.util.HashMap<String, InteractionVO>();
+        for (Map<String, Object> row : interactions.statuses(postIds, user == null ? null : db.userId(user))) {
             result.put((String) row.get("id"), toInteraction(row));
         }
         return result;
@@ -73,7 +74,7 @@ public class MysqlInteractionRepository implements IInteractionRepository {
 
     @Override
     public InteractionVO status(String postId, String user) {
-        var row = interactions.status(postId, user == null ? null : db.userId(user));
+        Map<String, Object> row = interactions.status(postId, user == null ? null : db.userId(user));
         return toInteraction(row);
     }
 
@@ -85,17 +86,18 @@ public class MysqlInteractionRepository implements IInteractionRepository {
     @Override
     public PageVO<CommentThreadVO> commentThreads(String postId, boolean byHeat, int page, int size, PageCursor cursor) {
         long offset = PageVO.offset(page, size);
-        var rows = interactions.commentRoots(postId, byHeat, size + 1, offset, cursor);
-        var roots = rows.stream().limit(size).map(this::toComment).toList();
+        List<Map<String, Object>> rows = interactions.commentRoots(postId, byHeat, size + 1, offset, cursor);
+        List<CommentEntity> roots = rows.stream().limit(size).map(this::toComment).toList();
         if (roots.isEmpty()) {
             return new PageVO<>(List.of(), false);
         }
-        var replies = interactions.commentReplies(postId, roots.stream().map(CommentEntity::id).toList())
+        Map<String, List<CommentEntity>> replies =
+                interactions.commentReplies(postId, roots.stream().map(CommentEntity::id).toList())
                 .stream().map(this::toComment).collect(Collectors.groupingBy(CommentEntity::parentId));
-        var threads = roots.stream()
+        List<CommentThreadVO> threads = roots.stream()
                 .map(root -> new CommentThreadVO(root, List.copyOf(replies.getOrDefault(root.id(), List.of())))).toList();
         boolean more = rows.size() > size;
-        var last = roots.isEmpty() ? null : roots.get(roots.size() - 1);
+        CommentEntity last = roots.isEmpty() ? null : roots.get(roots.size() - 1);
         return new PageVO<>(threads, more, more ? new PageCursor(0, byHeat && more ? ((Number) rows.get(size - 1).get("heat")).longValue() : 0,
                 last.createdAt(), last.id()).encode() : null);
     }
@@ -115,7 +117,7 @@ public class MysqlInteractionRepository implements IInteractionRepository {
 
     @Override
     public CommentReactionVO commentReaction(String commentId, String user) {
-        var row = interactions.commentReaction(commentId, user == null ? null : db.userId(user));
+        Map<String, Object> row = interactions.commentReaction(commentId, user == null ? null : db.userId(user));
         return new CommentReactionVO(((Number) row.get("likes")).intValue(), bool(row.get("liked")));
     }
 

@@ -32,7 +32,7 @@ public class PostService {
         if (content.isBlank() || content.length() > 2000) {
             throw CommunityException.invalid("正文应为 1 至 2000 个字符");
         }
-        var selected = CategoryEnumVO.of(category);
+        CategoryEnumVO selected = CategoryEnumVO.of(category);
         if (!selected.publishable()) throw CommunityException.invalid("该专题只展示活动内容");
         List<String> attachments = images == null ? List.of() : images;
         if (attachments.size() > 9) throw CommunityException.invalid("每帖最多添加 9 张图片");

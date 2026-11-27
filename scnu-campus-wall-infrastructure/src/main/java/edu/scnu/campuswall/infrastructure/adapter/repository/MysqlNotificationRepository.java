@@ -10,6 +10,8 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Repository;
 
 import java.time.Instant;
+import java.util.List;
+import java.util.Map;
 
 
 @Repository
@@ -39,13 +41,14 @@ public class MysqlNotificationRepository implements INotificationRepository {
     @Override
     public PageVO<NotificationEntity> findByRecipient(String recipient, String type, boolean unreadOnly, int page, int size, PageCursor cursor) {
         long offset = PageVO.offset(page, size);
-        var rows = notifications.find(db.userId(recipient), type, unreadOnly, size + 1, offset, cursor);
-        var items = rows.stream().limit(size).map(row ->
+        List<Map<String, Object>> rows =
+                notifications.find(db.userId(recipient), type, unreadOnly, size + 1, offset, cursor);
+        List<NotificationEntity> items = rows.stream().limit(size).map(row ->
                 new NotificationEntity((String) row.get("id"), recipient, (String) row.get("user_code"),
                         (String) row.get("event_type"), (String) row.get("post_id"), (String) row.get("comment_id"),
                         (String) row.get("preview"), ((java.sql.Timestamp) row.get("create_time")).toInstant())).toList();
         boolean more = rows.size() > size;
-        var last = items.isEmpty() ? null : items.get(items.size() - 1);
+        NotificationEntity last = items.isEmpty() ? null : items.get(items.size() - 1);
         return new PageVO<>(items, more, more ? new PageCursor(0, 0,
                 last.createdAt(), last.id()).encode() : null);
     }

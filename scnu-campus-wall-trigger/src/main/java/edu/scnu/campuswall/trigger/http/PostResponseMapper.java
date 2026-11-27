@@ -7,8 +7,10 @@ import edu.scnu.campuswall.domain.post.model.aggregate.PostAggregate;
 import edu.scnu.campuswall.domain.post.model.valobj.InteractionVO;
 import edu.scnu.campuswall.domain.post.service.InteractionService;
 import edu.scnu.campuswall.domain.profile.service.ProfileService;
+import edu.scnu.campuswall.domain.profile.model.entity.ProfileEntity;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
+import java.util.Map;
 
 @Component
 @Profile({"local", "test-memory"})
@@ -22,7 +24,8 @@ public class PostResponseMapper {
     }
 
     PageResponseDTO<PostDTO> page(PageVO<PostAggregate> source, String viewer) {
-        var reactions = interactions.statuses(source.items().stream().map(PostAggregate::id).toList(), viewer);
+        Map<String, InteractionVO> reactions =
+                interactions.statuses(source.items().stream().map(PostAggregate::id).toList(), viewer);
         return new PageResponseDTO<>(source.items().stream()
                 .map(post -> dto(post, viewer, false, reactions.getOrDefault(post.id(), new InteractionVO(0, 0, false, false))))
                 .toList(),
@@ -34,7 +37,7 @@ public class PostResponseMapper {
     }
 
     private PostDTO dto(PostAggregate post, String viewer, boolean detail, InteractionVO reaction) {
-        var author = "campus".equals(post.authorId()) ? null : profiles.get(post.authorId());
+        ProfileEntity author = "campus".equals(post.authorId()) ? null : profiles.get(post.authorId());
         return new PostDTO(post.id(), post.authorId(), author == null ? "校园墙" : author.nickname(),
                 author == null ? "" : author.avatar(), post.category().code(), post.category().label(), post.content(),
                 post.images(), post.contactType(), detail && viewer != null ? post.contactAccount() : "",

@@ -10,10 +10,10 @@ public record PageVO<T>(List<T> items, boolean hasMore, String nextCursor) {
     public static <T> PageVO<T> seek(java.util.stream.Stream<T> items, PageCursor cursor, int page, int size,
                                      java.util.function.Function<T, PageCursor> key) {
         long offset = offset(page, size);
-        var rows = items.filter(item -> cursor == null || key.apply(item).compareTo(cursor) < 0)
+        List<T> rows = items.filter(item -> cursor == null || key.apply(item).compareTo(cursor) < 0)
                 .sorted(java.util.Comparator.comparing(key).reversed())
                 .skip(cursor == null ? offset : 0).limit(size + 1L).toList();
-        var result = rows.subList(0, Math.min(size, rows.size()));
+        List<T> result = rows.subList(0, Math.min(size, rows.size()));
         boolean hasMore = rows.size() > size;
         return new PageVO<>(result, hasMore, hasMore ? key.apply(result.get(size - 1)).encode() : null);
     }

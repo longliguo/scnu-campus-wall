@@ -9,12 +9,13 @@ import edu.scnu.campuswall.domain.post.model.valobj.InteractionVO;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.HashMap;
 
 public interface IInteractionRepository {
     boolean setLike(String postId, String user, boolean active);
     boolean setFavorite(String postId, String user, boolean active);
     default java.util.Map<String, InteractionVO> statuses(List<String> postIds, String user) {
-        var result = new java.util.HashMap<String, InteractionVO>();
+        HashMap<String, InteractionVO> result = new java.util.HashMap<String, InteractionVO>();
         for (String postId : postIds) {
             result.put(postId, status(postId, user));
         }

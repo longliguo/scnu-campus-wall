@@ -17,6 +17,11 @@ spring:
       max-file-size: 5MB
       max-request-size: 6MB
 campus:
+  elasticsearch:
+    index: ${CAMPUS_ES_INDEX:campus-posts-search}
+    endpoint: ${CAMPUS_ES_ENDPOINT:http://127.0.0.1:19200}
+    user: ${CAMPUS_ES_USER:elastic}
+    password: ${CAMPUS_ES_PASSWORD}
   minio:
     endpoint: ${CAMPUS_MINIO_ENDPOINT:http://127.0.0.1:19000}
     user: ${CAMPUS_MINIO_USER:root}

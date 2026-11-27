@@ -47,3 +47,63 @@ services:
       - '127.0.0.1:19001:9001'
     volumes:
       - ./docker-data/minio:/data
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.19.26
+    container_name: scnu-campus-wall-elasticsearch
+    restart: unless-stopped
+    mem_limit: 2g
+    environment:
+      discovery.type: single-node
+      cluster.name: scnu-campus-wall
+      node.name: scnu-campus-wall-es01
+      ES_JAVA_OPTS: '-Xms1g -Xmx1g'
+      ELASTIC_PASSWORD: ${CAMPUS_ES_PASSWORD:?Set CAMPUS_ES_PASSWORD in .env}
+      xpack.security.enabled: 'true'
+      xpack.security.autoconfiguration.enabled: 'false'
+      xpack.security.http.ssl.enabled: 'false'
+      xpack.security.transport.ssl.enabled: 'true'
+      xpack.security.transport.ssl.verification_mode: certificate
+      xpack.security.transport.ssl.keystore.path: certs/node.p12
+      xpack.security.transport.ssl.truststore.path: certs/node.p12
+      http.cors.enabled: 'true'
+      http.cors.allow-origin: 'http://127.0.0.1:18080,http://localhost:18080'
+      http.cors.allow-credentials: 'true'
+      http.cors.allow-methods: 'OPTIONS,HEAD,GET,POST,PUT,DELETE'
+      http.cors.allow-headers: 'X-Requested-With,Content-Type,Content-Length,Authorization'
+    ports:
+      - '127.0.0.1:19200:9200'
+    volumes:
+      - ./docker-data/elasticsearch:/usr/share/elasticsearch/data
+      - ./docker-data/elasticsearch-certs:/usr/share/elasticsearch/config/certs
+    command:
+      - bash
+      - -ec
+      - |
+        if [ ! -f config/certs/local-ca.p12 ]; then
+          bin/elasticsearch-certutil ca --silent --out config/certs/local-ca.p12 --pass ""
+        fi
+        if [ ! -f config/certs/node.p12 ]; then
+          bin/elasticsearch-certutil cert --silent --ca config/certs/local-ca.p12 --ca-pass "" --out config/certs/node.p12 --pass ""
+        fi
+        exec /usr/local/bin/docker-entrypoint.sh eswrapper
+    healthcheck:
+      test: ['CMD-SHELL', 'curl --silent --fail --user "elastic:$$ELASTIC_PASSWORD" "http://localhost:9200/_cluster/health?wait_for_status=yellow&timeout=5s" > /dev/null']
+      interval: 10s
+      timeout: 10s
+      retries: 12
+      start_period: 60s
+  elasticvue:
+    image: cars10/elasticvue:1.17.0
+    container_name: scnu-campus-wall-elasticvue
+    restart: unless-stopped
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+    ports:
+      - '127.0.0.1:18080:8080'
+    healthcheck:
+      test: ['CMD-SHELL', 'wget -q -O /dev/null http://127.0.0.1:8080/']
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s

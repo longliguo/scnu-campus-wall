@@ -12,11 +12,19 @@ import edu.scnu.campuswall.domain.post.model.valobj.InteractionVO;
 import edu.scnu.campuswall.domain.post.service.InteractionService;
 import edu.scnu.campuswall.domain.post.service.PostService;
 import edu.scnu.campuswall.domain.profile.service.ProfileService;
+import edu.scnu.campuswall.api.dto.InteractionDTO;
+import edu.scnu.campuswall.domain.community.model.PageVO;
+import edu.scnu.campuswall.domain.notification.model.entity.NotificationEntity;
+import edu.scnu.campuswall.domain.post.model.aggregate.PostAggregate;
+import edu.scnu.campuswall.domain.post.model.valobj.CommentReactionVO;
+import edu.scnu.campuswall.domain.post.model.valobj.CommentThreadVO;
+import edu.scnu.campuswall.domain.profile.model.entity.ProfileEntity;
 import org.springframework.context.annotation.Profile;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import java.util.Optional;
 
 @RestController
 @Profile({"local", "test-memory"})
@@ -47,8 +55,9 @@ public class InteractionController {
         String postId = id;
         String postAuthor = posts.get(postId).authorId();
         String viewer = authorization == null ? null : profiles.requireUser(authorization);
-        var threads = interactions.list(postId, sort, page, size, PageCursor.parse(cursor));
-        var items = threads.items().stream().map(thread -> commentDTO(thread.root(), viewer, postAuthor, thread.replies().stream()
+        PageVO<CommentThreadVO> threads = interactions.list(postId, sort, page, size, PageCursor.parse(cursor));
+        List<InteractionDTO.CommentResponseDTO> items =
+                threads.items().stream().map(thread -> commentDTO(thread.root(), viewer, postAuthor, thread.replies().stream()
                 .map(reply -> commentDTO(reply, viewer, postAuthor, List.of())).toList())).toList();
         return new PageResponseDTO<>(items, threads.hasMore(), threads.nextCursor());
     }
@@ -67,7 +76,8 @@ public class InteractionController {
     public CommentReactionResponseDTO likeComment(@PathVariable String id, @PathVariable String commentId,
             @RequestHeader(name = "Authorization", required = false) String authorization,
             @RequestBody ToggleRequestDTO request) {
-        var reaction = interactionCase.likeComment(id, commentId, profiles.requireUser(authorization), active(request));
+        CommentReactionVO reaction =
+                interactionCase.likeComment(id, commentId, profiles.requireUser(authorization), active(request));
         return new CommentReactionResponseDTO(reaction.likes(), reaction.liked());
     }
 
@@ -106,10 +116,11 @@ public class InteractionController {
             @RequestParam(defaultValue = "comment") String type, @RequestParam(required = false) String cursor, @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "false") boolean unreadOnly,
             @RequestParam(defaultValue = "20") int size) {
-        var inbox = notifications.list(profiles.requireUser(authorization), type, unreadOnly, page, size, PageCursor.parse(cursor));
-        var items = inbox.items().stream().map(event -> {
-            var actor = profiles.get(event.actor());
-            var post = posts.find(event.postId());
+        PageVO<NotificationEntity> inbox =
+                notifications.list(profiles.requireUser(authorization), type, unreadOnly, page, size, PageCursor.parse(cursor));
+        List<InteractionDTO.NotificationResponseDTO> items = inbox.items().stream().map(event -> {
+            ProfileEntity actor = profiles.get(event.actor());
+            Optional<PostAggregate> post = posts.find(event.postId());
             String content = post.map(item -> item.content()).orElse("帖子已删除");
             String preview = content.substring(0, Math.min(60, content.length()));
             return new NotificationResponseDTO(event.id(), event.type(), actor.nickname(), actor.avatar(), event.postId(),
@@ -142,11 +153,11 @@ public class InteractionController {
     }
 
     private CommentResponseDTO commentDTO(CommentEntity comment, String viewer, String postAuthor, List<CommentResponseDTO> replies) {
-        var profile = profiles.get(comment.authorId());
-        var reaction = interactions.commentReaction(comment.id(), viewer);
+        ProfileEntity profile = profiles.get(comment.authorId());
+        CommentReactionVO reaction = interactions.commentReaction(comment.id(), viewer);
         String replyAuthorId = comment.replyToId() != null && !comment.replyToId().equals(comment.parentId())
                 ? interactions.requireComment(comment.postId(), comment.replyToId()).authorId() : null;
-        var replyProfile = replyAuthorId == null ? null : profiles.get(replyAuthorId);
+        ProfileEntity replyProfile = replyAuthorId == null ? null : profiles.get(replyAuthorId);
         String replyToAuthor = replyProfile == null ? null : replyProfile.nickname();
         return new CommentResponseDTO(comment.id(), comment.parentId(), profile.nickname(), profile.avatar(),
                 comment.content(), comment.images(), comment.createdAt(), reaction.likes(), reaction.liked(), replies,

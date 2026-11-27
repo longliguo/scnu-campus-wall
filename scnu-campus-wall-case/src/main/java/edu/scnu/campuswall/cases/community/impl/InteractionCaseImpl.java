@@ -7,6 +7,7 @@ import edu.scnu.campuswall.domain.post.model.valobj.CommentReactionVO;
 import edu.scnu.campuswall.domain.post.model.valobj.InteractionVO;
 import edu.scnu.campuswall.domain.post.service.InteractionService;
 import edu.scnu.campuswall.domain.post.service.PostService;
+import edu.scnu.campuswall.domain.post.model.aggregate.PostAggregate;
 import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Service;
 
@@ -27,7 +28,7 @@ public class InteractionCaseImpl implements IInteractionCase {
 
     @Override
     public InteractionVO like(String postId, String user, boolean active) {
-        var post = posts.get(postId);
+        PostAggregate post = posts.get(postId);
         if (interactions.like(postId, user, active)) {
             notifications.like(post.authorId(), user, postId, null, "", active);
         }
@@ -44,7 +45,7 @@ public class InteractionCaseImpl implements IInteractionCase {
     @Override
     public CommentReactionVO likeComment(String postId, String commentId, String user, boolean active) {
         posts.get(postId);
-        var comment = interactions.requireComment(postId, commentId);
+        CommentEntity comment = interactions.requireComment(postId, commentId);
         if (interactions.likeComment(commentId, user, active)) {
             notifications.like(comment.authorId(), user, postId, commentId,
                     comment.content().isEmpty() ? "[图片]" : comment.content(), active);
@@ -55,9 +56,9 @@ public class InteractionCaseImpl implements IInteractionCase {
     @Override
     public CommentEntity comment(String postId, String user, String parentId, String content,
                                                 List<String> images) {
-        var post = posts.get(postId);
-        var added = interactions.comment(postId, user, parentId, content, images);
-        var comment = added.comment();
+        PostAggregate post = posts.get(postId);
+        InteractionService.AddedComment added = interactions.comment(postId, user, parentId, content, images);
+        CommentEntity comment = added.comment();
         String recipient = added.replyTo() == null ? post.authorId() : added.replyTo();
         notifications.comment(recipient, user, postId, comment.id(),
                 comment.content().isEmpty() ? "[图片]" : comment.content());

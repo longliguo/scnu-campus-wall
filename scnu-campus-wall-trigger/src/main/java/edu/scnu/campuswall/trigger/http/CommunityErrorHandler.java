@@ -23,6 +23,12 @@ public class CommunityErrorHandler {
         return ResponseEntity.status(status).body(new ErrorResponseDTO(error.getMessage()));
     }
 
+    @ExceptionHandler(edu.scnu.campuswall.types.exception.SearchUnavailableException.class)
+    public ResponseEntity<ErrorResponseDTO> searchUnavailable() {
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .body(new ErrorResponseDTO("帖子搜索暂不可用，请稍后重试"));
+    }
+
     @ExceptionHandler(QueryTimeoutException.class)
     public ResponseEntity<ErrorResponseDTO> queryTimeout() {
         return ResponseEntity.status(HttpStatus.GATEWAY_TIMEOUT).body(new ErrorResponseDTO("查询超时，请重试"));

@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="edu.scnu.campuswall.infrastructure.dao.ITaskDao">
+    <resultMap id="taskRow" type="edu.scnu.campuswall.infrastructure.dao.po.TaskPO">
+        <constructor>
+            <idArg column="id" javaType="java.lang.Long"/>
+            <arg column="business_id" javaType="java.lang.String"/>
+        </constructor>
+    </resultMap>
+    <insert id="insert">
+        INSERT INTO task (task_type, business_id) VALUES (#{taskType}, #{businessId})
+    </insert>
+    <select id="pending" resultMap="taskRow">
+        SELECT id, business_id FROM task
+        WHERE task_type = #{taskType} AND status = 0 ORDER BY id LIMIT #{limit}
+    </select>
+    <select id="changes" resultMap="taskRow">
+        SELECT id, business_id FROM task
+        WHERE task_type = #{taskType} AND id &gt; #{afterId} ORDER BY id LIMIT #{limit}
+    </select>
+    <select id="lastId" resultType="java.lang.Long">
+        SELECT COALESCE(MAX(id), 0) FROM task WHERE task_type = #{taskType}
+    </select>
+    <update id="finish">
+        UPDATE task SET status = #{status}, error_reason = #{errorReason},
+            complete_time = CASE WHEN #{status} = 1 THEN UTC_TIMESTAMP(6) ELSE NULL END,
+            update_time = UTC_TIMESTAMP(6)
+        WHERE id = #{id} AND task_type = #{taskType} AND status = 0
+    </update>
+</mapper>

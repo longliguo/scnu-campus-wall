@@ -39,7 +39,7 @@ public class MysqlProfileRepository implements IProfileRepository {
     @Override
     @Transactional
     public ProfileEntity update(String id, UnaryOperator<ProfileEntity> change) {
-        var profile = change.apply(find(id, true).orElseThrow());
+        ProfileEntity profile = change.apply(find(id, true).orElseThrow());
         profiles.updateProfile(id, profile.nickname(), db.mediaId(profile.avatar()), profile.verification(),
                 profile.role().isEmpty() ? null : profile.role());
         return profile;

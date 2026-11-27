@@ -1,0 +1,25 @@
+{
+  "settings": {
+    "number_of_shards": 1,
+    "number_of_replicas": 0,
+    "index.sort.field": ["is_pinned", "pin_order", "create_time", "post_id"],
+    "index.sort.order": ["desc", "desc", "desc", "desc"],
+    "analysis": {
+      "tokenizer": {"post_bigram": {"type": "ngram", "min_gram": 2, "max_gram": 2, "token_chars": ["letter", "digit"]}},
+      "analyzer": {"post_text": {"type": "custom", "tokenizer": "post_bigram", "filter": ["lowercase"]}}
+    }
+  },
+  "mappings": {
+    "dynamic": "strict",
+    "properties": {
+      "post_id": {"type": "keyword"},
+      "author_id": {"type": "keyword"},
+      "content": {"type": "text", "analyzer": "post_text", "search_analyzer": "post_text"},
+      "category": {"type": "keyword"},
+      "is_pinned": {"type": "byte"},
+      "pin_order": {"type": "long"},
+      "create_time": {"type": "date_nanos", "format": "strict_date_optional_time_nanos"},
+      "removed": {"type": "boolean"}
+    }
+  }
+}

@@ -13,6 +13,9 @@ import org.springframework.stereotype.Repository;
 import java.time.Instant;
 import java.util.*;
 import java.util.stream.Collectors;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
 
 @Repository
 @Profile("test-memory")
@@ -35,7 +38,7 @@ public class LocalInteractionRepository implements IInteractionRepository {
 
     @Override
     public synchronized boolean setFavorite(String postId, String user, boolean active) {
-        var selected = favorites.computeIfAbsent(user, id -> new HashMap<>());
+        Map<String, PageCursor> selected = favorites.computeIfAbsent(user, id -> new HashMap<>());
         return active ? selected.putIfAbsent(postId, new PageCursor(0, 0, Instant.now(), postId)) == null
                 : selected.remove(postId) != null;
     }
@@ -54,14 +57,17 @@ public class LocalInteractionRepository implements IInteractionRepository {
 
     @Override
     public synchronized PageVO<CommentThreadVO> commentThreads(String postId, boolean byHeat, int page, int size, PageCursor cursor) {
-        var all = byPost.getOrDefault(postId, List.of());
-        var chronological = Comparator.comparing(CommentEntity::createdAt).thenComparing(CommentEntity::id);
-        var replies = all.stream().filter(comment -> comment.parentId() != null).sorted(chronological)
+        List<CommentEntity> all = byPost.getOrDefault(postId, List.of());
+        Comparator<CommentEntity> chronological =
+                Comparator.comparing(CommentEntity::createdAt).thenComparing(CommentEntity::id);
+        Map<String, List<CommentEntity>> replies =
+                all.stream().filter(comment -> comment.parentId() != null).sorted(chronological)
                 .collect(Collectors.groupingBy(CommentEntity::parentId));
-        var roots = PageVO.seek(all.stream().filter(comment -> comment.parentId() == null), cursor, page, size,
+        PageVO<CommentEntity> roots =
+                PageVO.seek(all.stream().filter(comment -> comment.parentId() == null), cursor, page, size,
                 root -> new PageCursor(0, byHeat ? (long) replies.getOrDefault(root.id(), List.of()).size()
                         + commentLikes.getOrDefault(root.id(), Set.of()).size() : 0, root.createdAt(), root.id()));
-        var threads = roots.items().stream()
+        List<CommentThreadVO> threads = roots.items().stream()
                 .map(root -> new CommentThreadVO(root, List.copyOf(replies.getOrDefault(root.id(), List.of())))).toList();
         return new PageVO<>(threads, roots.hasMore(), roots.nextCursor());
     }
@@ -85,7 +91,8 @@ public class LocalInteractionRepository implements IInteractionRepository {
     @Override
     public synchronized CommentEntity addComment(String postId, String user, String parentId, String replyToId, String content,
                                                   List<String> images) {
-        var comment = new CommentEntity(java.util.UUID.randomUUID().toString(), postId, user, parentId, replyToId, content, images, Instant.now());
+        CommentEntity comment =
+                new CommentEntity(java.util.UUID.randomUUID().toString(), postId, user, parentId, replyToId, content, images, Instant.now());
         comments.put(comment.id(), comment);
         byPost.computeIfAbsent(postId, id -> new ArrayList<>()).add(comment);
         return comment;

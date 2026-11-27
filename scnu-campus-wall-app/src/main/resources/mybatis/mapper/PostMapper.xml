@@ -26,7 +26,7 @@
     </insert>
 
     <select id="page" resultMap="postRow">
-        SELECT <if test="searchPhrase != null">/*+ MAX_EXECUTION_TIME(2000) */</if> <include refid="columns"/>, c.code FROM post p STRAIGHT_JOIN campus_user u ON u.id = p.author_id
+        SELECT <include refid="columns"/>, c.code FROM post p STRAIGHT_JOIN campus_user u ON u.id = p.author_id
         STRAIGHT_JOIN post_category c ON c.id = p.category_id
         WHERE ISNULL(p.remove_time)
         <if test="category != null">AND p.category_id = (SELECT pc.id FROM post_category AS pc WHERE pc.code = #{category})</if>
@@ -36,15 +36,21 @@
                 OR (p.is_pinned = #{cursor.pinned} AND (p.pin_order &lt; #{cursor.rank}
                     OR (p.pin_order = #{cursor.rank} AND (p.create_time &lt; #{cursor.time} OR (p.create_time = #{cursor.time} AND p.id &lt; #{cursor.id}))))))
         </if>
-        <if test="searchPhrase != null">
-            AND MATCH(p.content) AGAINST (#{searchPhrase} IN BOOLEAN MODE)
-        </if>
 
         ORDER BY <include refid="order"/>
         <choose>
             <when test="cursor == null">LIMIT #{limit} OFFSET #{offset}</when>
             <otherwise>LIMIT #{limit}</otherwise>
         </choose>
+    </select>
+
+    <select id="findVisibleByIds" resultMap="postRow">
+        SELECT <include refid="columns"/>, c.code
+        FROM post AS p JOIN campus_user AS u ON u.id = p.author_id JOIN post_category AS c ON c.id = p.category_id
+        WHERE ISNULL(p.remove_time) AND p.id IN
+        <foreach collection="postIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+        <if test="category != null">AND c.code = #{category}</if>
+        <if test="author != null">AND u.user_code = #{author}</if>
     </select>
 
     <select id="favorites" resultMap="favoriteRow">

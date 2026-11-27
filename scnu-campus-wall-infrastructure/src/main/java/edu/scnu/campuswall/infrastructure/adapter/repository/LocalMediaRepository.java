@@ -16,7 +16,7 @@ public class LocalMediaRepository implements IMediaRepository {
 
     @Override
     public synchronized MediaReference stage(String id, String owner, String type, int size) {
-        var reference = new MediaReference(id, owner, type, "", id);
+        IMediaRepository.MediaReference reference = new MediaReference(id, owner, type, "", id);
         staged.put(id, reference);
         return reference;
     }

@@ -103,6 +103,20 @@ CREATE TABLE post (
     CONSTRAINT chk_post_pin_order CHECK (is_pinned = 1 OR pin_order = 0)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='校园帖子，含置顶、软删除、浏览量及可选联系方式';
 
+CREATE TABLE IF NOT EXISTS task (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '任务主键',
+    task_type VARCHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL COMMENT '任务类型，如 post_search_sync',
+    business_id VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL COMMENT '任务所属业务标识，由任务类型解释',
+    status TINYINT UNSIGNED NOT NULL DEFAULT 0 COMMENT '任务状态：0 待处理，1 成功，2 失败',
+    error_reason VARCHAR(128) NOT NULL DEFAULT '' COMMENT '精简错误摘要，不存储原始响应及敏感信息',
+    complete_time DATETIME(6) NULL COMMENT '任务成功时间',
+    create_time DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '记录创建时间',
+    update_time DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6) COMMENT '记录最后修改时间',
+    PRIMARY KEY (id),
+    KEY idx_task_type_status_id (task_type, status, id),
+    CONSTRAINT chk_task_status CHECK (status IN (0, 1, 2))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='通用业务任务，每次相关操作独立登记，不自动重试';
+
 CREATE TABLE post_media (
     id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT (BIN_TO_UUID(UNHEX(CONCAT(HEX(RANDOM_BYTES(6)), '4', RIGHT(HEX(RANDOM_BYTES(2)), 3), ELT(1 + MOD(ORD(RANDOM_BYTES(1)), 4), '8', '9', 'A', 'B'), RIGHT(HEX(RANDOM_BYTES(8)), 15))))) COMMENT '帖子图片关联主键',
     post_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL COMMENT '所属帖子主键',

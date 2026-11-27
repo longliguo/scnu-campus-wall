@@ -53,7 +53,7 @@ public class NotificationService {
         if (recipient.equals(actor) || "campus".equals(recipient)) {
             return;
         }
-        var event = notifications.add(recipient, actor, type, postId, commentId, content);
+        NotificationEntity event = notifications.add(recipient, actor, type, postId, commentId, content);
         if ("comment".equals(type)) {
             port.send(event);
         }

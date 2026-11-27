@@ -42,7 +42,7 @@ public class MinioObjectStorage implements MediaObjectStorage {
 
     @Override
     public void put(String bucket, String key, String contentType, byte[] bytes) {
-        var response = send("PUT", objectPath(bucket, key), contentType, bytes);
+        HttpResponse<byte[]> response = send("PUT", objectPath(bucket, key), contentType, bytes);
         if (response.statusCode() == 404) {
             createBucket(bucket);
             response = send("PUT", objectPath(bucket, key), contentType, bytes);
@@ -52,13 +52,13 @@ public class MinioObjectStorage implements MediaObjectStorage {
 
     @Override
     public byte[] get(String bucket, String key) {
-        var response = send("GET", objectPath(bucket, key), null, EMPTY);
+        HttpResponse<byte[]> response = send("GET", objectPath(bucket, key), null, EMPTY);
         requireSuccess(response);
         return response.body();
     }
 
     private void createBucket(String bucket) {
-        var response = send("PUT", "/" + bucket, null, EMPTY);
+        HttpResponse<byte[]> response = send("PUT", "/" + bucket, null, EMPTY);
         if (response.statusCode() == 409 && new String(response.body(), StandardCharsets.UTF_8)
                 .contains("<Code>BucketAlreadyOwnedByYou</Code>")) return;
         requireSuccess(response);
@@ -79,7 +79,7 @@ public class MinioObjectStorage implements MediaObjectStorage {
         byte[] serviceKey = hmac(regionKey, "s3");
         String signature = HexFormat.of().formatHex(hmac(hmac(serviceKey, "aws4_request"), sign));
 
-        var request = HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(15))
+        HttpRequest.Builder request = HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(15))
                 .header("x-amz-date", now).header("x-amz-content-sha256", hash)
                 .header("Authorization", "AWS4-HMAC-SHA256 Credential=" + accessKey + "/" + scope
                         + ", SignedHeaders=" + SIGNED_HEADERS + ", Signature=" + signature)

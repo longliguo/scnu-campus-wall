@@ -44,7 +44,7 @@
 
 ### B1. 工程与公共层
 
-- [ ] 取得依赖授权后，在 `miniprogram/` 用官方 Vue 3 / Vite / TypeScript 模板建立工程。将微信目标构建产物和 npm 安装目录加入忽略规则。
+- [ ] 取得依赖授权后，在 `scnu-campus-wall-frontend-weixin/` 用官方 Vue 3 / Vite / TypeScript 模板建立工程。将微信目标构建产物和 npm 安装目录加入忽略规则。
 - [ ] 添加 `src/pages.json`、`src/manifest.json` 和 `src/api/`。请求层处理基地址、测试会话、接口错误与图片上传。前端单元测试覆盖失效会话、上传失败和列表分页。
 - [ ] 用 `npm run type-check` 与 `npm run build:mp-weixin` 检查工程配置。
 
@@ -73,14 +73,14 @@ java -jar .\scnu-campus-wall-app\target\scnu-campus-wall-app.jar --spring.profil
 另开一个 PowerShell，在项目根目录执行：
 
 ```powershell
-Set-Location .\miniprogram
+Set-Location .\scnu-campus-wall-frontend-weixin
 npm.cmd ci
 npm.cmd test
 npm.cmd run type-check
 npm.cmd run build:mp-weixin
 ```
 
-在微信开发者工具导入 `miniprogram/dist/build/mp-weixin`，使用测试号模式运行。该构建用于桌面模拟器连接 `http://127.0.0.1:8080`。可以在「我的」切换南海同学 A 和 B。用 A 发帖，再用 B 搜索帖子并点赞、评论和收藏，切回 A 查看收到的消息。
+在微信开发者工具导入 `scnu-campus-wall-frontend-weixin/dist/build/mp-weixin`，使用测试号模式运行。该构建用于桌面模拟器连接 `http://127.0.0.1:8080`。可以在「我的」切换南海同学 A 和 B。用 A 发帖，再用 B 搜索帖子并点赞、评论和收藏，切回 A 查看收到的消息。
 
 重启服务会清空联调数据和旧会话。旧会话过期时可在「我的」重新选择身份。
 

@@ -26,18 +26,18 @@ class InteractionTransactionConfig {
     @Bean
     @Role(BeanDefinition.ROLE_INFRASTRUCTURE)
     Advisor interactionTransactionAdvisor(PlatformTransactionManager transactionManager) {
-        var pointcut = new StaticMethodMatcherPointcut() {
+        StaticMethodMatcherPointcut pointcut = new StaticMethodMatcherPointcut() {
             @Override
             public boolean matches(Method method, Class<?> targetClass) {
                 return InteractionCaseImpl.class.isAssignableFrom(targetClass)
                         && TRANSACTIONAL_METHODS.contains(method.getName());
             }
         };
-        var attribute = new RuleBasedTransactionAttribute();
+        RuleBasedTransactionAttribute attribute = new RuleBasedTransactionAttribute();
         attribute.setIsolationLevel(TransactionDefinition.ISOLATION_READ_COMMITTED);
-        var source = new MatchAlwaysTransactionAttributeSource();
+        MatchAlwaysTransactionAttributeSource source = new MatchAlwaysTransactionAttributeSource();
         source.setTransactionAttribute(attribute);
-        var interceptor = new TransactionInterceptor();
+        TransactionInterceptor interceptor = new TransactionInterceptor();
         interceptor.setTransactionManager(transactionManager);
         interceptor.setTransactionAttributeSource(source);
         return new DefaultPointcutAdvisor(pointcut, interceptor);

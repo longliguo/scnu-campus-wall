@@ -49,6 +49,10 @@ infrastructure/
 - 本地开发环境开启 MyBatis SQL 查询日志，允许输出查询参数；不得将日志文件提交到 Git。其他环境的日志不得输出口令、令牌、连接串或个人敏感信息。
 - `config` 只做技术配置。禁止创建 `persistent`、`scenario` 或另设通信包。禁止 Port 直接读写数据库或 Redis，禁止 Repository 直接访问 Gateway。
 
+## Java 类型声明
+
+- Java 后端禁止使用 `var`，业务代码和测试代码均须显式声明准确类型，包括局部变量、增强 for 循环、try-with-resources 资源变量及 Lambda 参数；集合与泛型保留完整类型参数，禁止用 `Object` 或原始类型代替准确类型。
+
 ## 接口与用例命名
 
 - Trigger 按 `http`、`mq`、`job` 区分入口，类名使用 `XxxController`、`XxxListener`、`XxxJob`。
