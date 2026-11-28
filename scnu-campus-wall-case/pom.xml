@@ -11,6 +11,10 @@
 
     <dependencies>
         <dependency>
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-tx</artifactId>
+        </dependency>
+        <dependency>
             <groupId>edu.scnu</groupId>
             <artifactId>scnu-campus-wall-domain</artifactId>
         </dependency>

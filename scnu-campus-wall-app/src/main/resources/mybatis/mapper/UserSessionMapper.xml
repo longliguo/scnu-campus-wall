@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="edu.scnu.campuswall.infrastructure.dao.IUserSessionDao">
+    <insert id="insertSession">
+        INSERT INTO user_session (user_id, token_hash, expires_at)
+        VALUES (#{userId}, #{tokenHash}, UTC_TIMESTAMP(6) + INTERVAL 30 DAY)
+    </insert>
+
+    <select id="getSessionOwnerByTokenHash" resultType="string">
+        SELECT u.user_code FROM user_session s JOIN campus_user u ON u.id = s.user_id
+        WHERE s.token_hash = #{tokenHash} AND s.expires_at &gt; UTC_TIMESTAMP(6)
+    </select>
+</mapper>

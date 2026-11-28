@@ -1,50 +1,50 @@
 package edu.scnu.campuswall.trigger.http;
 
-import edu.scnu.campuswall.api.dto.ProfileDTO;
-import edu.scnu.campuswall.api.dto.ProfileRequestDTO.*;
-import edu.scnu.campuswall.domain.post.service.MediaService;
+import edu.scnu.campuswall.api.dto.SessionDTO.LoginRequestDTO;
+import edu.scnu.campuswall.api.dto.SessionDTO.LoginResponseDTO;
+import edu.scnu.campuswall.api.dto.ProfileDTO.ProfileResponseDTO;
+import edu.scnu.campuswall.api.dto.ProfileDTO.UpdateProfileRequestDTO;
+import edu.scnu.campuswall.api.dto.ProfileDTO.VerifyProfileRequestDTO;
 import edu.scnu.campuswall.domain.profile.model.entity.ProfileEntity;
-import edu.scnu.campuswall.domain.profile.service.ProfileService;
-import org.springframework.context.annotation.Profile;
+import edu.scnu.campuswall.domain.profile.service.IProfileService;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
-@Profile({"local", "test-memory"})
 @RequestMapping("/api/v1")
 public class ProfileController {
-    private final ProfileService profiles;
-    private final MediaService media;
+    private final IProfileService profiles;
 
-    public ProfileController(ProfileService profiles, MediaService media) {
+    private final HttpSession session;
+
+    public ProfileController(IProfileService profiles, HttpSession session) {
+        this.session = session;
         this.profiles = profiles;
-        this.media = media;
     }
 
     @PostMapping("/dev/sessions")
     public LoginResponseDTO login(@RequestBody LoginRequestDTO request) {
-        return new LoginResponseDTO(profiles.login(request.account()));
+        return new LoginResponseDTO(session.login(request.account()));
     }
 
     @GetMapping("/me")
-    public ProfileDTO get(@RequestHeader(name = "Authorization", required = false) String authorization) {
-        return dto(profiles.get(profiles.requireUser(authorization)));
+    public ProfileResponseDTO get(@RequestHeader(name = "Authorization", required = false) String authorization) {
+        return dto(profiles.get(session.requireUser(authorization)));
     }
 
     @RequestMapping(path = "/me", method = {RequestMethod.PATCH, RequestMethod.PUT})
-    public ProfileDTO update(@RequestHeader(name = "Authorization", required = false) String authorization,
-                             @RequestBody UpdateRequestDTO request) {
-        String user = profiles.requireUser(authorization);
-        if (request.avatar() != null && !request.avatar().isEmpty()) media.requireOwner(request.avatar(), user);
-        return dto(profiles.update(user, request.nickname(), request.avatar()));
+    public ProfileResponseDTO update(@RequestHeader(name = "Authorization", required = false) String authorization,
+                             @RequestBody UpdateProfileRequestDTO request) {
+        String user = session.requireUser(authorization);
+        return dto(profiles.update(user, request.nickname(), MediaHttpMapper.id(request.avatar())));
     }
 
     @PostMapping("/me/verification")
-    public ProfileDTO verify(@RequestHeader(name = "Authorization", required = false) String authorization,
-                             @RequestBody VerificationRequestDTO request) {
-        return dto(profiles.verify(profiles.requireUser(authorization), request.role(), request.sample(), request.accepted()));
+    public ProfileResponseDTO verify(@RequestHeader(name = "Authorization", required = false) String authorization,
+                             @RequestBody VerifyProfileRequestDTO request) {
+        return dto(profiles.verify(session.requireUser(authorization), request.role(), request.sample(), Boolean.TRUE.equals(request.accepted())));
     }
 
-    private static ProfileDTO dto(ProfileEntity profile) {
-        return new ProfileDTO(profile.id(), profile.nickname(), profile.avatar(), profile.verification(), profile.role());
+    private static ProfileResponseDTO dto(ProfileEntity profile) {
+        return new ProfileResponseDTO(profile.id(), profile.nickname(), MediaHttpMapper.url(profile.avatar()), profile.verification(), profile.role());
     }
 }

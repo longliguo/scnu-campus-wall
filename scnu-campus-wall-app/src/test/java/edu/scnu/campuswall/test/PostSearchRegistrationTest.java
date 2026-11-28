@@ -5,14 +5,13 @@ import edu.scnu.campuswall.infrastructure.dao.CampusIds;
 import edu.scnu.campuswall.infrastructure.dao.IPostDao;
 import edu.scnu.campuswall.infrastructure.dao.ITaskDao;
 import edu.scnu.campuswall.domain.post.model.aggregate.PostAggregate;
+import edu.scnu.campuswall.infrastructure.dao.po.PostPO;
 import org.apache.ibatis.builder.xml.XMLMapperBuilder;
 import org.apache.ibatis.session.Configuration;
 import org.junit.jupiter.api.Test;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.sql.Timestamp;
 import java.time.Instant;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.io.InputStream;
@@ -26,32 +25,40 @@ class PostSearchRegistrationTest {
         IPostDao posts = mock(IPostDao.class);
         CampusIds ids = mock(CampusIds.class);
         ITaskDao tasks = mock(ITaskDao.class);
-        HashMap<String, Object> row = new HashMap<String, Object>();
-        row.put("id", "p1");
-        row.put("user_code", "u1");
-        row.put("code", "life");
-        row.put("content", "校园测试");
-        row.put("is_pinned", false);
-        row.put("pin_order", 0L);
-        row.put("create_time", Timestamp.from(Instant.now()));
-        row.put("view_count", 0L);
-        when(posts.find(eq("p1"), anyBoolean())).thenReturn(row);
-        when(posts.media(List.of("p1"))).thenReturn(List.of());
+        PostPO row = new PostPO();
+        row.setId("p1");
+        row.setUserCode("u1");
+        row.setCode("life");
+        row.setContent("校园测试");
+        row.setPinned(false);
+        row.setPinOrder(0L);
+        row.setCreateTime(Instant.now());
+        row.setViewCount(0L);
+        when(posts.getPostById(eq("p1"), anyBoolean())).thenReturn(row);
+        when(posts.listPostMediaByPostIds(List.of("p1"))).thenReturn(List.of());
         MysqlPostRepository repository =
-                new MysqlPostRepository(ids, posts, tasks, mock(edu.scnu.campuswall.domain.post.adapter.port.IPostSearchPort.class));
+                new MysqlPostRepository(ids, posts, tasks);
         PostAggregate post = repository.find("p1").orElseThrow();
 
+        assertThrows(edu.scnu.campuswall.types.exception.BusinessException.class,
+                () -> repository.remove("p1", "another-user"));
+        verify(posts, never()).updatePostRemoveTime(anyString());
+        verifyNoInteractions(tasks);
         repository.insert(post);
-        verify(tasks).insert("post_search_sync", "p1");
+        verify(tasks).insertTask("post_search_sync", "p1");
         clearInvocations(tasks);
-        repository.update("p1", current -> current.viewed());
+        repository.view("p1");
         verifyNoInteractions(tasks);
-        repository.update("p1", current -> current.remove("u1"));
-        verify(tasks).insert("post_search_sync", "p1");
+        repository.remove("p1", "u1");
+        verify(tasks).insertTask("post_search_sync", "p1");
         clearInvocations(tasks);
-        row.put("remove_time", Timestamp.from(Instant.now()));
-        repository.update("p1", current -> current.remove("u1"));
+        row.setRemoveTime(Instant.now());
+        repository.remove("p1", "u1");
         verifyNoInteractions(tasks);
+        clearInvocations(posts);
+        repository.view("p1");
+        verify(posts, never()).updatePostViewCount(anyString(), anyLong());
+        verify(posts).getPostById("p1", true);
     }
 
     @Test
@@ -63,29 +70,23 @@ class PostSearchRegistrationTest {
             new XMLMapperBuilder(input, configuration, resource, configuration.getSqlFragments()).parse();
         }
         String namespace = ITaskDao.class.getName();
-        String pending = configuration.getMappedStatement(namespace + ".pending")
+        String pending = configuration.getMappedStatement(namespace + ".listPendingTasks")
                 .getBoundSql(Map.of("limit", 200, "taskType", "post_search_sync")).getSql();
         assertTrue(pending.contains("task_type = ? AND status = 0"));
         assertTrue(pending.contains("ORDER BY id LIMIT ?"));
         assertTrue(pending.contains("business_id"));
-        resource = "mybatis/mapper/PostSearchMapper.xml";
+        resource = "mybatis/mapper/PostSearchDocumentMapper.xml";
         try (InputStream input = getClass().getClassLoader().getResourceAsStream(resource)) {
             assertNotNull(input);
             new XMLMapperBuilder(input, configuration, resource, configuration.getSqlFragments()).parse();
         }
-        namespace = "edu.scnu.campuswall.infrastructure.dao.IPostSearchDao";
-        String documents = configuration.getMappedStatement(namespace + ".documents")
+        namespace = "edu.scnu.campuswall.infrastructure.dao.IPostSearchDocumentDao";
+        String documents = configuration.getMappedStatement(namespace + ".listDocumentsByPostIds")
                 .getBoundSql(Map.of("postIds", List.of("p1"))).getSql();
-        String scan = configuration.getMappedStatement(namespace + ".scan")
-                .getBoundSql(Map.of("upperId", "upper", "limit", 1000)).getSql();
-        assertTrue(scan.contains("FORCE INDEX (PRIMARY)"));
-        assertEquals(2, scan.split("STRAIGHT_JOIN").length - 1);
-        assertFalse(scan.contains("OFFSET"));
         assertTrue(documents.contains("p.remove_time"));
         assertFalse(documents.contains("WHERE ISNULL(p.remove_time)"));
         assertNotNull(MysqlPostRepository.class.getMethod("insert",
                 edu.scnu.campuswall.domain.post.model.aggregate.PostAggregate.class).getAnnotation(Transactional.class));
-        assertNotNull(MysqlPostRepository.class.getMethod("update", String.class,
-                java.util.function.UnaryOperator.class).getAnnotation(Transactional.class));
+        assertNotNull(MysqlPostRepository.class.getMethod("remove", String.class, String.class).getAnnotation(Transactional.class));
     }
 }

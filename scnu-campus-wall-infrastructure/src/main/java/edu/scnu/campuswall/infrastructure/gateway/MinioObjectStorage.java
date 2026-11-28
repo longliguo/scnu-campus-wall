@@ -3,7 +3,6 @@ package edu.scnu.campuswall.infrastructure.gateway;
 import org.apache.commons.codec.digest.DigestUtils;
 import org.apache.commons.codec.digest.HmacUtils;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
@@ -19,7 +18,6 @@ import java.time.format.DateTimeFormatter;
 import java.util.HexFormat;
 
 @Component
-@Profile("local")
 public class MinioObjectStorage implements MediaObjectStorage {
     private static final byte[] EMPTY = new byte[0];
     private static final String SIGNED_HEADERS = "host;x-amz-content-sha256;x-amz-date";

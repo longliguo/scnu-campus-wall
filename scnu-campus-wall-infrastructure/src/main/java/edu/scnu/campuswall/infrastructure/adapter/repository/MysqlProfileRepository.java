@@ -4,24 +4,28 @@ import edu.scnu.campuswall.domain.profile.adapter.repository.IProfileRepository;
 import edu.scnu.campuswall.domain.profile.model.entity.ProfileEntity;
 import edu.scnu.campuswall.infrastructure.dao.CampusIds;
 import edu.scnu.campuswall.infrastructure.dao.IProfileDao;
+import edu.scnu.campuswall.infrastructure.dao.IUserSessionDao;
+import edu.scnu.campuswall.infrastructure.dao.po.ProfilePO;
 import org.apache.commons.codec.digest.DigestUtils;
-import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Objects;
 import java.util.Optional;
+import java.util.List;
 import java.util.UUID;
 import java.util.function.UnaryOperator;
 
 @Repository
-@Profile("local")
 public class MysqlProfileRepository implements IProfileRepository {
     private final CampusIds db;
     private final IProfileDao profiles;
+    private final IUserSessionDao sessions;
 
-    public MysqlProfileRepository(CampusIds db, IProfileDao profiles) {
+    public MysqlProfileRepository(CampusIds db, IProfileDao profiles, IUserSessionDao sessions) {
         this.db = db;
         this.profiles = profiles;
+        this.sessions = sessions;
     }
 
     @Override
@@ -30,10 +34,19 @@ public class MysqlProfileRepository implements IProfileRepository {
     }
 
     private Optional<ProfileEntity> find(String id, boolean lock) {
-        return Optional.ofNullable(profiles.findProfile(id, lock)).map(row ->
-                new ProfileEntity((String) row.get("user_code"), (String) row.get("nickname"),
-                        CampusIds.imageUrl((String) row.get("media_code")), (String) row.get("verification_status"),
-                        Optional.ofNullable((String) row.get("campus_role")).orElse("")));
+        return Optional.ofNullable(profiles.getProfileByCode(id, lock)).map(this::toProfile);
+    }
+
+    @Override
+    public List<ProfileEntity> findAll(List<String> ids) {
+        if (ids.isEmpty()) return List.of();
+        return profiles.listProfilesByCodes(ids).stream().map(this::toProfile).toList();
+    }
+
+    private ProfileEntity toProfile(ProfilePO row) {
+        return new ProfileEntity(row.userCode(), row.nickname(),
+                Objects.requireNonNullElse(row.mediaCode(), ""), row.verificationStatus(),
+                Objects.requireNonNullElse(row.campusRole(), ""));
     }
 
     @Override
@@ -48,12 +61,12 @@ public class MysqlProfileRepository implements IProfileRepository {
     @Override
     public String createSession(String userId) {
         String token = UUID.randomUUID().toString();
-        profiles.createSession(db.userId(userId), DigestUtils.sha256(token));
+        sessions.insertSession(db.userId(userId), DigestUtils.sha256(token));
         return token;
     }
 
     @Override
     public Optional<String> findSessionOwner(String token) {
-        return Optional.ofNullable(profiles.findSessionOwner(DigestUtils.sha256(token)));
+        return Optional.ofNullable(sessions.getSessionOwnerByTokenHash(DigestUtils.sha256(token)));
     }
 }

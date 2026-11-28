@@ -1,22 +1,31 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="edu.scnu.campuswall.infrastructure.dao.IProfileDao">
-    <select id="findProfile" resultType="map">
+    <select id="getProfileByCode" resultMap="profileSummary">
         SELECT u.user_code, u.nickname, u.verification_status, u.campus_role, m.media_code
         FROM campus_user u LEFT JOIN media_object m ON m.id = u.avatar_media_id
         WHERE u.user_code = #{code}
         <if test="lock">FOR UPDATE OF u</if>
     </select>
+    <resultMap id="profileSummary" type="edu.scnu.campuswall.infrastructure.dao.po.ProfilePO">
+        <constructor>
+            <arg column="user_code" javaType="java.lang.String" name="userCode"/>
+            <arg column="nickname" javaType="java.lang.String" name="nickname"/>
+            <arg column="verification_status" javaType="java.lang.String" name="verificationStatus"/>
+            <arg column="campus_role" javaType="java.lang.String" name="campusRole"/>
+            <arg column="media_code" javaType="java.lang.String" name="mediaCode"/>
+        </constructor>
+    </resultMap>
+    <select id="listProfilesByCodes" resultMap="profileSummary">
+        SELECT u.user_code, u.nickname, u.verification_status, u.campus_role, m.media_code
+        FROM campus_user u LEFT JOIN media_object m ON m.id = u.avatar_media_id
+        WHERE u.user_code IN
+        <foreach collection="codes" item="code" open="(" separator="," close=")">#{code}</foreach>
+    </select>
     <update id="updateProfile">
         UPDATE campus_user SET nickname = #{nickname}, avatar_media_id = #{avatarId},
           verification_status = #{verification}, campus_role = #{role} WHERE user_code = #{code}
     </update>
-    <insert id="createSession">
-        INSERT INTO user_session (user_id, token_hash, expires_at)
-        VALUES (#{userId}, #{tokenHash}, UTC_TIMESTAMP(6) + INTERVAL 30 DAY)
-    </insert>
-    <select id="findSessionOwner" resultType="string">
-        SELECT u.user_code FROM user_session s JOIN campus_user u ON u.id = s.user_id
-        WHERE s.token_hash = #{tokenHash} AND s.expires_at &gt; UTC_TIMESTAMP(6)
-    </select>
+
+    <select id="getUserIdByCode" resultType="string">SELECT id FROM campus_user WHERE user_code = #{code}</select>
 </mapper>

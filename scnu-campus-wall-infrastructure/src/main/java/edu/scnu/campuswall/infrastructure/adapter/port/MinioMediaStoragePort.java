@@ -2,11 +2,9 @@ package edu.scnu.campuswall.infrastructure.adapter.port;
 
 import edu.scnu.campuswall.domain.post.adapter.port.IMediaStoragePort;
 import edu.scnu.campuswall.infrastructure.gateway.MediaObjectStorage;
-import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
 @Component
-@Profile("local")
 public class MinioMediaStoragePort implements IMediaStoragePort {
     private final MediaObjectStorage storage;
 

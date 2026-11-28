@@ -1,6 +1,6 @@
 package edu.scnu.campuswall.domain.post.model.valobj;
 
-import edu.scnu.campuswall.domain.community.model.CommunityException;
+import edu.scnu.campuswall.types.exception.BusinessException;
 import java.util.Arrays;
 
 public enum CategoryEnumVO {
@@ -21,7 +21,7 @@ public enum CategoryEnumVO {
     public boolean publishable() { return this != FEATURE; }
 
     public static CategoryEnumVO of(String code) {
-        return Arrays.stream(values()).filter(item -> item.code.equals(code)).findFirst()
-                .orElseThrow(() -> CommunityException.invalid("请选择有效的帖子分类"));
+        return Arrays.stream(values()).filter((CategoryEnumVO item) -> item.code.equals(code)).findFirst()
+                .orElseThrow(() -> BusinessException.invalid("请选择有效的帖子分类"));
     }
 }

@@ -3,6 +3,7 @@ package edu.scnu.campuswall.test;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import edu.scnu.campuswall.Application;
+import edu.scnu.campuswall.test.support.MemoryTestApplication;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.boot.web.servlet.context.ServletWebServerApplicationContext;
 
@@ -19,9 +20,9 @@ final class ApiClient implements AutoCloseable {
     private final ObjectMapper json = new ObjectMapper();
 
     ApiClient(boolean dev) {
-        context = (ServletWebServerApplicationContext) new SpringApplicationBuilder(Application.class)
+        context = (ServletWebServerApplicationContext) new SpringApplicationBuilder(dev ? MemoryTestApplication.class : Application.class)
                 .properties("server.port=0", "server.address=127.0.0.1", "spring.main.banner-mode=off",
-                        "spring.profiles.active=" + (dev ? "test-memory" : "default")).run();
+                        "spring.autoconfigure.exclude=org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration").run();
     }
 
     JsonNode call(String method, String path, String token, String body, int status) throws Exception {

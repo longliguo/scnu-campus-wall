@@ -1,19 +1,19 @@
 package edu.scnu.campuswall.test;
 
-import edu.scnu.campuswall.domain.community.model.PageCursor;
+import edu.scnu.campuswall.types.paging.PagePositionVO;
 import edu.scnu.campuswall.domain.post.adapter.port.IPostSearchPort;
 import edu.scnu.campuswall.domain.post.model.entity.PostSearchHitEntity;
 import edu.scnu.campuswall.infrastructure.adapter.repository.MysqlPostRepository;
+import edu.scnu.campuswall.domain.post.service.impl.PostQueryServiceImpl;
 import edu.scnu.campuswall.infrastructure.dao.CampusIds;
 import edu.scnu.campuswall.infrastructure.dao.IPostDao;
 import edu.scnu.campuswall.infrastructure.dao.ITaskDao;
-import edu.scnu.campuswall.domain.community.model.PageVO;
+import edu.scnu.campuswall.types.paging.PageVO;
 import edu.scnu.campuswall.domain.post.model.aggregate.PostAggregate;
+import edu.scnu.campuswall.infrastructure.dao.po.PostPO;
 import org.junit.jupiter.api.Test;
-import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
-import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
@@ -26,36 +26,39 @@ class PostSearchQueryTest {
     void searchesEsHydratesInEsOrderAndFillsRemovedHoles() {
         IPostDao posts = mock(IPostDao.class);
         IPostSearchPort search = mock(IPostSearchPort.class);
-        PageCursor first = new PageCursor(0, 0, TIME, "p2");
-        PageCursor last = new PageCursor(0, 0, TIME, "p1");
+        PagePositionVO first = new PagePositionVO(0, 0, TIME, "p2");
+        PagePositionVO last = new PagePositionVO(0, 0, TIME, "p1");
         when(search.search("测试", null, null, 0L, 3, null)).thenReturn(List.of(
-                new PostSearchHitEntity("p2", first), new PostSearchHitEntity("gone", new PageCursor(0,0,TIME,"gone")),
+                new PostSearchHitEntity("p2", first), new PostSearchHitEntity("gone", new PagePositionVO(0,0,TIME,"gone")),
                 new PostSearchHitEntity("p1", last)));
         when(search.search("测试", null, null, 0L, 3, last)).thenReturn(List.of(
-                new PostSearchHitEntity("p3", new PageCursor(0,0,TIME,"p3"))));
-        when(posts.findVisibleByIds(eq(List.of("p2","gone","p1")), isNull(), isNull()))
+                new PostSearchHitEntity("p3", new PagePositionVO(0,0,TIME,"p3"))));
+        when(posts.listVisiblePostsByIds(eq(List.of("p2","gone","p1")), isNull(), isNull()))
                 .thenReturn(List.of(row("p1"), row("p2")));
-        when(posts.findVisibleByIds(eq(List.of("p3")), isNull(), isNull())).thenReturn(List.of(row("p3")));
-        when(posts.media(anyList())).thenReturn(List.of());
+        when(posts.listVisiblePostsByIds(eq(List.of("p3")), isNull(), isNull())).thenReturn(List.of(row("p3")));
+        when(posts.listPostMediaByPostIds(anyList())).thenReturn(List.of());
         MysqlPostRepository repository =
-                new MysqlPostRepository(mock(CampusIds.class), posts, mock(ITaskDao.class), search);
-        PageVO<PostAggregate> page = repository.list(null, "测试", null, 1, 2, null);
-        assertEquals(List.of("p2", "p1"), page.items().stream().map(post -> post.id()).toList());
+                new MysqlPostRepository(mock(CampusIds.class), posts, mock(ITaskDao.class));
+        PostQueryServiceImpl query = new PostQueryServiceImpl(repository, search);
+        PageVO<PostAggregate> page = query.list(null, "测试", null, 1, 2, null);
+        assertEquals(List.of("p2", "p1"), page.items().stream().map((PostAggregate post) -> post.id()).toList());
         assertTrue(page.hasMore());
-        assertEquals(last.encode(), page.nextCursor());
-        verify(posts, never()).page(any(), any(), anyBoolean(), anyInt(), anyLong(), any());
-        verify(posts).media(List.of("p2", "p1"));
+        assertEquals(last, page.nextCursor());
+        verify(posts, never()).listPosts(any(), any(), anyBoolean(), anyInt(), anyLong(), any());
+        verify(posts).listPostMediaByPostIds(List.of("p1", "p2"));
+        verify(posts).listPostMediaByPostIds(List.of("p3"));
     }
 
     @Test
     void returnsEmptyLastPageWithoutCallingSqlFulltextOrMedia() {
         IPostDao posts = mock(IPostDao.class);
         IPostSearchPort search = mock(IPostSearchPort.class);
-        PageCursor cursor = new PageCursor(0,0,TIME,"p1");
+        PagePositionVO cursor = new PagePositionVO(0,0,TIME,"p1");
         when(search.search("测试", null, null, 0L, 21, cursor)).thenReturn(List.of());
         MysqlPostRepository repository =
-                new MysqlPostRepository(mock(CampusIds.class), posts, mock(ITaskDao.class), search);
-        PageVO<PostAggregate> page = repository.list(null,"测试",null,99999,20,cursor);
+                new MysqlPostRepository(mock(CampusIds.class), posts, mock(ITaskDao.class));
+        PostQueryServiceImpl query = new PostQueryServiceImpl(repository, search);
+        PageVO<PostAggregate> page = query.list(null,"测试",null,99999,20,cursor);
         assertTrue(page.items().isEmpty());
         assertFalse(page.hasMore());
         assertNull(page.nextCursor());
@@ -68,30 +71,90 @@ class PostSearchQueryTest {
         IPostSearchPort search = mock(IPostSearchPort.class);
         AtomicInteger calls = new java.util.concurrent.atomic.AtomicInteger();
         when(search.search(eq("测试"), isNull(), isNull(), anyLong(), anyInt(), any()))
-                .thenAnswer(invocation -> {
+                .thenAnswer((org.mockito.invocation.InvocationOnMock invocation) -> {
                     int batch = calls.getAndIncrement();
                     if (batch >= 10) {
                         return List.of();
                     }
-                    return java.util.stream.IntStream.range(0, 21).mapToObj(index -> {
+                    return java.util.stream.IntStream.range(0, 21).mapToObj((int index) -> {
                         String id = batch == 0 && index < 20 ? "p" + index : "gone" + batch + "-" + index;
-                        return new PostSearchHitEntity(id, new PageCursor(0, 0, TIME, id));
+                        return new PostSearchHitEntity(id, new PagePositionVO(0, 0, TIME, id));
                     }).toList();
                 });
-        when(posts.findVisibleByIds(anyList(), isNull(), isNull())).thenAnswer(invocation -> {
+        when(posts.listVisiblePostsByIds(anyList(), isNull(), isNull())).thenAnswer((org.mockito.invocation.InvocationOnMock invocation) -> {
             List<String> ids = invocation.getArgument(0);
-            return ids.stream().filter(id -> id.startsWith("p")).map(PostSearchQueryTest::row).toList();
+            return ids.stream().filter((String id) -> id.startsWith("p")).map(PostSearchQueryTest::row).toList();
         });
         MysqlPostRepository repository =
-                new MysqlPostRepository(mock(CampusIds.class), posts, mock(ITaskDao.class), search);
+                new MysqlPostRepository(mock(CampusIds.class), posts, mock(ITaskDao.class));
+        PostQueryServiceImpl query = new PostQueryServiceImpl(repository, search);
         assertThrows(edu.scnu.campuswall.types.exception.SearchUnavailableException.class,
-                () -> repository.list(null, "测试", null, 1, 20, null));
+                () -> query.list(null, "测试", null, 1, 20, null));
         verify(search, times(10)).search(eq("测试"), isNull(), isNull(), anyLong(), eq(21), any());
-        verify(posts, never()).media(anyList());
+        verify(posts).listPostMediaByPostIds(java.util.stream.IntStream.range(0, 20).mapToObj((int index) -> "p" + index).toList());
     }
 
-    private static Map<String,Object> row(String id) {
-        return Map.of("id",id,"user_code","u1","code","life","content","测试", "is_pinned",false,
-                "pin_order",0L,"create_time", Timestamp.from(TIME),"view_count",99L);
+    @Test
+    void listsWithoutKeywordWithoutCallingSearch() {
+        edu.scnu.campuswall.domain.post.adapter.repository.IPostRepository repository =
+                mock(edu.scnu.campuswall.domain.post.adapter.repository.IPostRepository.class);
+        IPostSearchPort search = mock(IPostSearchPort.class);
+        PostQueryServiceImpl query = new PostQueryServiceImpl(repository, search);
+        PageVO<PostAggregate> expected = new PageVO<PostAggregate>(List.of(), false);
+        when(repository.list(null, null, 1, 20, null)).thenReturn(expected);
+        assertSame(expected, query.list(null, "", null, 1, 20, null));
+        verifyNoInteractions(search);
+    }
+
+    @Test
+    void usesCursorForNextPageAndRejectsDeepOffsetBeforeRemoteCalls() {
+        edu.scnu.campuswall.domain.post.adapter.repository.IPostRepository repository =
+                mock(edu.scnu.campuswall.domain.post.adapter.repository.IPostRepository.class);
+        IPostSearchPort search = mock(IPostSearchPort.class);
+        PostQueryServiceImpl query = new PostQueryServiceImpl(repository, search);
+        assertThrows(edu.scnu.campuswall.types.exception.BusinessException.class,
+                () -> query.list(null, "测试", null, 501, 20, null));
+        verifyNoInteractions(search, repository);
+        PagePositionVO cursor = new PagePositionVO(0, 0, TIME, "last");
+        when(search.search("测试", null, null, 0L, 21, cursor)).thenReturn(List.of());
+        assertFalse(query.list(null, "测试", null, 501, 20, cursor).hasMore());
+        verify(search).search("测试", null, null, 0L, 21, cursor);
+    }
+
+    @Test
+    void localKeywordQueryKeepsStableCursorPagesAndFiltersBeforePaging() {
+        edu.scnu.campuswall.infrastructure.adapter.repository.LocalPostRepository repository =
+                new edu.scnu.campuswall.infrastructure.adapter.repository.LocalPostRepository(
+                        new edu.scnu.campuswall.infrastructure.adapter.repository.LocalInteractionRepository());
+        for (int index = 0; index < 45; index++) {
+            repository.insert(new PostAggregate(String.format("p%02d", index), "u1",
+                    edu.scnu.campuswall.domain.post.model.valobj.CategoryEnumVO.LIFE,
+                    index % 2 == 0 ? "校园测试" : "无关内容", List.of(), "", "", false, 0,
+                    TIME.plusSeconds(index), 0, false));
+        }
+        PostQueryServiceImpl query = new PostQueryServiceImpl(repository,
+                new edu.scnu.campuswall.test.support.MemoryPostSearchPort(repository));
+        PageVO<PostAggregate> first = query.list(null, "测试", "u1", 1, 20, null);
+        assertEquals(20, first.items().size());
+        assertEquals("p44", first.items().get(0).id());
+        assertTrue(first.hasMore());
+        PageVO<PostAggregate> last = query.list(null, "测试", "u1", 2, 20, first.nextCursor());
+        assertEquals(List.of("p04", "p02", "p00"), last.items().stream().map(PostAggregate::id).toList());
+        assertFalse(last.hasMore());
+        assertNull(last.nextCursor());
+        assertTrue(query.list(null, "不存在", "u1", 1, 20, null).items().isEmpty());
+    }
+
+    private static PostPO row(String id) {
+        PostPO row = new PostPO();
+        row.setId(id);
+        row.setUserCode("u1");
+        row.setCode("life");
+        row.setContent("测试");
+        row.setPinned(false);
+        row.setPinOrder(0L);
+        row.setCreateTime(TIME);
+        row.setViewCount(99L);
+        return row;
     }
 }

@@ -1,16 +1,17 @@
 package edu.scnu.campuswall.trigger.http;
 
+import edu.scnu.campuswall.api.dto.MediaUploadResponseDTO;
 import edu.scnu.campuswall.api.dto.PageResponseDTO;
-import edu.scnu.campuswall.domain.community.model.PageCursor;
-import edu.scnu.campuswall.api.dto.PostDTO;
-import edu.scnu.campuswall.api.dto.PostDTO.*;
+import edu.scnu.campuswall.api.dto.PostDTO.PostCategoryResponseDTO;
+import edu.scnu.campuswall.api.dto.PostDTO.PostResponseDTO;
+import edu.scnu.campuswall.api.dto.PostDTO.PublishPostRequestDTO;
+import edu.scnu.campuswall.trigger.http.mapper.PageCursorHttpMapper;
+import edu.scnu.campuswall.cases.community.IPostViewCase;
 import edu.scnu.campuswall.domain.post.model.valobj.CategoryEnumVO;
-import edu.scnu.campuswall.domain.post.service.MediaService;
-import edu.scnu.campuswall.domain.post.service.PostService;
-import edu.scnu.campuswall.domain.profile.service.ProfileService;
+import edu.scnu.campuswall.domain.post.service.IMediaService;
+import edu.scnu.campuswall.domain.post.service.IPostService;
 import edu.scnu.campuswall.domain.post.model.aggregate.PostAggregate;
 import edu.scnu.campuswall.domain.post.model.entity.MediaEntity;
-import org.springframework.context.annotation.Profile;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -22,81 +23,86 @@ import java.util.Arrays;
 import java.util.List;
 
 @RestController
-@Profile({"local", "test-memory"})
 @RequestMapping("/api/v1")
 public class PostController {
-    private final PostService posts;
-    private final MediaService media;
-    private final ProfileService profiles;
+    private final IPostService posts;
+    private final IMediaService media;
     private final PostResponseMapper mapper;
 
-    public PostController(PostService posts, MediaService media, ProfileService profiles, PostResponseMapper mapper) {
+    private final HttpSession session;
+
+    private final IPostViewCase views;
+
+    public PostController(IPostService posts, IMediaService media, PostResponseMapper mapper, HttpSession session, IPostViewCase views) {
+        this.views = views;
+        this.session = session;
         this.posts = posts;
         this.media = media;
-        this.profiles = profiles;
         this.mapper = mapper;
     }
 
     @GetMapping("/categories")
-    public List<CategoryDTO> categories() {
+    public List<PostCategoryResponseDTO> categories() {
         return Arrays.stream(CategoryEnumVO.values()).filter(CategoryEnumVO::publishable)
-                .map(item -> new CategoryDTO(item.code(), item.label())).toList();
+                .map((CategoryEnumVO item) -> new PostCategoryResponseDTO(item.code(), item.label())).toList();
     }
 
     @GetMapping("/posts")
-    public PageResponseDTO<PostDTO> list(@RequestHeader(name = "Authorization", required = false) String authorization,
+    public PageResponseDTO<PostResponseDTO> list(@RequestHeader(name = "Authorization", required = false) String authorization,
                                         @RequestParam(required = false) String category,
                                         @RequestParam(required = false) String q,
                                         @RequestParam(required = false) String cursor,
                                         @RequestParam(defaultValue = "1") int page,
                                         @RequestParam(defaultValue = "20") int size) {
-        return mapper.page(posts.list(category, q, null, page, size, PageCursor.parse(cursor)), viewer(authorization));
+        String viewer = viewer(authorization);
+        return mapper.page(views.page(posts.list(category, q, null, page, size, PageCursorHttpMapper.parse(cursor)), viewer), viewer);
     }
 
     @GetMapping("/posts/hot")
-    public PageResponseDTO<PostDTO> hot(@RequestHeader(name = "Authorization", required = false) String authorization,
+    public PageResponseDTO<PostResponseDTO> hot(@RequestHeader(name = "Authorization", required = false) String authorization,
                                        @RequestParam(defaultValue = "1") int page,
                                        @RequestParam(defaultValue = "10") int size) {
-        return mapper.page(posts.hot(page, size), viewer(authorization));
+        String viewer = viewer(authorization);
+        return mapper.page(views.page(posts.hot(page, size), viewer), viewer);
     }
 
     @GetMapping("/me/posts")
-    public PageResponseDTO<PostDTO> mine(@RequestHeader(name = "Authorization", required = false) String authorization,
+    public PageResponseDTO<PostResponseDTO> mine(@RequestHeader(name = "Authorization", required = false) String authorization,
                                        @RequestParam(required = false) String cursor,
                                         @RequestParam(defaultValue = "1") int page,
                                        @RequestParam(defaultValue = "20") int size) {
-        String user = profiles.requireUser(authorization);
-        return mapper.page(posts.list(null, null, user, page, size, PageCursor.parse(cursor)), user);
+        String user = session.requireUser(authorization);
+        return mapper.page(views.page(posts.list(null, null, user, page, size, PageCursorHttpMapper.parse(cursor)), user), user);
     }
 
     @PostMapping("/posts")
     @ResponseStatus(HttpStatus.CREATED)
-    public PostDTO publish(@RequestHeader(name = "Authorization", required = false) String authorization,
-                           @RequestBody PublishRequestDTO request) {
-        String user = profiles.requireUser(authorization);
-        PostAggregate post = posts.publish(user, request.category(), request.content(), request.images(),
+    public PostResponseDTO publish(@RequestHeader(name = "Authorization", required = false) String authorization,
+                           @RequestBody PublishPostRequestDTO request) {
+        String user = session.requireUser(authorization);
+        PostAggregate post = posts.publish(user, request.category(), request.content(), MediaHttpMapper.ids(request.images()),
                 request.contactType(), request.contactAccount());
-        return mapper.dto(post, user, true);
+        return mapper.dto(views.detail(post, user), user, true);
     }
 
     @GetMapping("/posts/{id}")
-    public PostDTO detail(@PathVariable String id,
+    public PostResponseDTO detail(@PathVariable String id,
                           @RequestHeader(name = "Authorization", required = false) String authorization) {
         String viewer = viewer(authorization);
-        return mapper.dto(posts.view(id), viewer, true);
+        return mapper.dto(views.detail(posts.view(id), viewer), viewer, true);
     }
 
     @GetMapping("/posts/{id}/report-target")
-    public PostDTO reportTarget(@PathVariable String id,
+    public PostResponseDTO reportTarget(@PathVariable String id,
             @RequestHeader(name = "Authorization", required = false) String authorization) {
-        String user = profiles.requireUser(authorization);
-        return mapper.dto(posts.get(id), user, false);
+        String user = session.requireUser(authorization);
+        return mapper.dto(views.detail(posts.get(id), user), user, false);
     }
 
     @PostMapping(path = "/media", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public MediaResponseDTO upload(@RequestHeader(name = "Authorization", required = false) String authorization,
+    public MediaUploadResponseDTO upload(@RequestHeader(name = "Authorization", required = false) String authorization,
                                    @RequestParam("file") MultipartFile file) throws IOException {
-        return new MediaResponseDTO(media.upload(profiles.requireUser(authorization), file.getBytes()));
+        return new MediaUploadResponseDTO(MediaHttpMapper.url(media.upload(session.requireUser(authorization), MediaHttpMapper.upload(file.getBytes()))));
     }
 
     @GetMapping("/media/{id}")
@@ -107,6 +113,6 @@ public class PostController {
     }
 
     private String viewer(String authorization) {
-        return authorization == null ? null : profiles.requireUser(authorization);
+        return authorization == null ? null : session.requireUser(authorization);
     }
 }

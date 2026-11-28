@@ -7,21 +7,14 @@
             <arg column="business_id" javaType="java.lang.String"/>
         </constructor>
     </resultMap>
-    <insert id="insert">
+    <insert id="insertTask">
         INSERT INTO task (task_type, business_id) VALUES (#{taskType}, #{businessId})
     </insert>
-    <select id="pending" resultMap="taskRow">
+    <select id="listPendingTasks" resultMap="taskRow">
         SELECT id, business_id FROM task
         WHERE task_type = #{taskType} AND status = 0 ORDER BY id LIMIT #{limit}
     </select>
-    <select id="changes" resultMap="taskRow">
-        SELECT id, business_id FROM task
-        WHERE task_type = #{taskType} AND id &gt; #{afterId} ORDER BY id LIMIT #{limit}
-    </select>
-    <select id="lastId" resultType="java.lang.Long">
-        SELECT COALESCE(MAX(id), 0) FROM task WHERE task_type = #{taskType}
-    </select>
-    <update id="finish">
+    <update id="updateTaskResult">
         UPDATE task SET status = #{status}, error_reason = #{errorReason},
             complete_time = CASE WHEN #{status} = 1 THEN UTC_TIMESTAMP(6) ELSE NULL END,
             update_time = UTC_TIMESTAMP(6)

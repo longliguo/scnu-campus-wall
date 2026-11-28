@@ -1,6 +1,6 @@
 package edu.scnu.campuswall.trigger.http;
 
-import edu.scnu.campuswall.domain.community.model.CommunityException;
+import edu.scnu.campuswall.types.exception.BusinessException;
 import org.springframework.dao.QueryTimeoutException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -12,8 +12,8 @@ import org.springframework.web.multipart.MaxUploadSizeExceededException;
 public class CommunityErrorHandler {
     public record ErrorResponseDTO(String message) {}
 
-    @ExceptionHandler(CommunityException.class)
-    public ResponseEntity<ErrorResponseDTO> domainError(CommunityException error) {
+    @ExceptionHandler(BusinessException.class)
+    public ResponseEntity<ErrorResponseDTO> domainError(BusinessException error) {
         HttpStatus status = switch (error.kind()) {
             case INVALID -> HttpStatus.BAD_REQUEST;
             case UNAUTHENTICATED -> HttpStatus.UNAUTHORIZED;

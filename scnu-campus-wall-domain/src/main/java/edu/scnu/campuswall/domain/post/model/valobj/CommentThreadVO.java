@@ -4,4 +4,8 @@ import edu.scnu.campuswall.domain.post.model.entity.CommentEntity;
 
 import java.util.List;
 
-public record CommentThreadVO(CommentEntity root, List<CommentEntity> replies) {}
+public record CommentThreadVO(CommentEntity root, List<CommentEntity> replies) {
+    public CommentThreadVO {
+        replies = List.copyOf(replies);
+    }
+}

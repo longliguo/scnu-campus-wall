@@ -1,5 +1,8 @@
 package edu.scnu.campuswall.test;
 
+import com.sun.net.httpserver.HttpExchange;
+import com.alibaba.fastjson.JSON;
+import com.alibaba.fastjson.JSONObject;
 import com.sun.net.httpserver.HttpServer;
 import edu.scnu.campuswall.infrastructure.gateway.ElasticsearchPostGateway;
 import edu.scnu.campuswall.infrastructure.gateway.dto.PostSearchBulkRequestDTO;
@@ -37,6 +40,7 @@ class PostSearchGatewayTest {
             assertFalse(results.toString().contains(privateMarker));
             assertEquals(4, body.get().lines().count());
             assertEquals(1, calls.get());
+            assertEquals(0, fixture.creations.get());
             assertTrue(body.get().endsWith("\n"));
         }
     }
@@ -65,11 +69,54 @@ class PostSearchGatewayTest {
     }
 
     @Test
+    void createsMissingIndexWithConfiguredMappingBeforeWriting() throws Exception {
+        AtomicInteger calls = new AtomicInteger();
+        try (Fixture fixture = new Fixture(404, 200,
+                "{\"items\":[{\"index\":{\"_id\":\"p1\",\"status\":201}}]}", new AtomicReference<>(), calls)) {
+            PostSearchBulkResultDTO result = fixture.gateway.bulk(List.of(request(1L))).get(0);
+            assertTrue(result.success());
+            assertEquals(1, fixture.creations.get());
+            assertEquals(1, calls.get());
+            JSONObject definition = JSON.parseObject(fixture.indexDefinition.get());
+            assertEquals("strict", definition.getJSONObject("mappings").getString("dynamic"));
+            assertEquals("post_text", definition.getJSONObject("mappings").getJSONObject("properties")
+                    .getJSONObject("content").getString("analyzer"));
+        }
+    }
+
+    @Test
     void reportsIndexInitializationFailureWithoutParsingEmptyErrorBody() throws Exception {
-        try (Fixture fixture = new Fixture(404, 503, "", new AtomicReference<>(), new AtomicInteger())) {
+        AtomicInteger calls = new AtomicInteger();
+        try (Fixture fixture = new Fixture(404, 200, "", new AtomicReference<>(), calls, 503, "")) {
             PostSearchBulkResultDTO result = fixture.gateway.bulk(List.of(request(1L))).get(0);
             assertFalse(result.success());
             assertEquals("ES 请求失败（HTTP 503）", result.errorReason());
+            assertEquals(1, fixture.creations.get());
+            assertEquals(0, calls.get());
+        }
+    }
+
+    @Test
+    void continuesWritingWhenAnotherRequestHasCreatedIndex() throws Exception {
+        AtomicInteger calls = new AtomicInteger();
+        try (Fixture fixture = new Fixture(404, 200,
+                "{\"items\":[{\"index\":{\"_id\":\"p1\",\"status\":201}}]}", new AtomicReference<>(), calls,
+                400, "{\"error\":{\"type\":\"resource_already_exists_exception\"}}")) {
+            assertTrue(fixture.gateway.bulk(List.of(request(1L))).get(0).success());
+            assertEquals(1, fixture.creations.get());
+            assertEquals(1, calls.get());
+        }
+    }
+
+    @Test
+    void reportsIndexCheckFailureWithoutWritingOrParsingEmptyErrorBody() throws Exception {
+        AtomicInteger calls = new AtomicInteger();
+        try (Fixture fixture = new Fixture(503, 200, "", new AtomicReference<>(), calls)) {
+            PostSearchBulkResultDTO result = fixture.gateway.bulk(List.of(request(1L))).get(0);
+            assertFalse(result.success());
+            assertEquals("ES 请求失败（HTTP 503）", result.errorReason());
+            assertEquals(0, calls.get());
+            assertEquals(0, fixture.creations.get());
         }
     }
 
@@ -80,20 +127,34 @@ class PostSearchGatewayTest {
     private static final class Fixture implements AutoCloseable {
         private final HttpServer server;
         private final ElasticsearchPostGateway gateway;
+        private final AtomicInteger creations = new AtomicInteger();
+        private final AtomicReference<String> indexDefinition = new AtomicReference<>();
 
         Fixture(int headStatus, int status, String response, AtomicReference<String> body,
                 AtomicInteger calls) throws IOException {
+            this(headStatus, status, response, body, calls, 200, "{}");
+        }
+
+        Fixture(int headStatus, int status, String response, AtomicReference<String> body,
+                AtomicInteger calls, int createStatus, String createResponse) throws IOException {
             server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-            server.createContext("/", exchange -> {
+            server.createContext("/", (HttpExchange exchange) -> {
                 try {
                     if ("HEAD".equals(exchange.getRequestMethod())) {
                         exchange.sendResponseHeaders(headStatus, -1);
                         return;
                     }
-                    calls.incrementAndGet();
-                    body.set(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
-                    byte[] bytes = response.getBytes(StandardCharsets.UTF_8);
-                    exchange.sendResponseHeaders(status, bytes.length == 0 ? -1 : bytes.length);
+                    String requestBody = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+                    boolean creating = "PUT".equals(exchange.getRequestMethod());
+                    if (creating) {
+                        creations.incrementAndGet();
+                        indexDefinition.set(requestBody);
+                    } else {
+                        calls.incrementAndGet();
+                        body.set(requestBody);
+                    }
+                    byte[] bytes = (creating ? createResponse : response).getBytes(StandardCharsets.UTF_8);
+                    exchange.sendResponseHeaders(creating ? createStatus : status, bytes.length == 0 ? -1 : bytes.length);
                     try (OutputStream output = exchange.getResponseBody()) {
                         output.write(bytes);
                     }

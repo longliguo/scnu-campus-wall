@@ -1,21 +1,22 @@
 package edu.scnu.campuswall.infrastructure.dao;
 
-import edu.scnu.campuswall.domain.community.model.PageCursor;
+import edu.scnu.campuswall.infrastructure.dao.po.NotificationPO;
+import edu.scnu.campuswall.types.paging.PagePositionVO;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import java.util.List;
-import java.util.Map;
 
+/** 通知记录读写及已读时间更新，不编排通知触发流程。 */
 @Mapper
 public interface INotificationDao {
-    int insert(@Param("id") String id, @Param("recipient") String recipient, @Param("actor") String actor,
+    int insertNotification(@Param("id") String id, @Param("recipient") String recipient, @Param("actor") String actor,
                @Param("type") String type, @Param("postId") String postId, @Param("commentId") String commentId,
                @Param("content") String content);
-    int removeLike(@Param("recipient") String recipient, @Param("actor") String actor,
+    int deleteLikeNotification(@Param("recipient") String recipient, @Param("actor") String actor,
                    @Param("postId") String postId, @Param("commentId") String commentId);
-    List<Map<String, Object>> find(@Param("recipient") String recipient, @Param("type") String type,
+    List<NotificationPO> listNotifications(@Param("recipient") String recipient, @Param("type") String type,
                                    @Param("unreadOnly") boolean unreadOnly, @Param("limit") int limit,
-                                   @Param("offset") long offset, @Param("cursor") PageCursor cursor);
-    int markAllRead(@Param("recipient") String recipient);
-    int markThrough(@Param("recipient") String recipient, @Param("type") String type, @Param("throughId") String throughId);
+                                   @Param("offset") long offset, @Param("cursor") PagePositionVO cursor);
+    int updateReadTimeByRecipient(@Param("recipient") String recipient);
+    int updateReadTimeThroughNotification(@Param("recipient") String recipient, @Param("type") String type, @Param("throughId") String throughId);
 }

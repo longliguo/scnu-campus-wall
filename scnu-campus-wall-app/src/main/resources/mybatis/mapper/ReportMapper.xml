@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="edu.scnu.campuswall.infrastructure.dao.IReportDao">
+    <insert id="insertReport">
+        INSERT INTO post_report (id, post_id, reporter_id, reason_type, reason)
+        VALUES (#{id}, #{postId}, #{userId}, #{type}, #{reason})
+    </insert>
+
+    <insert id="insertReportMedia">
+        INSERT INTO report_media (report_id, position_no, media_id) VALUES (#{reportId}, #{position}, #{mediaId})
+    </insert>
+</mapper>

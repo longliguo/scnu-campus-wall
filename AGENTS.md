@@ -12,21 +12,26 @@
 | `-case` | 跨领域用例、流程串联和事务边界。Java 包使用 `cases`，避免与关键字冲突。 |
 | `-domain` | 领域模型、业务规则、领域服务和出站接口。 |
 | `-infrastructure` | 实现领域出站接口，处理持久化、缓存、远程调用及技术配置。 |
-| `-types` | 必要的公共类型、异常及通用定义。 |
+| `-types` | 无特定领域归属的公共类型、异常及通用定义；有业务归属的类型留在所属领域，不因多处复用而公共化。 |
 
 - 调用方向为 Trigger → Case → Domain。简单的单领域功能可由 Trigger 直接调用 Domain Service。对外 DTO 从 API 模块引入，入口层负责转换。
-- Maven 依赖必须无环。Domain 定义 Repository 和 Port 接口，Infrastructure 依赖 Domain 并实现这些接口。Domain 禁止引用 DAO、PO、Redis、Gateway 和 Infrastructure 模块。
-- Case 编排领域服务，负责跨域协调。禁止直接访问 DAO、缓存、远程客户端或其他领域的 Repository。Trigger 同样禁止直接访问这些组件。
-- 涉及多个领域、复杂流程或事务协调时使用 Case。能复用现有领域服务时先复用。只有确实存在新领域能力时才建新的领域包。
+- Maven 依赖必须无环。Repository、Port 契约定义在 Domain，实现在 Infrastructure。Domain 禁止依赖 DAO、PO、技术客户端、外部 SDK 或 Infrastructure；外部 DTO、协议及状态码由适配器转换。
+- 跨领域、跨聚合流程及事务由 Case 编排，优先复用领域服务。领域间可通过公开服务接口协作，禁止跨域访问 Repository 或绕过目标领域修改模型；Case、Trigger 禁止直接访问仓储及基础设施。跨域数据视图可由本领域出站接口表达。
+
+## API 层
+
+- DTO 按业务内聚性分组，通用或无需分组的类型保持独立；在分组类注释中说明边界和理由。
+- 分组容器只组织类型，不兼作实际请求或响应对象。
 
 ## Domain 层
 
-- 按业务领域组织为 `domain/<领域>/`。模型按 `model/aggregate`、`model/entity`、`model/valobj` 划分。命令实体命名为 `XxxCommandEntity`，放在 `entity`，禁止另建 `model/command`。
-- 聚合根维护聚合内不变量和状态转换，实体承载有身份的状态和行为，值对象以值表示且保持不可变。单个聚合内处理一致性，跨聚合协作由用例编排。
+- 按独立业务能力组织 `domain/<领域>/`，不为公共类型、工具或技术机制建立领域，也不为目录齐全而补建模型、服务或仓储。模型按 `model/aggregate`、`model/entity`、`model/valobj` 划分。命令实体命名为 `XxxCommandEntity`，放在 `entity`，禁止另建 `model/command`。
+- 聚合根维护聚合内一致性，禁止绕过聚合根修改内部对象；实体通过业务方法检查前置条件并改变状态；值对象按值表达含义并保持不可变，包括集合成员。聚合不得只是传参对象的集合。
 - 服务接口 `IXxxService` 位于 `service`，实现 `XxxServiceImpl` 位于 `service/impl`。实体、聚合和值对象使用 `XxxEntity`、`XxxAggregate`、`XxxVO`，领域枚举值对象使用 `XxxEnumVO`。
-- 数据访问接口 `IXxxRepository` 放在领域的 `adapter/repository`，外部调用接口 `IXxxPort` 放在领域的 `adapter/port`。签名使用领域类型，适配器负责协议和持久化模型转换。
-- 多种业务处理方式使用 `IXxxStrategy` 和对应实现，按类型选择。三个及以上独立校验或过滤步骤使用 `IXxxFilter` 与工厂组装责任链。领域服务方法超过 60 行时检查校验、执行和保存能否按职责拆分。
-- 业务校验留在领域层。跨域数据需求通过 Case 编排，或由本领域出站接口表达所需视图。
+- 数据访问接口 `IXxxRepository` 放在领域的 `adapter/repository`，外部调用接口 `IXxxPort` 放在领域的 `adapter/port`。契约使用领域类型和明确业务语义，不暴露 PO、DAO、底层查询对象或万能查询字符串，各实现须符合契约。仓储按职责划分，不限制一个领域只能有一个仓储。
+- 按实际变化点使用策略、责任链、路由或模板，简单固定逻辑直接实现。策略、过滤器沿用 `IXxxStrategy`、`IXxxFilter` 命名；领域服务方法超过 60 行时检查职责拆分。
+- 业务资格、限制和状态规则保留在 Domain；模型维护自身规则，领域服务按业务能力承担跨对象规则，禁止万能 Service，不将业务判断下放到基础设施。
+- 命令对象仅表达一次业务操作的输入，保持简洁，不承担实体生命周期。
 
 ## Infrastructure 层
 
@@ -46,6 +51,9 @@ infrastructure/
 - 领域和基础设施的通信通过 Domain 定义的接口及 `adapter` 中的实现。Port 适配器只通过 `gateway` 发起远程调用。Repository 适配器通过 `dao` 和 `redis` 读写本地数据。
 - DAO 和 PO 分别放在 `dao`、`dao/po`。Redis 操作放在 `redis`。Gateway 客户端和远程 DTO 分别放在 `gateway`、`gateway/dto`。启用 MyBatis 时，Mapper XML 位于 app 的 `src/main/resources/mybatis/mapper`。
 - 使用 MyBatis 访问关系数据库。SQL 必须写在 Mapper XML 中并与对应 Mapper 接口关联；禁止在业务代码或 Java 注解中直接编写、拼接 SQL。
+- DAO 按内聚的数据对象或持久化能力划分；标识查询归所属 DAO，禁止用 `CommonDao` 汇集无关职责。
+- 方法采用 `get/list/count/insert/update/delete + 对象 + 必要条件`；软删除按实际更新命名。
+- Mapper XML 可组装查询条件，禁止按业务类型切换操作对象或默认兜底到其他表。
 - 本地开发环境开启 MyBatis SQL 查询日志，允许输出查询参数；不得将日志文件提交到 Git。其他环境的日志不得输出口令、令牌、连接串或个人敏感信息。
 - `config` 只做技术配置。禁止创建 `persistent`、`scenario` 或另设通信包。禁止 Port 直接读写数据库或 Redis，禁止 Repository 直接访问 Gateway。
 
@@ -61,6 +69,10 @@ infrastructure/
 - 数据库表名、列名使用下划线命名。金额一律使用精确类型，例如 `BigDecimal`。
 
 ## 变更与验证
+
+- `src/main` 仅放正式运行所需代码。测试、测试替身、内存模拟实现、测试配置及测试数据放入对应模块的 `src/test`，不得为测试在正式代码中增加替代实现或环境分支；测试代码和资源不得进入正式构建产物。
+
+- 开发、测试过程中的低频任务，默认使用独立工具实现和执行，不写入项目源码。若经评估，该任务可能需要在生产环境中执行，应先提出集成建议，说明必要性和影响范围，获得我的明确确认后，方可写入项目源码。
 
 - 列表需求需评估数据规模。可能持续增长的列表，后端在数据库中完成筛选、稳定排序和分页，前端按需触底追加。关联数据限于当前页并尽量批量查询。固定小列表可一次加载。验证首屏、下一页、末页和代表性数据量。
 

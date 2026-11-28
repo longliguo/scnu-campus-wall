@@ -9,7 +9,6 @@ import edu.scnu.campuswall.infrastructure.gateway.dto.PostSearchBulkResultDTO;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
@@ -28,7 +27,6 @@ import java.io.InputStream;
 
 /** 使用现有 Java HTTP/JSON 依赖调用 ES 8 Bulk API，不执行失败重试。 */
 @Component
-@Profile("local")
 public class ElasticsearchPostGateway {
     private static final Logger LOGGER = LoggerFactory.getLogger(ElasticsearchPostGateway.class);
     private final String index;
@@ -148,7 +146,7 @@ public class ElasticsearchPostGateway {
     }
 
     private List<PostSearchBulkResultDTO> failed(List<PostSearchBulkRequestDTO> requests, String reason) {
-        return requests.stream().map(request -> new PostSearchBulkResultDTO(request.taskId(), false, reason)).toList();
+        return requests.stream().map((PostSearchBulkRequestDTO request) -> new PostSearchBulkResultDTO(request.taskId(), false, reason)).toList();
     }
 
     private String errorReason(int status) {

@@ -3,10 +3,3 @@ spring:
     name: scnu-campus-wall
   profiles:
     default: local
----
-spring:
-  config:
-    activate:
-      on-profile: "!local"
-  autoconfigure:
-    exclude: org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration

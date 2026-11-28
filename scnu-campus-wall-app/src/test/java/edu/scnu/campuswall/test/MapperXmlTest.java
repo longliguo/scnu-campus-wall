@@ -1,22 +1,49 @@
 package edu.scnu.campuswall.test;
 
-import edu.scnu.campuswall.domain.community.model.PageVO;
+import edu.scnu.campuswall.types.paging.PageVO;
 import edu.scnu.campuswall.domain.notification.model.entity.NotificationEntity;
 import edu.scnu.campuswall.infrastructure.adapter.repository.LocalNotificationRepository;
 import org.apache.ibatis.builder.xml.XMLMapperBuilder;
 import org.apache.ibatis.session.Configuration;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.apache.ibatis.mapping.BoundSql;
+import org.apache.ibatis.mapping.ParameterMapping;
 import java.io.InputStream;
 import java.util.ArrayList;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class MapperXmlTest {
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            "insertPostLike | INSERT INTO post_like (post_id, user_id) VALUES (?, ?) | postId",
+            "deletePostLike | DELETE FROM post_like WHERE post_id = ? AND user_id = ? | postId",
+            "insertPostFavorite | INSERT INTO post_favorite (post_id, user_id) VALUES (?, ?) | postId",
+            "deletePostFavorite | DELETE FROM post_favorite WHERE post_id = ? AND user_id = ? | postId",
+            "insertCommentLike | INSERT INTO comment_like (comment_id, user_id) VALUES (?, ?) | commentId",
+            "deleteCommentLike | DELETE FROM comment_like WHERE comment_id = ? AND user_id = ? | commentId"
+    })
+    void interactionStatementsTargetExplicitRelations(String statement, String expectedSql, String targetParameter)
+            throws Exception {
+        String resource = "mybatis/mapper/InteractionMapper.xml";
+        Configuration configuration = new Configuration();
+        try (InputStream input = getClass().getClassLoader().getResourceAsStream(resource)) {
+            org.junit.jupiter.api.Assertions.assertNotNull(input, resource);
+            new XMLMapperBuilder(input, configuration, resource, configuration.getSqlFragments()).parse();
+        }
+        BoundSql sql = configuration.getMappedStatement("edu.scnu.campuswall.infrastructure.dao.IInteractionDao." + statement)
+                .getBoundSql(java.util.Map.of(targetParameter, "target", "userId", "user"));
+        org.junit.jupiter.api.Assertions.assertEquals(expectedSql, sql.getSql().replaceAll("\\s+", " ").strip());
+        org.junit.jupiter.api.Assertions.assertEquals(java.util.List.of(targetParameter, "userId"),
+                sql.getParameterMappings().stream().map(ParameterMapping::getProperty).toList());
+    }
+
     @Test
     void allMapperXmlFilesParse() throws Exception {
         Configuration configuration = new Configuration();
-        for (String name : java.util.List.of("Common", "Profile", "Post", "Media", "Interaction", "Notification")) {
+        for (String name : java.util.List.of("Profile", "UserSession", "Post", "Media", "Interaction", "Report", "Feedback", "Notification", "Task", "PostSearchDocument")) {
             String resource = "mybatis/mapper/" + name + "Mapper.xml";
             try (InputStream input = getClass().getClassLoader().getResourceAsStream(resource)) {
                 org.junit.jupiter.api.Assertions.assertNotNull(input, resource);
@@ -33,7 +60,7 @@ class MapperXmlTest {
             org.junit.jupiter.api.Assertions.assertNotNull(input);
             new XMLMapperBuilder(input, configuration, resource, configuration.getSqlFragments()).parse();
         }
-        assertTrue(configuration.hasStatement("edu.scnu.campuswall.infrastructure.dao.IProfileDao.findProfile"));
+        assertTrue(configuration.hasStatement("edu.scnu.campuswall.infrastructure.dao.IProfileDao.getProfileByCode"));
         assertTrue(configuration.hasStatement("edu.scnu.campuswall.infrastructure.dao.IProfileDao.updateProfile"));
     }
 
@@ -45,14 +72,14 @@ class MapperXmlTest {
             org.junit.jupiter.api.Assertions.assertNotNull(input, resource);
             new XMLMapperBuilder(input, configuration, resource, configuration.getSqlFragments()).parse();
         }
-        BoundSql sql = configuration.getMappedStatement("edu.scnu.campuswall.infrastructure.dao.INotificationDao.find")
+        BoundSql sql = configuration.getMappedStatement("edu.scnu.campuswall.infrastructure.dao.INotificationDao.listNotifications")
                 .getBoundSql(java.util.Map.of("recipient", "u", "type", "like", "unreadOnly", true,
                         "limit", 21, "offset", 20L));
         assertTrue(sql.getSql().contains("ISNULL(n.read_time)"));
         assertTrue(sql.getSql().contains("ORDER BY n.create_time DESC, n.id DESC"));
         assertTrue(sql.getSql().contains("LIMIT ? OFFSET ?"));
         org.junit.jupiter.api.Assertions.assertEquals(java.util.List.of("recipient", "type", "limit", "offset"),
-                sql.getParameterMappings().stream().map(mapping -> mapping.getProperty()).toList());
+                sql.getParameterMappings().stream().map((ParameterMapping mapping) -> mapping.getProperty()).toList());
     }
 
     @Test
@@ -87,12 +114,12 @@ class MapperXmlTest {
             org.junit.jupiter.api.Assertions.assertNotNull(input);
             new XMLMapperBuilder(input, configuration, resource, configuration.getSqlFragments()).parse();
         }
-        BoundSql sql = configuration.getMappedStatement("edu.scnu.campuswall.infrastructure.dao.IPostDao.page")
+        BoundSql sql = configuration.getMappedStatement("edu.scnu.campuswall.infrastructure.dao.IPostDao.listPosts")
                 .getBoundSql(java.util.Map.of("hot", false, "category", "life", "keyword", "test", "author", "u", "limit", 21, "offset", 0));
         assertTrue(sql.getSql().contains("p.category_id"));
         org.junit.jupiter.api.Assertions.assertFalse(sql.getSql().contains("MATCH(p.content)"));
         org.junit.jupiter.api.Assertions.assertFalse(sql.getSql().contains("LOCATE("));
-        BoundSql indexed = configuration.getMappedStatement("edu.scnu.campuswall.infrastructure.dao.IPostDao.page")
+        BoundSql indexed = configuration.getMappedStatement("edu.scnu.campuswall.infrastructure.dao.IPostDao.listPosts")
                 .getBoundSql(java.util.Map.of("hot", false, "keyword", "校园", "searchPhrase", "\"校园\"",
                         "limit", 21, "offset", 0));
         org.junit.jupiter.api.Assertions.assertFalse(indexed.getSql().contains("MATCH(p.content)"));
@@ -102,7 +129,7 @@ class MapperXmlTest {
         assertTrue(sql.getSql().contains("ISNULL(p.remove_time)"));
         org.junit.jupiter.api.Assertions.assertEquals(2, sql.getSql().split("\\bSTRAIGHT_JOIN\\b").length - 1);
 
-        String favorites = configuration.getMappedStatement("edu.scnu.campuswall.infrastructure.dao.IPostDao.favorites")
+        String favorites = configuration.getMappedStatement("edu.scnu.campuswall.infrastructure.dao.IPostDao.listFavoritePostsByUserId")
                 .getBoundSql(java.util.Map.of("userId", "u", "limit", 21, "offset", 20L)).getSql();
         org.junit.jupiter.api.Assertions.assertEquals(2, favorites.split("\\bJOIN\\b").length - 1);
         assertTrue(favorites.contains("ISNULL(p.remove_time)"));

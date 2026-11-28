@@ -1,5 +1,6 @@
 package edu.scnu.campuswall.test;
 
+import com.sun.net.httpserver.HttpExchange;
 import com.alibaba.fastjson.JSON;
 import com.sun.net.httpserver.HttpServer;
 import com.alibaba.fastjson.JSONObject;
@@ -22,7 +23,7 @@ class PostSearchReadGatewayTest {
     void usesPhraseFiltersStableSortAndSearchAfterWithoutTotalCount() throws Exception {
         AtomicReference<String> requestBody = new AtomicReference<String>();
         HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1",0),0);
-        server.createContext("/campus-posts-search/_search", exchange -> {
+        server.createContext("/campus-posts-search/_search", (HttpExchange exchange) -> {
             try {
                 requestBody.set(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
                 byte[] body = "{\"timed_out\":false,\"_shards\":{\"failed\":0},\"hits\":{\"hits\":[{\"_id\":\"p1\",\"sort\":[0,0,\"2026-11-27T00:00:00.123456Z\",\"p1\"]}]}}".getBytes(StandardCharsets.UTF_8);
@@ -53,7 +54,7 @@ class PostSearchReadGatewayTest {
     @Test
     void refusesPartialTimedOutResultsInsteadOfReturningAnEmptySuccess() throws Exception {
         HttpServer server=HttpServer.create(new InetSocketAddress("127.0.0.1",0),0);
-        server.createContext("/",exchange->{
+        server.createContext("/",(HttpExchange exchange)->{
             try {
                 byte[] body="{\"timed_out\":true,\"hits\":{\"hits\":[]}}".getBytes(StandardCharsets.UTF_8);
                 exchange.sendResponseHeaders(200,body.length);

@@ -1,9 +1,10 @@
 package edu.scnu.campuswall.test;
 
+import org.mockito.invocation.InvocationOnMock;
 import edu.scnu.campuswall.domain.post.adapter.port.IPostSearchPort;
 import edu.scnu.campuswall.domain.post.adapter.repository.IPostSearchSyncRepository;
 import edu.scnu.campuswall.domain.post.model.entity.PostSearchDocumentEntity;
-import edu.scnu.campuswall.domain.task.model.entity.TaskEntity;
+import edu.scnu.campuswall.domain.post.model.entity.PostSearchSyncTaskEntity;
 import edu.scnu.campuswall.domain.post.model.valobj.PostSearchSyncResultVO;
 import edu.scnu.campuswall.domain.post.service.impl.PostSearchSyncServiceImpl;
 import edu.scnu.campuswall.trigger.job.PostSearchSyncJob;
@@ -23,11 +24,11 @@ class PostSearchSyncTest {
         IPostSearchSyncRepository repository = mock(IPostSearchSyncRepository.class);
         IPostSearchPort port = mock(IPostSearchPort.class);
         when(repository.pending(200)).thenReturn(List.of(
-                new TaskEntity(1L, "p1"), new TaskEntity(2L, "p1"),
-                new TaskEntity(3L, "p2")));
+                new PostSearchSyncTaskEntity(1L, "p1"), new PostSearchSyncTaskEntity(2L, "p1"),
+                new PostSearchSyncTaskEntity(3L, "p2")));
         when(repository.documents(List.of("p1", "p2"))).thenReturn(List.of(
                 document("p1", false), document("p2", true)));
-        when(port.write(anyList())).thenAnswer(invocation -> {
+        when(port.write(anyList())).thenAnswer((InvocationOnMock invocation) -> {
             List<?> commands = invocation.getArgument(0);
             assertEquals(3, commands.size());
             return List.of(new PostSearchSyncResultVO(1L, true, ""),
@@ -57,7 +58,7 @@ class PostSearchSyncTest {
     void marksMissingPostFailedWithoutSendingAnEmptyBulk() {
         IPostSearchSyncRepository repository = mock(IPostSearchSyncRepository.class);
         IPostSearchPort port = mock(IPostSearchPort.class);
-        when(repository.pending(200)).thenReturn(List.of(new TaskEntity(1L, "missing")));
+        when(repository.pending(200)).thenReturn(List.of(new PostSearchSyncTaskEntity(1L, "missing")));
         when(repository.documents(List.of("missing"))).thenReturn(List.of());
         new PostSearchSyncServiceImpl(repository, port).syncPendingTasks();
         verify(repository).finish(new PostSearchSyncResultVO(1L, false, "帖子数据不存在"));

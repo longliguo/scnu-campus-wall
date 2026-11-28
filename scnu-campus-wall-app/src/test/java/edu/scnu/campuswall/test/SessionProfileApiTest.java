@@ -2,6 +2,8 @@ package edu.scnu.campuswall.test;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.BeanCreationException;
+import org.springframework.beans.factory.NoSuchBeanDefinitionException;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -18,6 +20,10 @@ class SessionProfileApiTest {
             assertEquals("南海同学", api.call("GET", "/me", first, null, 200).path("nickname").asText());
             assertEquals(before, api.call("GET", "/me", second, null, 200));
             api.call("POST", "/me/verification", first, "{\"role\":\"student\",\"sample\":\"real\"}", 400);
+            api.call("POST", "/me/verification", first, "{\"role\":\"student\",\"sample\":\"demo\"}", 400);
+            api.call("POST", "/me/verification", first,
+                    "{\"role\":\"student\",\"sample\":\"demo\",\"accepted\":null}", 400);
+            assertEquals("unverified", api.call("GET", "/me", first, null, 200).path("verification").asText());
             assertEquals("verified", api.call("POST", "/me/verification", first,
                     "{\"role\":\"student\",\"sample\":\"demo\",\"accepted\":true}", 200)
                     .path("verification").asText());
@@ -25,9 +31,8 @@ class SessionProfileApiTest {
     }
 
     @Test
-    void localSessionRouteIsAbsentByDefault() throws Exception {
-        try (ApiClient api = new ApiClient(false)) {
-            api.call("POST", "/dev/sessions", null, "{\"account\":\"student-a\"}", 404);
-        }
+    void failsToStartWithoutRepositoryAdapters() {
+        BeanCreationException failure = assertThrows(BeanCreationException.class, () -> new ApiClient(false));
+        assertInstanceOf(NoSuchBeanDefinitionException.class, failure.getMostSpecificCause());
     }
 }

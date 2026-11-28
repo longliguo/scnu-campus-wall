@@ -32,7 +32,7 @@ export type CommentReaction = Pick<Reaction, 'likes' | 'liked'>
 
 export interface Comment extends CommentReaction {
   id: string
-  parentId: string | null
+  rootCommentId: string | null
   postAuthor: boolean
   authorVerified: boolean
   replyToAuthor: string | null

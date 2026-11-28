@@ -105,19 +105,19 @@ class InteractionApiTest {
             assertEquals(root, commentLikes.get(0).path("commentId").asText());
             api.call("PUT", commentLike, first, "{\"active\":false}", 200);
             assertTrue(api.call("GET", "/me/notifications?type=like", second, null, 200).path("items").isEmpty());
-            String reply = "{\"content\":\"收到\",\"parentId\":\"" + root + "\"}";
+            String reply = "{\"content\":\"收到\",\"replyToCommentId\":\"" + root + "\"}";
             api.call("POST", "/posts/" + other + "/comments", first, reply, 400);
             api.call("POST", path + "/comments", first, reply, 201);
             api.call("POST", path + "/comments", first, "{\"content\":\"作者补充\"}", 201);
             JsonNode comments = api.call("GET", path + "/comments?sort=heat", null, null, 200).path("items");
             assertEquals(root, comments.get(0).path("id").asText());
-            assertEquals(root, comments.get(0).path("replies").get(0).path("parentId").asText());
+            assertEquals(root, comments.get(0).path("replies").get(0).path("rootCommentId").asText());
             assertEquals(1, api.call("GET", "/me/notifications?type=comment", first, null, 200).path("items").size());
             assertEquals(post, api.call("GET", "/me/notifications?type=comment", second, null, 200)
                     .path("items").get(0).path("postId").asText());
             assertEquals(1, api.call("GET", "/me/notifications?type=comment&unreadOnly=true", first,
                     null, 200).path("items").size());
-            api.call("PUT", "/me/notifications/read", first, "{\"type\":\"comment\",\"throughId\":\""
+            api.call("PUT", "/me/notifications/read", first, "{\"type\":\"comment\",\"throughNotificationId\":\""
                     + api.call("GET", "/me/notifications?type=comment", first, null, 200)
                             .path("items").get(0).path("id").asText() + "\"}", 204);
             assertTrue(api.call("GET", "/me/notifications?type=comment&unreadOnly=true", first,
@@ -172,7 +172,7 @@ class InteractionApiTest {
             String comments = "/posts/" + first + "/comments";
             String root = api.call("POST", comments, viewer, "{\"content\":\"根评论\"}", 201).path("id").asText();
             String newest = api.call("POST", comments, viewer, "{\"content\":\"最新评论\"}", 201).path("id").asText();
-            api.call("POST", comments, author, "{\"content\":\"回复\",\"parentId\":\"" + root + "\"}", 201);
+            api.call("POST", comments, author, "{\"content\":\"回复\",\"replyToCommentId\":\"" + root + "\"}", 201);
             JsonNode hot = api.call("GET", comments + "?sort=heat&size=1", viewer, null, 200);
             assertTrue(hot.path("hasMore").asBoolean());
             assertEquals(root, hot.path("items").get(0).path("id").asText());
@@ -191,6 +191,28 @@ class InteractionApiTest {
         }
     }
 
+
+    @Test
+    void keepsRepliesToRepliesInTheRootThread() throws Exception {
+        try (ApiClient api = new ApiClient(true)) {
+            String author = api.login("student-a");
+            String viewer = api.login("student-b");
+            String path = "/posts/" + publish(api, author, "回复线程测试") + "/comments";
+            JsonNode root = api.call("POST", path, author, "{\"content\":\"根评论\"}", 201);
+            assertTrue(root.path("rootCommentId").isNull());
+            String rootId = root.path("id").asText();
+            JsonNode reply = api.call("POST", path, viewer,
+                    "{\"content\":\"一级回复\",\"replyToCommentId\":\"" + rootId + "\"}", 201);
+            JsonNode nested = api.call("POST", path, author,
+                    "{\"content\":\"回复这条回复\",\"replyToCommentId\":\"" + reply.path("id").asText() + "\"}", 201);
+            assertEquals(rootId, reply.path("rootCommentId").asText());
+            assertEquals(rootId, nested.path("rootCommentId").asText());
+            assertEquals(reply.path("author").asText(), nested.path("replyToAuthor").asText());
+            JsonNode threads = api.call("GET", path, viewer, null, 200).path("items");
+            assertEquals(1, threads.size());
+            assertEquals(2, threads.get(0).path("replies").size());
+        }
+    }
 
     private String publish(ApiClient api, String token, String content) throws Exception {
         return api.call("POST", "/posts", token, "{\"category\":\"life\",\"content\":\"" + content + "\"}", 201)

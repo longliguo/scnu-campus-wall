@@ -1,24 +1,54 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="edu.scnu.campuswall.infrastructure.dao.IInteractionDao">
-    <resultMap id="commentRow" type="map" autoMapping="true">
-        <result property="create_time" column="create_time" javaType="java.sql.Timestamp"/>
+    <resultMap id="commentRow" type="edu.scnu.campuswall.infrastructure.dao.po.CommentPO" autoMapping="false">
+        <id property="id" column="id"/>
+        <result property="postId" column="post_id"/>
+        <result property="rootCommentId" column="root_comment_id"/>
+        <result property="replyToCommentId" column="reply_to_comment_id"/>
+        <result property="content" column="content"/>
+        <result property="createTime" column="create_time"/>
+        <result property="userCode" column="user_code"/>
+        <result property="mediaCode" column="media_code"/>
+        <result property="heat" column="heat"/>
     </resultMap>
-    <insert id="addRelation">
-        <choose>
-            <when test="kind == 'like'">INSERT INTO post_like (post_id, user_id) VALUES (#{id}, #{userId})</when>
-            <when test="kind == 'favorite'">INSERT INTO post_favorite (post_id, user_id) VALUES (#{id}, #{userId})</when>
-            <otherwise>INSERT INTO comment_like (comment_id, user_id) VALUES (#{id}, #{userId})</otherwise>
-        </choose>
+    <resultMap id="postInteractionRow" type="edu.scnu.campuswall.infrastructure.dao.po.PostInteractionPO" autoMapping="false">
+        <id property="id" column="id"/>
+        <result property="likes" column="likes"/>
+        <result property="comments" column="comments"/>
+        <result property="liked" column="liked"/>
+        <result property="favorited" column="favorited"/>
+    </resultMap>
+    <resultMap id="commentReactionRow" type="edu.scnu.campuswall.infrastructure.dao.po.CommentReactionPO" autoMapping="false">
+        <result property="likes" column="likes"/>
+        <result property="liked" column="liked"/>
+    </resultMap>
+
+    <insert id="insertPostLike">
+        INSERT INTO post_like (post_id, user_id) VALUES (#{postId}, #{userId})
     </insert>
-    <delete id="removeRelation">
-        <choose>
-            <when test="kind == 'like'">DELETE FROM post_like WHERE post_id = #{id} AND user_id = #{userId}</when>
-            <when test="kind == 'favorite'">DELETE FROM post_favorite WHERE post_id = #{id} AND user_id = #{userId}</when>
-            <otherwise>DELETE FROM comment_like WHERE comment_id = #{id} AND user_id = #{userId}</otherwise>
-        </choose>
+
+    <delete id="deletePostLike">
+        DELETE FROM post_like WHERE post_id = #{postId} AND user_id = #{userId}
     </delete>
-    <select id="statuses" resultType="map">
+
+    <insert id="insertPostFavorite">
+        INSERT INTO post_favorite (post_id, user_id) VALUES (#{postId}, #{userId})
+    </insert>
+
+    <delete id="deletePostFavorite">
+        DELETE FROM post_favorite WHERE post_id = #{postId} AND user_id = #{userId}
+    </delete>
+
+    <insert id="insertCommentLike">
+        INSERT INTO comment_like (comment_id, user_id) VALUES (#{commentId}, #{userId})
+    </insert>
+
+    <delete id="deleteCommentLike">
+        DELETE FROM comment_like WHERE comment_id = #{commentId} AND user_id = #{userId}
+    </delete>
+
+    <select id="listPostInteractionsByPostIds" resultMap="postInteractionRow">
         SELECT p.id,
                (SELECT COUNT(*) FROM post_like l WHERE l.post_id = p.id) AS likes,
                (SELECT COUNT(*) FROM post_comment c WHERE c.post_id = p.id) AS comments,
@@ -27,26 +57,30 @@
         FROM post p
         WHERE p.id IN <foreach collection="postIds" item="id" open="(" separator="," close=")">#{id}</foreach>
     </select>
-    <select id="status" resultType="map">
+
+    <select id="getPostInteractionByPostId" resultMap="postInteractionRow">
         SELECT (SELECT COUNT(*) FROM post_like WHERE post_id = #{postId}) AS likes,
                (SELECT COUNT(*) FROM post_comment WHERE post_id = #{postId}) AS comments,
                EXISTS(SELECT 1 FROM post_like WHERE post_id = #{postId} AND user_id = #{userId}) AS liked,
                EXISTS(SELECT 1 FROM post_favorite WHERE user_id = #{userId} AND post_id = #{postId}) AS favorited
     </select>
+
     <sql id="commentColumns">
         SELECT c.id, c.post_id, c.root_comment_id, c.reply_to_comment_id, c.content, c.create_time,
                u.user_code, m.media_code
     </sql>
+
     <sql id="commentFrom">
         FROM post_comment c
         JOIN campus_user u ON u.id = c.author_id LEFT JOIN media_object m ON m.id = c.media_id
     </sql>
-    <select id="findComment" resultMap="commentRow">
+
+    <select id="getCommentById" resultMap="commentRow">
         <include refid="commentColumns"/>
         <include refid="commentFrom"/>
         WHERE c.id = #{id}
     </select>
-    <select id="commentRoots" resultMap="commentRow">
+    <select id="listRootCommentsByPostId" resultMap="commentRow">
         <include refid="commentColumns"/>
         <if test="byHeat">
             , ((SELECT COUNT(*) FROM post_comment r WHERE r.post_id = c.post_id AND r.root_comment_id = c.id)
@@ -64,27 +98,19 @@
             <otherwise>LIMIT #{limit}</otherwise>
         </choose>
     </select>
-    <select id="commentReplies" resultMap="commentRow">
+    <select id="listRepliesByRootIds" resultMap="commentRow">
         <include refid="commentColumns"/>
         <include refid="commentFrom"/>
         WHERE c.post_id = #{postId} AND c.root_comment_id IN
         <foreach collection="rootIds" item="id" open="(" separator="," close=")">#{id}</foreach>
         ORDER BY c.create_time, c.id
     </select>
-    <select id="commentReaction" resultType="map">
+    <select id="getCommentReactionByCommentId" resultMap="commentReactionRow">
         SELECT COUNT(*) AS likes, COALESCE(MAX(user_id = #{userId}), 0) AS liked
         FROM comment_like WHERE comment_id = #{id}
     </select>
-    <insert id="addComment">
+    <insert id="insertComment">
         INSERT INTO post_comment (id, post_id, author_id, root_comment_id, reply_to_comment_id, content, media_id)
         VALUES (#{id}, #{postId}, #{userId}, #{parentId}, #{replyToId}, #{content}, #{mediaId})
     </insert>
-    <insert id="report">
-        INSERT INTO post_report (id, post_id, reporter_id, reason_type, reason)
-        VALUES (#{id}, #{postId}, #{userId}, #{type}, #{reason})
-    </insert>
-    <insert id="reportMedia">
-        INSERT INTO report_media (report_id, position_no, media_id) VALUES (#{reportId}, #{position}, #{mediaId})
-    </insert>
-    <insert id="feedback">INSERT INTO feedback (user_id, content) VALUES (#{userId}, #{content})</insert>
 </mapper>

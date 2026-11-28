@@ -8,7 +8,6 @@ import edu.scnu.campuswall.infrastructure.gateway.dto.PostSearchQueryRequestDTO;
 import edu.scnu.campuswall.infrastructure.gateway.dto.PostSearchHitResponseDTO;
 import edu.scnu.campuswall.types.exception.SearchUnavailableException;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 import java.io.IOException;
 import java.net.URI;
@@ -25,7 +24,6 @@ import java.util.Map;
 
 /** 关键词只在 ES 匹配，不统计精确总数，不执行 SQL 全文回退。 */
 @Component
-@Profile("local")
 public class ElasticsearchPostSearchGateway {
     private final URI endpoint;
     private final String authorization;

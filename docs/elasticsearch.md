@@ -51,11 +51,11 @@ docker compose stop elasticvue elasticsearch
 
 ## 帖子增量同步
 
-- local 环境启动后，通过 `@Scheduled(fixedDelay = 3000)` 在每轮结束后三秒处理下一批，单实例、同步执行，每批最多 200 条。
+- 应用启动后，通过 `@Scheduled(fixedDelay = 3000)` 在每轮结束后三秒处理下一批，单实例、同步执行，每批最多 200 条。本地与生产使用相同同步组件，环境配置只区分连接参数。
 - 发布和首次软删除在原 MySQL 事务内向通用 `task` 表新增一条 `task_type=post_search_sync` 的任务，帖子 ID 保存为 `business_id`。重复删除、浏览量、点赞、收藏、评论、资料修改不登记。
 - 任务状态为 `0 待处理 / 1 成功 / 2 失败`。仅扫描待处理，不合并任务、不添加搜索版本字段、不自动重试失败任务。
 - 批量读取当前帖子数据，包括软删除状态，通过 Bulk 完整覆盖 `campus-posts-search` 别名对应索引中相同帖子 ID 的文档。远端调用不持有数据库事务。
-- 索引首次有待同步数据时创建，包含正文、分类、置顶信息、发布时间和删除状态；local 索引为单分片、零副本。失败原因使用固定短语，不保存原始 ES 响应。
+- 索引定义位于 `scnu-campus-wall-app/src/main/resources/elasticsearch/post-index.json`，随应用打包。同步时先检查索引，已存在则直接写入，不存在则按该定义自动创建；定义包含正文、分类、置顶信息、发布时间和删除状态，local 索引为单分片、零副本。失败原因使用固定短语，不保存原始 ES 响应。
 - 每条任务分别确认结果；成功记录完成时间。应用中断时尚未确认的任务仍待处理，重启后可能再次执行。
 - 只允许一个应用实例执行该定时任务。当前不支持多实例领取协调，失败数据不会自动追平。
 
@@ -73,7 +73,7 @@ Get-Content -Raw -Encoding UTF8 .\docs\database\migrations\2026-11-27-generic-ta
 java -jar .\scnu-campus-wall-app\target\scnu-campus-wall-app.jar --spring.profiles.active=local
 ```
 
-当前代码的关键词查询已改为 ES，非关键词信息流和个人列表继续使用 MySQL。启用前必须先完成下述全量导入和别名设置；ES 不可用时返回 503，不回退到 MySQL 全文检索。任务清理与主动告警仍未实施。
+当前代码的关键词查询已改为 ES，非关键词信息流和个人列表继续使用 MySQL。搜索使用的索引和别名需预先准备；已有环境的历史数据导入结果见下文记录。新环境若需导入存量数据，应通过独立工具执行，应用不提供历史全量导入入口。ES 不可用时返回 503，不回退到 MySQL 全文检索。任务清理与主动告警仍未实施。
 
 ### 增量同步验证（2026-11-27）
 
@@ -84,21 +84,12 @@ java -jar .\scnu-campus-wall-app\target\scnu-campus-wall-app.jar --spring.profil
 
 参考：[Spring Boot 3.4.3 依赖](https://github.com/spring-projects/spring-boot/blob/v3.4.3/spring-boot-project/spring-boot-dependencies/build.gradle)、[ES Java 客户端兼容政策](https://www.elastic.co/docs/reference/elasticsearch/clients/java)、[Elasticvue 部署说明](https://github.com/cars10/elasticvue#docker)。
 
-## 全量导入与检索切换
+## 当前检索与历史切换记录
 
 - 本次全量数据核实为 5,000,123 条。正文使用 ES 内置双字 ngram，保留原有至少两个字符的搜索要求；匹配采用短语过滤，避免前导通配符。
 - 新索引按置顶、置顶顺序、纳秒时间和帖子 ID 排序；查询不统计精确总数。沿用前端现有游标，通过 search_after 深分页。
 - ES 只返回当前批命中 ID 和排序值，MySQL 按当前页批量查询可见帖子与图片，保持 ES 顺序，补齐增量删除造成的空洞。补洞固定每批 `size+1` 条，最多十批，每轮继续前检查三秒循环预算；超过预算返回 503，不把未扫描完成的结果误报为末页。预算不取消已经发出的 ES/MySQL 调用。
-- 全量入口使用固定主键上界，每批 1000 条，不使用大 OFFSET；每批全部写入成功才推进 `log/es-search-cutover/import-progress.json`，失败直接退出，可按检查点续跑。
-- 导入阶段 `search-import` 不启动三秒增量定时任务；每次变化补齐从初始任务边界重读当前业务状态，不修改任务成功/失败状态。
-- 运行命令（目标示例为新索引；执行前先确认运行容器挂载到预期磁盘）：
-
-```powershell
-java -Xms64m -Xmx512m -XX:+UseSerialGC -XX:ActiveProcessorCount=2 -jar .\scnu-campus-wall-app\target\scnu-campus-wall-app.jar --spring.profiles.active=local,search-import --spring.main.web-application-type=none --campus.elasticsearch.index=campus-posts-20261127 --logging.level.edu.scnu.campuswall.infrastructure.dao=INFO
-java -Xms64m -Xmx512m -XX:+UseSerialGC -XX:ActiveProcessorCount=2 -jar .\scnu-campus-wall-app\target\scnu-campus-wall-app.jar --spring.profiles.active=local,search-import --spring.main.web-application-type=none --campus.elasticsearch.index=campus-posts-20261127 --search-import.phase=delta --logging.level.edu.scnu.campuswall.infrastructure.dao=INFO
-```
-
-全量完成后核对文档数，恢复刷新并验证热词、分类和分页，再将 `campus-posts-search` 别名指向新索引并启动新版本。旧索引保留。切换期间暂停业务写入，变化补齐和别名切换完成后再恢复单个后台消费者；如果业务不能暂停写入，需要另外设计不停写切换流程，不能直接照搬本次停写步骤。
+- 2026-11-28 已移除应用内的一次性全量导入、变化补齐及其专用查询。下文保留已执行的历史导入与切换结果，原应用内导入命令已失效。长期增量同步继续由 `PostSearchSyncJob` 每三秒执行。
 
 ### 本次全量与切换结果（2026-11-27）
 
@@ -106,7 +97,6 @@ java -Xms64m -Xmx512m -XX:+UseSerialGC -XX:ActiveProcessorCount=2 -jar .\scnu-ca
 - 当前索引为 `campus-posts-20261127`，读写别名为 `campus-posts-search`，`is_write_index=true`；刷新恢复为 `1s`，事务日志保持 `request` 持久化。旧 `campus-posts` 索引保留。
 - 本机项目现位于 `D:/Java/Project/scnu-campus-wall`。移动后旧容器保留 C 盘绝对挂载的问题，已通过备份现有数据、重新创建容器修复；MySQL、ES、Redis、MinIO 挂载源均为 D 盘项目目录。ES 数据目录为 `docker-data/elasticsearch`。
 - 原来的 Windows 共享目录 NIO 读取使 Lucene 排序刷盘阻塞。隔离 3 万条数据对比：`hybridfs` 刷新约 8.4 秒，`mmapfs` 约 2.1 秒。本次导入索引单独设置 `index.store.type=mmapfs` 后完成续导，未改全局默认。该低层设置不作为其他部署环境的默认推荐，参见 [ES 存储说明](https://www.elastic.co/docs/reference/elasticsearch/index-settings/store)。
-- 导入断点通过临时文件原子替换保存。Windows 下导入进行时不要打开、读取或监视 `import-progress.json`；本次连 Node 读取也遇到过文件占用。监控进度读取导入输出日志，导入退出后再核对断点文件。未确认批次重放仍使用相同 ES 文档 ID。
 - 新版本后端已在本机 8080 端口启动，local 模式启用三秒增量调度。实际关键词请求使 ES 搜索统计增加，SQL 只回查命中帖子和相关页面数据；不再执行 MySQL MATCH。
 - API 已验证首屏 20 条、下一页无重复、分类筛选、无命中、深游标分页、末页 2 条；当前页正文、分类、作者和时间与 ES 一致，浏览量不进入 ES。
 - “测试”查询在并行首次启动/数据核验期间，API 首次约 4.1 秒、随后约 0.55–0.70 秒；核验结束后独立连续五次获取 20 条，耗时 145/100/113/96/113 毫秒。这是本机预热后的样本，不代表冷启动或并发负载承诺。
@@ -119,7 +109,7 @@ java -Xms64m -Xmx512m -XX:+UseSerialGC -XX:ActiveProcessorCount=2 -jar .\scnu-ca
 
 - `MysqlPostRepository.list/searchPage`：关键词转 ES、当前页批量回查、稳定游标和有界补洞；`insert/update` 同事务登记通用任务。
 - `ElasticsearchPostSearchGateway.search`：ES 条件过滤与 `search_after`；`ElasticsearchPostGateway.bulk`：固定 ID 批量覆盖、逐项结果和精简错误，写入请求超时 60 秒。
-- `PostSearchImportJob.run`、`PostSearchImportServiceImpl`、`PostSearchMapper.xml`：主键顺序扫描、批次确认、检查点与变化补齐。
+- `MysqlPostSearchSyncRepository.documents`、`PostSearchMapper.xml`：按当前批任务的帖子 ID 读取搜索文档，包含软删除状态。
 - `TaskMapper.xml`、`ITaskDao`、`TaskPO`、`domain/task`：独立通用任务类型与持久化；`PostSearchSyncJob.syncPendingTasks` 保持 `fixedDelay=3000`。
 - `docs/database/mysql-schema.sql` 与 `docs/database/migrations/2026-11-27-generic-task.sql`：初始化与保留数据的表/字段改名迁移。
 - 本轮未增加依赖、未实现任务清理或主动告警、未提交 Git。失败任务不会自动追平，仍按已确认方案保留供排查。

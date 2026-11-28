@@ -19,6 +19,8 @@ class PostApiTest {
             api.call("GET", "/posts?size=101", null, null, 400);
             api.call("POST", "/posts", first, "{\"category\":\"life\",\"content\":\"  \"}", 400);
             api.call("POST", "/posts", first, "{\"category\":\"unknown\",\"content\":\"正文\"}", 400);
+            api.call("POST", "/posts", first,
+                    "{\"category\":\"life\",\"content\":\"正文\",\"images\":[null]}", 400);
             byte[] broken = multipart("image/png", "wrong".getBytes(StandardCharsets.UTF_8));
             api.call("POST", "/media", first, "multipart/form-data; boundary=campus", broken, 400);
             byte[] png = Base64.getDecoder().decode(
@@ -28,6 +30,11 @@ class PostApiTest {
             String payload = "{\"category\":\"life\",\"content\":\"联调蓝花楹\",\"images\":[\"" + image + "\"]}";
             api.call("POST", "/posts", second, payload, 403);
             String id = api.call("POST", "/posts", first, payload, 201).path("id").asText();
+            assertEquals(image, api.call("GET", "/posts/" + id + "/report-target", first, null, 200)
+                    .path("images").get(0).asText());
+            api.call("PATCH", "/me", second, "{\"avatar\":\"" + image + "\"}", 403);
+            assertEquals(image, api.call("PATCH", "/me", first, "{\"avatar\":\"" + image + "\"}", 200)
+                    .path("avatar").asText());
             assertEquals(4, java.util.UUID.fromString(id).version());
             api.call("GET", "/posts/1", null, null, 404);
             api.call("GET", "/posts?q=t", null, null, 400);

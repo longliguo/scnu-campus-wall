@@ -1,28 +1,25 @@
 package edu.scnu.campuswall.infrastructure.dao;
 
-import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
 
 @Component
-@Profile("local")
 public class CampusIds {
-    private final ICommonDao common;
+    private final IProfileDao profiles;
+    private final IMediaDao media;
 
-    public CampusIds(ICommonDao common) {
-        this.common = common;
+    public CampusIds(IProfileDao profiles, IMediaDao media) {
+        this.profiles = profiles;
+        this.media = media;
     }
 
     public String userId(String code) {
-        return java.util.Objects.requireNonNull(common.userId(code));
+        return java.util.Objects.requireNonNull(profiles.getUserIdByCode(code));
     }
 
-    public String mediaId(String url) {
-        if (url == null || url.isEmpty()) return null;
-        return java.util.Objects.requireNonNull(common.mediaId(url.substring("/api/v1/media/".length())));
+    public String mediaId(String code) {
+        if (code == null || code.isEmpty()) return null;
+        return java.util.Objects.requireNonNull(media.getReadyMediaIdByCode(code));
     }
 
-    public static String imageUrl(String code) {
-        return code == null ? "" : "/api/v1/media/" + code;
-    }
 }
