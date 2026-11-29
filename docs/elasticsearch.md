@@ -108,7 +108,8 @@ java -jar .\scnu-campus-wall-app\target\scnu-campus-wall-app.jar --spring.profil
 ### 代码位置与本轮未做项
 
 - `MysqlPostRepository.list/searchPage`：关键词转 ES、当前页批量回查、稳定游标和有界补洞；`insert/update` 同事务登记通用任务。
-- `ElasticsearchPostSearchGateway.search`：ES 条件过滤与 `search_after`；`ElasticsearchPostGateway.bulk`：固定 ID 批量覆盖、逐项结果和精简错误，写入请求超时 60 秒。
+- `infrastructure/elasticsearch` 放 ES 客户端，`elasticsearch/dto` 放协议 DTO，`adapter/port/ElasticsearchPostPort` 负责领域转换，`config` 负责客户端装配。
+- `ElasticsearchPostSearchClient.search`：ES 条件过滤与 `search_after`；`ElasticsearchPostClient.bulk`：固定 ID 批量覆盖、逐项结果和精简错误，写入请求超时 60 秒。
 - `MysqlPostSearchSyncRepository.documents`、`PostSearchMapper.xml`：按当前批任务的帖子 ID 读取搜索文档，包含软删除状态。
 - `TaskMapper.xml`、`ITaskDao`、`TaskPO`、`domain/task`：独立通用任务类型与持久化；`PostSearchSyncJob.syncPendingTasks` 保持 `fixedDelay=3000`。
 - `docs/database/mysql-schema.sql` 与 `docs/database/migrations/2026-11-27-generic-task.sql`：初始化与保留数据的表/字段改名迁移。

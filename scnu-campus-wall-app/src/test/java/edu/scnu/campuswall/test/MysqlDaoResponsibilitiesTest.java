@@ -4,11 +4,10 @@ import edu.scnu.campuswall.infrastructure.adapter.repository.MysqlReportReposito
 import edu.scnu.campuswall.infrastructure.adapter.repository.MysqlFeedbackRepository;
 import edu.scnu.campuswall.domain.post.model.entity.ReportCommandEntity;
 import edu.scnu.campuswall.infrastructure.adapter.repository.MysqlProfileRepository;
-import edu.scnu.campuswall.infrastructure.dao.CampusIds;
-import edu.scnu.campuswall.infrastructure.dao.IFeedbackDao;
-import edu.scnu.campuswall.infrastructure.dao.IInteractionDao;
 import edu.scnu.campuswall.infrastructure.dao.IMediaDao;
 import edu.scnu.campuswall.infrastructure.dao.IProfileDao;
+import edu.scnu.campuswall.infrastructure.dao.IFeedbackDao;
+import edu.scnu.campuswall.infrastructure.dao.IInteractionDao;
 import edu.scnu.campuswall.infrastructure.dao.IReportDao;
 import edu.scnu.campuswall.infrastructure.dao.IUserSessionDao;
 import org.junit.jupiter.api.Test;
@@ -27,29 +26,23 @@ import static org.mockito.Mockito.*;
 
 class MysqlDaoResponsibilitiesTest {
     @Test
-    void resolvesIdentifiersThroughTheirOwningDaos() {
+    void resolvesUserIdentifierThroughOwningDaoBeforeFeedbackPersistence() {
         IProfileDao profiles = mock(IProfileDao.class);
-        IMediaDao media = mock(IMediaDao.class);
-        CampusIds ids = new CampusIds(profiles, media);
+        IFeedbackDao feedback = mock(IFeedbackDao.class);
         when(profiles.getUserIdByCode("actor")).thenReturn("user-id");
-        when(media.getReadyMediaIdByCode("image")).thenReturn("media-id");
-
-        assertEquals("user-id", ids.userId("actor"));
-        assertEquals("media-id", ids.mediaId("image"));
-        assertNull(ids.mediaId(null));
-        assertNull(ids.mediaId(""));
+        new MysqlFeedbackRepository(profiles, feedback).insertFeedback("actor", "suggestion");
         verify(profiles).getUserIdByCode("actor");
-        verify(media).getReadyMediaIdByCode("image");
-        verifyNoMoreInteractions(profiles, media);
+        verify(feedback).insertFeedback("user-id", "suggestion");
     }
 
     @Test
     void sessionsUseSeparateDaoAndPreserveTokenHashing() throws Exception {
-        CampusIds ids = mock(CampusIds.class);
+        IProfileDao ids = mock(IProfileDao.class);
+        IMediaDao mediaIds = mock(IMediaDao.class);
         IProfileDao profiles = mock(IProfileDao.class);
         IUserSessionDao sessions = mock(IUserSessionDao.class);
-        MysqlProfileRepository repository = new MysqlProfileRepository(ids, profiles, sessions);
-        when(ids.userId("actor")).thenReturn("user-id");
+        MysqlProfileRepository repository = new MysqlProfileRepository(mediaIds, profiles, sessions);
+        when(profiles.getUserIdByCode("actor")).thenReturn("user-id");
         when(sessions.getSessionOwnerByTokenHash(any(byte[].class))).thenReturn("actor", (String) null);
 
         String token = repository.createSession("actor");
@@ -62,19 +55,20 @@ class MysqlDaoResponsibilitiesTest {
         ArgumentCaptor<byte[]> queriedHash = ArgumentCaptor.forClass(byte[].class);
         verify(sessions, times(2)).getSessionOwnerByTokenHash(queriedHash.capture());
         assertArrayEquals(expectedHash, queriedHash.getValue());
-        verifyNoInteractions(profiles);
+        verify(profiles).getUserIdByCode("actor");
     }
 
     @Test
     void reportsPersistOrderedAttachmentsThroughReportDao() {
-        CampusIds ids = mock(CampusIds.class);
+        IProfileDao ids = mock(IProfileDao.class);
+        IMediaDao mediaIds = mock(IMediaDao.class);
         IReportDao reports = mock(IReportDao.class);
         IInteractionDao interactions = mock(IInteractionDao.class);
         IFeedbackDao feedback = mock(IFeedbackDao.class);
-        MysqlReportRepository repository = new MysqlReportRepository(ids, reports);
-        when(ids.userId("actor")).thenReturn("user-id");
-        when(ids.mediaId("first")).thenReturn("first-id");
-        when(ids.mediaId("second")).thenReturn("second-id");
+        MysqlReportRepository repository = new MysqlReportRepository(ids, mediaIds, reports);
+        when(ids.getUserIdByCode("actor")).thenReturn("user-id");
+        when(mediaIds.getReadyMediaIdByCode("first")).thenReturn("first-id");
+        when(mediaIds.getReadyMediaIdByCode("second")).thenReturn("second-id");
 
         assertTrue(repository.insert(new ReportCommandEntity("post", "actor", "spam", "reason", List.of("first", "second"))));
         ArgumentCaptor<String> reportId = ArgumentCaptor.forClass(String.class);
@@ -87,16 +81,17 @@ class MysqlDaoResponsibilitiesTest {
 
     @Test
     void duplicateReportsDoNotInsertAttachments() {
-        CampusIds ids = mock(CampusIds.class);
+        IProfileDao ids = mock(IProfileDao.class);
+        IMediaDao mediaIds = mock(IMediaDao.class);
         IReportDao reports = mock(IReportDao.class);
-        MysqlReportRepository repository = new MysqlReportRepository(ids, reports);
-        when(ids.userId("actor")).thenReturn("user-id");
+        MysqlReportRepository repository = new MysqlReportRepository(ids, mediaIds, reports);
+        when(ids.getUserIdByCode("actor")).thenReturn("user-id");
         when(reports.insertReport(anyString(), eq("post"), eq("user-id"), eq("spam"), eq("reason")))
                 .thenThrow(new DuplicateKeyException("举报已存在"));
 
         assertFalse(repository.insert(new ReportCommandEntity("post", "actor", "spam", "reason", List.of("image"))));
         verify(reports, never()).insertReportMedia(anyString(), anyInt(), anyString());
-        verify(ids, never()).mediaId(anyString());
+        verify(mediaIds, never()).getReadyMediaIdByCode(anyString());
         DataAccessResourceFailureException failure = new DataAccessResourceFailureException("数据库不可用");
         when(reports.insertReport(anyString(), eq("post"), eq("user-id"), eq("spam"), eq("reason")))
                 .thenThrow(failure);
@@ -106,12 +101,13 @@ class MysqlDaoResponsibilitiesTest {
 
     @Test
     void feedbackUsesOnlyFeedbackDao() {
-        CampusIds ids = mock(CampusIds.class);
+        IProfileDao ids = mock(IProfileDao.class);
+        IMediaDao mediaIds = mock(IMediaDao.class);
         IInteractionDao interactions = mock(IInteractionDao.class);
         IReportDao reports = mock(IReportDao.class);
         IFeedbackDao feedback = mock(IFeedbackDao.class);
         MysqlFeedbackRepository repository = new MysqlFeedbackRepository(ids, feedback);
-        when(ids.userId("actor")).thenReturn("user-id");
+        when(ids.getUserIdByCode("actor")).thenReturn("user-id");
 
         repository.insertFeedback("actor", "suggestion");
         verify(feedback).insertFeedback("user-id", "suggestion");

@@ -26,6 +26,25 @@ class DaoMappingContractTest {
             "IInteractionDao", "IReportDao", "IFeedbackDao", "INotificationDao", "ITaskDao", "IPostSearchDocumentDao");
 
     @Test
+    void daoReturnsOnlyTableObjectsOrScalars() throws Exception {
+        for (String name : DAO_NAMES) {
+            for (Method method : Class.forName(DAO_PACKAGE + name).getDeclaredMethods()) {
+                java.lang.reflect.Type type = method.getGenericReturnType();
+                if (type instanceof java.lang.reflect.ParameterizedType collection) {
+                    assertEquals(java.util.List.class, collection.getRawType(), method.toGenericString());
+                    type = collection.getActualTypeArguments()[0];
+                }
+                assertInstanceOf(Class.class, type, method.toGenericString());
+                Class<?> result = (Class<?>) type;
+                boolean scalar = result.isPrimitive() || result == String.class || result == Boolean.class
+                        || Number.class.isAssignableFrom(result) || result == byte[].class;
+                assertTrue(scalar || result.getPackageName().equals(DAO_PACKAGE + "po")
+                        && result.getSimpleName().endsWith("PO"), method.toGenericString());
+            }
+        }
+    }
+
+    @Test
     void everyDaoMethodHasExactlyOneMatchingStatementAndDataOperationName() throws Exception {
         Configuration configuration = configuration();
         Set<String> expectedStatements = new HashSet<String>();

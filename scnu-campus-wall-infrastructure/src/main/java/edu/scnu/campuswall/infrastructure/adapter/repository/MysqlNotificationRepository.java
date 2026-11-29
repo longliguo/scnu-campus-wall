@@ -5,8 +5,11 @@ import edu.scnu.campuswall.types.paging.PagePositionVO;
 import edu.scnu.campuswall.types.paging.PageVO;
 import edu.scnu.campuswall.domain.notification.adapter.repository.INotificationRepository;
 import edu.scnu.campuswall.domain.notification.model.entity.NotificationEntity;
-import edu.scnu.campuswall.infrastructure.dao.CampusIds;
+import edu.scnu.campuswall.infrastructure.dao.IProfileDao;
 import edu.scnu.campuswall.infrastructure.dao.INotificationDao;
+import edu.scnu.campuswall.infrastructure.dao.po.CampusUserPO;
+import java.util.Map;
+import java.util.HashMap;
 import edu.scnu.campuswall.infrastructure.dao.po.NotificationPO;
 import org.springframework.stereotype.Repository;
 
@@ -16,11 +19,11 @@ import java.util.List;
 
 @Repository
 public class MysqlNotificationRepository implements INotificationRepository {
-    private final CampusIds db;
+    private final IProfileDao userIds;
     private final INotificationDao notifications;
 
-    public MysqlNotificationRepository(CampusIds db, INotificationDao notifications) {
-        this.db = db;
+    public MysqlNotificationRepository(IProfileDao userIds, INotificationDao notifications) {
+        this.userIds = userIds;
         this.notifications = notifications;
     }
 
@@ -28,22 +31,37 @@ public class MysqlNotificationRepository implements INotificationRepository {
     public NotificationEntity add(String recipient, String actor, String type, String postId,
                                   String commentId, String content) {
         String id = java.util.UUID.randomUUID().toString();
-        notifications.insertNotification(id, db.userId(recipient), db.userId(actor), type, postId, commentId, content);
+        NotificationPO row = new NotificationPO();
+        row.setId(id);
+        row.setRecipientId(java.util.Objects.requireNonNull(userIds.getUserIdByCode(recipient)));
+        row.setActorId(java.util.Objects.requireNonNull(userIds.getUserIdByCode(actor)));
+        row.setEventType(type);
+        row.setPostId(postId);
+        row.setCommentId(commentId);
+        row.setPreview(content);
+        notifications.insertNotification(row);
         return new NotificationEntity(id, recipient, actor, type, postId, commentId, content, Instant.now());
     }
 
     @Override
     public void removeLike(String recipient, String actor, String postId, String commentId) {
-        notifications.deleteLikeNotification(db.userId(recipient), db.userId(actor), postId, commentId);
+        notifications.deleteLikeNotification(java.util.Objects.requireNonNull(userIds.getUserIdByCode(recipient)), java.util.Objects.requireNonNull(userIds.getUserIdByCode(actor)), postId, commentId);
     }
 
     @Override
     public PageVO<NotificationEntity> findByRecipient(String recipient, String type, boolean unreadOnly, int page, int size, PagePositionVO cursor) {
         long offset = Pagination.offset(page, size);
         List<NotificationPO> rows =
-                notifications.listNotifications(db.userId(recipient), type, unreadOnly, size + 1, offset, cursor);
-        List<NotificationEntity> items = rows.stream().limit(size).map((NotificationPO row) ->
-                new NotificationEntity(row.getId(), recipient, row.getUserCode(),
+                notifications.listNotifications(java.util.Objects.requireNonNull(userIds.getUserIdByCode(recipient)), type, unreadOnly, size + 1, offset, cursor);
+        List<NotificationPO> selected = rows.subList(0, Math.min(size, rows.size()));
+        Map<String, String> actors = new HashMap<String, String>();
+        if (!selected.isEmpty()) {
+            for (CampusUserPO actor : userIds.listUsersByIds(selected.stream().map(NotificationPO::getActorId).distinct().toList())) {
+                actors.put(actor.getId(), actor.getUserCode());
+            }
+        }
+        List<NotificationEntity> items = selected.stream().map((NotificationPO row) ->
+                new NotificationEntity(row.getId(), recipient, actors.get(row.getActorId()),
                         row.getEventType(), row.getPostId(), row.getCommentId(),
                         row.getPreview(), row.getCreateTime())).toList();
         boolean more = rows.size() > size;
@@ -53,8 +71,13 @@ public class MysqlNotificationRepository implements INotificationRepository {
     }
 
     @Override
+    public long countUnread(String recipient, String type) {
+        return notifications.countUnreadNotifications(java.util.Objects.requireNonNull(userIds.getUserIdByCode(recipient)), type);
+    }
+
+    @Override
     public void markRead(String recipient, String type, String throughId) {
-        String userId = db.userId(recipient);
+        String userId = java.util.Objects.requireNonNull(userIds.getUserIdByCode(recipient));
         if (throughId == null) {
             notifications.updateReadTimeByRecipient(userId);
             return;

@@ -7,19 +7,26 @@
 | 模块后缀 | 职责 |
 | --- | --- |
 | `-app` | Spring Boot 启动入口、配置和装配，负责组合入站及出站适配器。 |
-| `-trigger` | HTTP Controller、消息监听和任务入口。接收请求、校验输入、转换数据并调用用例或领域服务。 |
+| `-trigger` | 各类入站适配器，负责接收输入、协议校验、数据转换、调用用例或领域服务，以及结果和异常的协议适配。 |
 | `-api` | 对外契约、请求与响应 DTO、错误码。契约与传输数据独立于业务实现。 |
 | `-case` | 跨领域用例、流程串联和事务边界。Java 包使用 `cases`，避免与关键字冲突。 |
 | `-domain` | 领域模型、业务规则、领域服务和出站接口。 |
 | `-infrastructure` | 实现领域出站接口，处理持久化、缓存、远程调用及技术配置。 |
-| `-types` | 无特定领域归属的公共类型、异常及通用定义；有业务归属的类型留在所属领域，不因多处复用而公共化。 |
+| `-types` | 无特定领域归属、跨模块复用的公共类型与通用计算；业务类型及专属异常留在所属领域，不因多处引用而公共化。 |
 
 - 调用方向为 Trigger → Case → Domain。简单的单领域功能可由 Trigger 直接调用 Domain Service。对外 DTO 从 API 模块引入，入口层负责转换。
 - Maven 依赖必须无环。Repository、Port 契约定义在 Domain，实现在 Infrastructure。Domain 禁止依赖 DAO、PO、技术客户端、外部 SDK 或 Infrastructure；外部 DTO、协议及状态码由适配器转换。
 - 跨领域、跨聚合流程及事务由 Case 编排，优先复用领域服务。领域间可通过公开服务接口协作，禁止跨域访问 Repository 或绕过目标领域修改模型；Case、Trigger 禁止直接访问仓储及基础设施。跨域数据视图可由本领域出站接口表达。
 
+## Types 层
+
+- 不依赖其他业务模块，优先仅使用 JDK；禁止引入 Web Starter、持久化框架及中间件客户端。各模块显式声明自身所需依赖，不借 Types 传递引入技术依赖。
+- 不承载业务规则、对外 DTO、协议编解码或外部系统类型；业务规则归 Domain，对外契约归 API，协议转换归适配器。
+- 公共值类型保持不可变，集合做防御复制；公共异常只表达通用失败语义，由入口层映射为具体协议响应。
+
 ## API 层
 
+- API 仅定义对外契约，不包含请求处理和业务实现；Trigger 中的数据转换代码不得发起业务查询或编排业务流程。
 - DTO 按业务内聚性分组，通用或无需分组的类型保持独立；在分组类注释中说明边界和理由。
 - 分组容器只组织类型，不兼作实际请求或响应对象。
 
@@ -30,10 +37,12 @@
 - 服务接口 `IXxxService` 位于 `service`，实现 `XxxServiceImpl` 位于 `service/impl`。实体、聚合和值对象使用 `XxxEntity`、`XxxAggregate`、`XxxVO`，领域枚举值对象使用 `XxxEnumVO`。
 - 数据访问接口 `IXxxRepository` 放在领域的 `adapter/repository`，外部调用接口 `IXxxPort` 放在领域的 `adapter/port`。契约使用领域类型和明确业务语义，不暴露 PO、DAO、底层查询对象或万能查询字符串，各实现须符合契约。仓储按职责划分，不限制一个领域只能有一个仓储。
 - 按实际变化点使用策略、责任链、路由或模板，简单固定逻辑直接实现。策略、过滤器沿用 `IXxxStrategy`、`IXxxFilter` 命名；领域服务方法超过 60 行时检查职责拆分。
-- 业务资格、限制和状态规则保留在 Domain；模型维护自身规则，领域服务按业务能力承担跨对象规则，禁止万能 Service，不将业务判断下放到基础设施。
+- 业务资格、权限、数据可见性、限制和状态规则保留在 Domain；模型维护自身规则，领域服务按业务能力承担跨对象规则，禁止万能 Service，不将业务判断下放到基础设施。
 - 命令对象仅表达一次业务操作的输入，保持简洁，不承担实体生命周期。
 
 ## Infrastructure 层
+
+当前目录结构（按实际接入的中间件和服务扩展）：
 
 ```text
 infrastructure/
@@ -43,19 +52,23 @@ infrastructure/
 ├── dao/              IXxxDao
 │   └── po/           XxxPO
 ├── redis/            Redis 操作封装
-├── gateway/          HTTP/RPC 客户端
+├── elasticsearch/    Elasticsearch 客户端与协议操作
+│   └── dto/          ES 请求与响应 DTO
+├── minio/            MinIO 对象存储客户端与协议操作
+├── gateway/          外部业务服务 HTTP/RPC 客户端
 │   └── dto/          XxxRequestDTO、XxxResponseDTO
 └── config/           Bean 和技术配置
 ```
 
-- 领域和基础设施的通信通过 Domain 定义的接口及 `adapter` 中的实现。Port 适配器只通过 `gateway` 发起远程调用。Repository 适配器通过 `dao` 和 `redis` 读写本地数据。
-- DAO 和 PO 分别放在 `dao`、`dao/po`。Redis 操作放在 `redis`。Gateway 客户端和远程 DTO 分别放在 `gateway`、`gateway/dto`。启用 MyBatis 时，Mapper XML 位于 app 的 `src/main/resources/mybatis/mapper`。
-- 使用 MyBatis 访问关系数据库。SQL 必须写在 Mapper XML 中并与对应 Mapper 接口关联；禁止在业务代码或 Java 注解中直接编写、拼接 SQL。
-- DAO 按内聚的数据对象或持久化能力划分；标识查询归所属 DAO，禁止用 `CommonDao` 汇集无关职责。
-- 方法采用 `get/list/count/insert/update/delete + 对象 + 必要条件`；软删除按实际更新命名。
-- Mapper XML 可组装查询条件，禁止按业务类型切换操作对象或默认兜底到其他表。
+- Repository 适配器通过 DAO 和缓存封装完成持久化读写、PO 与领域模型转换及关联数据组装；Port 适配器通过技术客户端调用外部能力，负责领域类型与外部协议之间的转换。禁止 Port 直接访问数据库或 Redis，禁止 Repository 直接调用远端客户端。
+- 按具体中间件或外部服务的技术归属独立分包，将客户端、协议处理及必要的请求响应类型内聚组织，协议 DTO 放在对应包下的 `dto`。不得仅因使用 HTTP/RPC 就统一堆入 `gateway`。仅为实际接入的能力建包，不为目录齐全增加空包或无用抽象。
+- PO 放在 `dao/po`，与对应数据库表字段一一对应，字段含义、类型及空值表达保持一致，不包含业务逻辑、计算字段或联表字段。DAO 查询只返回表 PO、标量及其 List；禁止 Result、QueryResult、统计投影、Map，或使用改名 DTO 绕过约束。统计在数据库完成，关联结果由 Repository 组装；PO 结构完整不代表 SQL 必须查询全部列。
+- DAO 接口放在 `dao`，按内聚的数据对象或持久化能力划分，标识查询归所属 DAO，禁止用 `CommonDao` 汇集无关职责。方法使用 `get/list/count/insert/update/delete + 对象 + 必要条件`，软删除按实际更新操作命名。
+- 使用 MyBatis 访问关系数据库，SQL 统一写在 app 的 `src/main/resources/mybatis/mapper` XML 中，并与 DAO 接口关联；使用参数绑定，禁止在 Java 代码或注解中编写、拼接 SQL。允许联表筛选和子查询，但返回类型须遵守 PO/标量约束；禁止按业务类型切换操作表或默认兜底到其他表。
+- `config` 只负责 Bean 装配和技术配置，不包含业务流程或具体数据操作。领域转换留在 `adapter`，中间件及外部服务操作留在对应技术包。禁止另建 `persistent`、`scenario` 等重复职责目录。
+- 领域枚举归所属 Domain；技术常量或枚举按实际技术职责就近定义，不为安置技术类型而上移 Domain。单值固定技术标识优先使用类内命名常量，不建立万能常量类。`dao` 不作为枚举、工具或其他杂项类型的存放目录。
+- 正式适配器必须履行领域接口契约，禁止为了满足依赖注入而注册不执行实际操作的空实现。没有实际需求的接口和适配器不予保留；测试替身遵循已有的 `src/test` 隔离约定。
 - 本地开发环境开启 MyBatis SQL 查询日志，允许输出查询参数；不得将日志文件提交到 Git。其他环境的日志不得输出口令、令牌、连接串或个人敏感信息。
-- `config` 只做技术配置。禁止创建 `persistent`、`scenario` 或另设通信包。禁止 Port 直接读写数据库或 Redis，禁止 Repository 直接访问 Gateway。
 
 ## Java 类型声明
 

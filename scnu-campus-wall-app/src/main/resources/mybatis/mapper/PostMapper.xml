@@ -1,30 +1,31 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="edu.scnu.campuswall.infrastructure.dao.IPostDao">
-    <resultMap id="postRow" type="edu.scnu.campuswall.infrastructure.dao.po.PostPO" autoMapping="false">
+    <resultMap id="post_mediaTableRow" type="edu.scnu.campuswall.infrastructure.dao.po.PostMediaPO" autoMapping="false">
         <id property="id" column="id"/>
+        <result property="postId" column="post_id"/>
+        <result property="mediaId" column="media_id"/>
+        <result property="positionNo" column="position_no"/>
+        <result property="createTime" column="create_time"/>
+        <result property="updateTime" column="update_time"/>
+    </resultMap>
+    <resultMap id="postTableRow" type="edu.scnu.campuswall.infrastructure.dao.po.PostPO" autoMapping="false">
+        <id property="id" column="id"/>
+        <result property="authorId" column="author_id"/>
+        <result property="categoryId" column="category_id"/>
         <result property="content" column="content"/>
         <result property="contactType" column="contact_type"/>
         <result property="contactAccount" column="contact_account"/>
         <result property="pinned" column="is_pinned"/>
         <result property="pinOrder" column="pin_order"/>
-        <result property="createTime" column="create_time"/>
-        <result property="viewCount" column="view_count"/>
         <result property="removeTime" column="remove_time"/>
-        <result property="userCode" column="user_code"/>
-        <result property="code" column="code"/>
-    </resultMap>
-    <resultMap id="favoriteRow" type="edu.scnu.campuswall.infrastructure.dao.po.PostPO" extends="postRow" autoMapping="false">
-        <result property="favoriteTime" column="favorite_time"/>
-        <result property="favoriteId" column="favorite_id"/>
-    </resultMap>
-    <resultMap id="postMediaRow" type="edu.scnu.campuswall.infrastructure.dao.po.PostMediaPO" autoMapping="false">
-        <result property="postId" column="post_id"/>
-        <result property="mediaCode" column="media_code"/>
+        <result property="viewCount" column="view_count"/>
+        <result property="createTime" column="create_time"/>
+        <result property="updateTime" column="update_time"/>
     </resultMap>
     <sql id="columns">
         p.id, p.content, p.contact_type, p.contact_account, p.is_pinned, p.pin_order,
-        p.create_time, p.view_count, p.remove_time, u.user_code
+        p.create_time, p.view_count, p.remove_time, p.author_id, p.category_id, p.update_time
     </sql>
     <sql id="order">
         <choose><when test="hot">p.view_count DESC, p.create_time DESC, p.id DESC</when>
@@ -33,19 +34,20 @@
     <select id="getCategoryIdByCode" resultType="string">SELECT id FROM post_category WHERE code = #{code}</select>
     <insert id="insertPost">
         INSERT INTO post (id, author_id, category_id, content, contact_type, contact_account, is_pinned, pin_order)
-        VALUES (#{id}, #{authorId}, #{categoryId}, #{content}, NULLIF(#{contactType}, ''),
-                NULLIF(#{contactAccount}, ''), #{pinned}, #{pinOrder})
+        VALUES (#{row.id}, #{row.authorId}, #{row.categoryId}, #{row.content}, NULLIF(#{row.contactType}, ''),
+                NULLIF(#{row.contactAccount}, ''), #{row.pinned}, #{row.pinOrder})
     </insert>
     <insert id="insertPostMedia">
-        INSERT INTO post_media (post_id, position_no, media_id) VALUES (#{postId}, #{position}, #{mediaId})
+        INSERT INTO post_media (post_id, position_no, media_id) VALUES (#{row.postId}, #{row.positionNo}, #{row.mediaId})
     </insert>
 
-    <select id="listPosts" resultMap="postRow">
-        SELECT <include refid="columns"/>, c.code FROM post p STRAIGHT_JOIN campus_user u ON u.id = p.author_id
-        STRAIGHT_JOIN post_category c ON c.id = p.category_id
+    <select id="listPosts" resultMap="postTableRow">
+        SELECT <include refid="columns"/> FROM post p FORCE INDEX (idx_post_feed)
         WHERE ISNULL(p.remove_time)
-        <if test="category != null">AND p.category_id = (SELECT pc.id FROM post_category AS pc WHERE pc.code = #{category})</if>
-        <if test="author != null">AND p.author_id = (SELECT cu.id FROM campus_user AS cu WHERE cu.user_code = #{author})</if>
+          AND EXISTS (SELECT 1 FROM campus_user AS u WHERE u.id = p.author_id
+              <if test="author != null">AND u.user_code = #{author}</if>)
+          AND EXISTS (SELECT 1 FROM post_category AS c WHERE c.id = p.category_id
+              <if test="category != null">AND c.code = #{category}</if>)
         <if test="cursor != null">
             AND (p.is_pinned &lt; #{cursor.priority}
                 OR (p.is_pinned = #{cursor.priority} AND (p.pin_order &lt; #{cursor.rank}
@@ -59,21 +61,20 @@
         </choose>
     </select>
 
-    <select id="listVisiblePostsByIds" resultMap="postRow">
-        SELECT <include refid="columns"/>, c.code
-        FROM post AS p JOIN campus_user AS u ON u.id = p.author_id JOIN post_category AS c ON c.id = p.category_id
+    <select id="listVisiblePostsByIds" resultMap="postTableRow">
+        SELECT <include refid="columns"/>
+        FROM post AS p
         WHERE ISNULL(p.remove_time) AND p.id IN
         <foreach collection="postIds" item="id" open="(" separator="," close=")">#{id}</foreach>
-        <if test="category != null">AND c.code = #{category}</if>
-        <if test="author != null">AND u.user_code = #{author}</if>
+        <if test="category != null">AND p.category_id = (SELECT c.id FROM post_category AS c WHERE c.code = #{category})</if>
+        <if test="author != null">AND p.author_id = (SELECT u.id FROM campus_user AS u WHERE u.user_code = #{author})</if>
     </select>
 
-    <select id="listFavoritePostsByUserId" resultMap="favoriteRow">
-        SELECT <include refid="columns"/>, f.create_time AS favorite_time, f.id AS favorite_id,
-               (SELECT c.code FROM post_category AS c WHERE c.id = p.category_id) AS code
+    <select id="listFavoritePostsByUserId" resultMap="post_favoriteTableRow">
+        SELECT f.id, f.user_id, f.post_id, f.create_time, f.update_time
         FROM post_favorite f JOIN post p ON p.id = f.post_id
-        JOIN campus_user u ON u.id = p.author_id
         WHERE f.user_id = #{userId} AND ISNULL(p.remove_time)
+          AND EXISTS (SELECT 1 FROM campus_user AS u WHERE u.id = p.author_id)
           AND EXISTS (SELECT 1 FROM post_category AS pc WHERE pc.id = p.category_id)
         <if test="cursor != null">AND (f.create_time &lt; #{cursor.time} OR (f.create_time = #{cursor.time} AND f.id &lt; #{cursor.id}))</if>
         ORDER BY f.create_time DESC, f.id DESC
@@ -83,16 +84,36 @@
         </choose>
     </select>
 
-    <select id="getPostById" resultMap="postRow">
-        SELECT <include refid="columns"/>, c.code FROM post p JOIN campus_user u ON u.id = p.author_id
-        JOIN post_category c ON c.id = p.category_id WHERE p.id = #{id}
+    <select id="getPostById" resultMap="postTableRow">
+        SELECT <include refid="columns"/> FROM post p WHERE p.id = #{id}
         <if test="lock">FOR UPDATE OF p</if>
     </select>
-    <select id="listPostMediaByPostIds" resultMap="postMediaRow">
-        SELECT a.post_id, m.media_code FROM post_media a JOIN media_object m ON m.id = a.media_id
+    <select id="listPostMediaByPostIds" resultMap="post_mediaTableRow">
+        SELECT a.id, a.post_id, a.position_no, a.media_id, a.create_time, a.update_time FROM post_media a
         WHERE a.post_id IN <foreach collection="postIds" item="id" open="(" separator="," close=")">#{id}</foreach>
         ORDER BY a.post_id, a.position_no
     </select>
     <update id="updatePostViewCount">UPDATE post SET view_count = #{views} WHERE id = #{id}</update>
     <update id="updatePostRemoveTime">UPDATE post SET remove_time = UTC_TIMESTAMP(6) WHERE id = #{id}</update>
+    <resultMap id="post_categoryTableRow" type="edu.scnu.campuswall.infrastructure.dao.po.PostCategoryPO" autoMapping="false">
+        <id property="id" column="id"/>
+        <result property="code" column="code"/>
+        <result property="label" column="label"/>
+        <result property="sortOrder" column="sort_order"/>
+        <result property="publishable" column="is_publishable"/>
+        <result property="createTime" column="create_time"/>
+        <result property="updateTime" column="update_time"/>
+    </resultMap>
+    <resultMap id="post_favoriteTableRow" type="edu.scnu.campuswall.infrastructure.dao.po.PostFavoritePO" autoMapping="false">
+        <id property="id" column="id"/>
+        <result property="userId" column="user_id"/>
+        <result property="postId" column="post_id"/>
+        <result property="createTime" column="create_time"/>
+        <result property="updateTime" column="update_time"/>
+    </resultMap>
+    <select id="listCategoriesByIds" resultMap="post_categoryTableRow">
+        SELECT c.id, c.code, c.label, c.sort_order, c.is_publishable, c.create_time, c.update_time
+        FROM post_category AS c WHERE c.id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </select>
 </mapper>

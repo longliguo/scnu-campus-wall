@@ -2,7 +2,6 @@
 import { shallowRef } from 'vue'
 import { onLoad, onPullDownRefresh, onReachBottom } from '@dcloudio/uni-app'
 import { api } from '../../api/community'
-import { showError } from '../../api/client'
 import type { Notice } from '../../api/types'
 import { usePagedList } from '../../composables/usePagedList'
 import { useInboxSummary } from '../../composables/useInboxSummary'
@@ -14,19 +13,20 @@ import WallEmpty from '../../components/WallEmpty.vue'
 const type = shallowRef<'like' | 'comment'>('comment')
 const reply = shallowRef<Notice>()
 const { refresh } = useInboxSummary()
-const { items, loading, error, hasMore, load, retry } = usePagedList((page, cursor) => api.notices(type.value, page, false, cursor))
+const { items, loading, error, hasMore, load, retry } = usePagedList(async (page, cursor) => {
+  const result = await api.notices(type.value, page, false, cursor)
+  const newest = result.items[0]
+  if (page === 1 && newest) {
+    await api.markNoticesRead(type.value, newest.id)
+    await refresh(true)
+  }
+  return result
+})
 
 onLoad(async query => {
   type.value = query?.type === 'like' ? 'like' : 'comment'
   uni.setNavigationBarTitle({ title: type.value === 'like' ? '我收到的点赞' : '我收到的回复和评论' })
   await load()
-  const newest = items.value[0]
-  if (!error.value && newest) {
-    try {
-      await api.markNoticesRead(type.value, newest.id)
-      await refresh(true)
-    } catch (cause) { showError(cause) }
-  }
 })
 onPullDownRefresh(async () => { await load(); uni.stopPullDownRefresh() })
 onReachBottom(() => { void load(false) })

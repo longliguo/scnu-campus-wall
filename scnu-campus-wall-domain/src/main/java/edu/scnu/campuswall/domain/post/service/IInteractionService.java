@@ -16,8 +16,11 @@ public interface IInteractionService {
     boolean like(String postId, String user, boolean active);
     CommentEntity requireComment(String postId, String commentId);
     boolean likeComment(String commentId, String user, boolean active);
+    java.util.Map<String, CommentReactionVO> commentReactions(List<String> ids, String user);
+    List<CommentEntity> findComments(List<String> ids);
     CommentReactionVO commentReaction(String commentId, String user);
     void favorite(String postId, String user, boolean active);
     java.util.Map<String, InteractionVO> statuses(List<String> postIds, String user);
     InteractionVO status(String postId, String user);
+    PageVO<CommentEntity> replies(String postId, String rootId, int size, PagePositionVO cursor);
 }

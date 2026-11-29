@@ -1,10 +1,10 @@
 package edu.scnu.campuswall.infrastructure.adapter.repository;
 
 import edu.scnu.campuswall.domain.post.adapter.repository.IMediaRepository;
-import edu.scnu.campuswall.infrastructure.dao.CampusIds;
+import edu.scnu.campuswall.infrastructure.dao.IProfileDao;
 import edu.scnu.campuswall.infrastructure.dao.IMediaDao;
-import edu.scnu.campuswall.infrastructure.dao.po.MediaPO;
 import org.springframework.beans.factory.annotation.Value;
+import edu.scnu.campuswall.infrastructure.dao.po.MediaPO;
 import org.springframework.stereotype.Repository;
 
 import java.nio.charset.StandardCharsets;
@@ -13,12 +13,12 @@ import java.util.UUID;
 
 @Repository
 public class MysqlMediaRepository implements IMediaRepository {
-    private final CampusIds db;
+    private final IProfileDao userIds;
     private final IMediaDao mediaDao;
     private final String bucket;
 
-    public MysqlMediaRepository(CampusIds db, IMediaDao mediaDao, @Value("${campus.minio.bucket}") String bucket) {
-        this.db = db;
+    public MysqlMediaRepository(IProfileDao userIds, IMediaDao mediaDao, @Value("${campus.minio.bucket}") String bucket) {
+        this.userIds = userIds;
         this.mediaDao = mediaDao;
         this.bucket = bucket;
     }
@@ -27,7 +27,15 @@ public class MysqlMediaRepository implements IMediaRepository {
     public MediaReference stage(String id, String owner, String type, int size) {
         String key = "images/" + id;
         String recordId = UUID.randomUUID().toString();
-        mediaDao.insertMedia(recordId, id, db.userId(owner), bucket, key.getBytes(StandardCharsets.UTF_8), type, size);
+        MediaPO row = new MediaPO();
+        row.setId(recordId);
+        row.setMediaCode(id);
+        row.setOwnerId(java.util.Objects.requireNonNull(userIds.getUserIdByCode(owner)));
+        row.setBucketName(bucket);
+        row.setObjectKey(key.getBytes(StandardCharsets.UTF_8));
+        row.setContentType(type);
+        row.setByteSize((long) size);
+        mediaDao.insertMedia(row);
         return new MediaReference(recordId, owner, type, bucket, key);
     }
 
@@ -43,9 +51,10 @@ public class MysqlMediaRepository implements IMediaRepository {
 
     @Override
     public Optional<MediaReference> find(String id) {
-        return Optional.ofNullable(mediaDao.getReadyMediaByCode(id)).map((MediaPO row) -> new MediaReference(row.getId(),
-                row.getUserCode(), row.getContentType(), row.getBucketName(),
-                new String(row.getObjectKey(), StandardCharsets.UTF_8)));
+        return Optional.ofNullable(mediaDao.getReadyMediaByCode(id)).flatMap((MediaPO row) ->
+                Optional.ofNullable(userIds.getUserCodeById(row.getOwnerId())).map((String owner) ->
+                        new MediaReference(row.getId(), owner, row.getContentType(), row.getBucketName(),
+                                new String(row.getObjectKey(), StandardCharsets.UTF_8))));
     }
 
     @Override

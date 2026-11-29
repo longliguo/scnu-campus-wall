@@ -18,6 +18,10 @@ public final class NotificationDTO {
                                           Instant createdAt, Boolean actorVerified) {
     }
 
+    /** 当前用户指定类别的未读总数，不受列表分页影响。 */
+    public record UnreadCountResponseDTO(Long count) {
+    }
+
     /**
      * 标记通知已读；throughNotificationId 为指定类别的已读截止位置。
      */

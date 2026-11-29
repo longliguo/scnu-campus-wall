@@ -5,19 +5,17 @@ import edu.scnu.campuswall.domain.notification.service.INotificationService;
 import edu.scnu.campuswall.types.exception.BusinessException;
 import edu.scnu.campuswall.types.paging.PagePositionVO;
 import edu.scnu.campuswall.types.paging.PageVO;
-import edu.scnu.campuswall.domain.notification.adapter.port.INotificationPort;
 import edu.scnu.campuswall.domain.notification.adapter.repository.INotificationRepository;
 import edu.scnu.campuswall.domain.notification.model.entity.NotificationEntity;
 import org.springframework.stereotype.Service;
+import edu.scnu.campuswall.domain.notification.model.valobj.NotificationTypeEnumVO;
 
 @Service
 public class NotificationServiceImpl implements INotificationService {
     private final INotificationRepository notifications;
-    private final INotificationPort port;
 
-    public NotificationServiceImpl(INotificationRepository notifications, INotificationPort port) {
+    public NotificationServiceImpl(INotificationRepository notifications) {
         this.notifications = notifications;
-        this.port = port;
     }
 
     @Override
@@ -25,27 +23,35 @@ public class NotificationServiceImpl implements INotificationService {
         if (!active) {
             notifications.removeLike(recipient, actor, postId, commentId);
         } else {
-            add(recipient, actor, "like", postId, commentId, content);
+            add(recipient, actor, NotificationTypeEnumVO.LIKE.code(), postId, commentId, content);
         }
     }
 
     @Override
     public void comment(String recipient, String actor, String postId, String commentId, String content) {
-        add(recipient, actor, "comment", postId, commentId, content);
+        add(recipient, actor, NotificationTypeEnumVO.COMMENT.code(), postId, commentId, content);
     }
 
     @Override
     public PageVO<NotificationEntity> list(String user, String type, boolean unreadOnly, int page, int size, PagePositionVO cursor) {
-        if (!"like".equals(type) && !"comment".equals(type)) {
+        if (!NotificationTypeEnumVO.supports(type)) {
             throw BusinessException.invalid("请选择有效的通知类别");
         }
         return notifications.findByRecipient(user, type, unreadOnly, page, size, cursor);
     }
 
     @Override
+    public long unreadCount(String user, String type) {
+        if (!NotificationTypeEnumVO.supports(type)) {
+            throw BusinessException.invalid("请选择有效的通知类别");
+        }
+        return notifications.countUnread(user, type);
+    }
+
+    @Override
     public void markRead(String user, String type, String throughId) {
         boolean missingPair = (type == null) != (throughId == null);
-        boolean invalidType = type != null && !"like".equals(type) && !"comment".equals(type);
+        boolean invalidType = type != null && !NotificationTypeEnumVO.supports(type);
         boolean blankPosition = throughId != null && throughId.isBlank();
         if (missingPair || invalidType || blankPosition) {
             throw BusinessException.invalid("请选择有效的通知类别和读取位置");
@@ -57,9 +63,6 @@ public class NotificationServiceImpl implements INotificationService {
         if (recipient.equals(actor) || "campus".equals(recipient)) {
             return;
         }
-        NotificationEntity event = notifications.add(recipient, actor, type, postId, commentId, content);
-        if ("comment".equals(type)) {
-            port.send(event);
-        }
+        notifications.add(recipient, actor, type, postId, commentId, content);
     }
 }

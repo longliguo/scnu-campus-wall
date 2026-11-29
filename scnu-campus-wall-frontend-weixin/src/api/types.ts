@@ -44,6 +44,8 @@ export interface Comment extends CommentReaction {
   images: string[]
   createdAt: string
   replies: Comment[]
+  repliesHasMore: boolean
+  repliesNextCursor: string | null
 }
 export interface Notice {
   id: string

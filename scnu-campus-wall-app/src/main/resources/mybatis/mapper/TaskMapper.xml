@@ -1,16 +1,20 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="edu.scnu.campuswall.infrastructure.dao.ITaskDao">
-    <resultMap id="taskRow" type="edu.scnu.campuswall.infrastructure.dao.po.TaskPO">
-        <constructor>
-            <idArg column="id" javaType="java.lang.Long"/>
-            <arg column="business_id" javaType="java.lang.String"/>
-        </constructor>
+    <resultMap id="taskTableRow" type="edu.scnu.campuswall.infrastructure.dao.po.TaskPO" autoMapping="false">
+        <id property="id" column="id"/>
+        <result property="taskType" column="task_type"/>
+        <result property="businessId" column="business_id"/>
+        <result property="status" column="status"/>
+        <result property="errorReason" column="error_reason"/>
+        <result property="completeTime" column="complete_time"/>
+        <result property="createTime" column="create_time"/>
+        <result property="updateTime" column="update_time"/>
     </resultMap>
     <insert id="insertTask">
         INSERT INTO task (task_type, business_id) VALUES (#{taskType}, #{businessId})
     </insert>
-    <select id="listPendingTasks" resultMap="taskRow">
+    <select id="listPendingTasks" resultMap="taskTableRow">
         SELECT id, business_id FROM task
         WHERE task_type = #{taskType} AND status = 0 ORDER BY id LIMIT #{limit}
     </select>

@@ -12,7 +12,7 @@ import NoticeCard from '../../components/NoticeCard.vue'
 import WallIcon from '../../components/WallIcon.vue'
 import WallEmpty from '../../components/WallEmpty.vue'
 
-const { unreadLikes, unreadComments, refresh } = useInboxSummary()
+const { unreadComments, unreadLikeCount, unreadCommentCount, refresh } = useInboxSummary()
 const loading = shallowRef(false)
 const error = shallowRef('')
 const reply = shallowRef<Notice>()
@@ -38,11 +38,11 @@ onPullDownRefresh(async () => { await load(); uni.stopPullDownRefresh() })
     <view class="options">
       <button class="notice-option row" @tap="openInbox('like')">
         <WallIcon name="like-alert" />点赞我的<WallIcon class="arrow" name="chevron" />
-        <text v-if="unreadLikes.length" class="option-badge">{{ unreadLikes.length }}</text>
+        <text v-if="unreadLikeCount" class="option-badge">{{ unreadLikeCount }}</text>
       </button>
       <button class="notice-option row" @tap="openInbox('comment')">
         <WallIcon name="comment" />评论我的<WallIcon class="arrow" name="chevron" />
-        <text v-if="unreadComments.length" class="option-badge">{{ unreadComments.length }}</text>
+        <text v-if="unreadCommentCount" class="option-badge">{{ unreadCommentCount }}</text>
       </button>
     </view>
     <view class="inbox-panel">

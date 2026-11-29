@@ -1,5 +1,9 @@
 package edu.scnu.campuswall.trigger.http;
 
+import edu.scnu.campuswall.trigger.http.mapper.MediaHttpMapper;
+
+import edu.scnu.campuswall.trigger.http.mapper.PostResponseMapper;
+
 import edu.scnu.campuswall.api.dto.MediaUploadResponseDTO;
 import edu.scnu.campuswall.api.dto.PageResponseDTO;
 import edu.scnu.campuswall.api.dto.PostDTO.PostCategoryResponseDTO;
@@ -29,11 +33,11 @@ public class PostController {
     private final IMediaService media;
     private final PostResponseMapper mapper;
 
-    private final HttpSession session;
+    private final BearerTokenHttpResolver session;
 
     private final IPostViewCase views;
 
-    public PostController(IPostService posts, IMediaService media, PostResponseMapper mapper, HttpSession session, IPostViewCase views) {
+    public PostController(IPostService posts, IMediaService media, PostResponseMapper mapper, BearerTokenHttpResolver session, IPostViewCase views) {
         this.views = views;
         this.session = session;
         this.posts = posts;
@@ -55,7 +59,7 @@ public class PostController {
                                         @RequestParam(defaultValue = "1") int page,
                                         @RequestParam(defaultValue = "20") int size) {
         String viewer = viewer(authorization);
-        return mapper.page(views.page(posts.list(category, q, null, page, size, PageCursorHttpMapper.parse(cursor)), viewer), viewer);
+        return mapper.page(views.page(posts.list(category, q, null, page, size, PageCursorHttpMapper.parse(cursor)), viewer));
     }
 
     @GetMapping("/posts/hot")
@@ -63,7 +67,7 @@ public class PostController {
                                        @RequestParam(defaultValue = "1") int page,
                                        @RequestParam(defaultValue = "10") int size) {
         String viewer = viewer(authorization);
-        return mapper.page(views.page(posts.hot(page, size), viewer), viewer);
+        return mapper.page(views.page(posts.hot(page, size), viewer));
     }
 
     @GetMapping("/me/posts")
@@ -72,7 +76,7 @@ public class PostController {
                                         @RequestParam(defaultValue = "1") int page,
                                        @RequestParam(defaultValue = "20") int size) {
         String user = session.requireUser(authorization);
-        return mapper.page(views.page(posts.list(null, null, user, page, size, PageCursorHttpMapper.parse(cursor)), user), user);
+        return mapper.page(views.page(posts.list(null, null, user, page, size, PageCursorHttpMapper.parse(cursor)), user));
     }
 
     @PostMapping("/posts")
@@ -82,21 +86,21 @@ public class PostController {
         String user = session.requireUser(authorization);
         PostAggregate post = posts.publish(user, request.category(), request.content(), MediaHttpMapper.ids(request.images()),
                 request.contactType(), request.contactAccount());
-        return mapper.dto(views.detail(post, user), user, true);
+        return mapper.dto(views.detail(post, user, true));
     }
 
     @GetMapping("/posts/{id}")
     public PostResponseDTO detail(@PathVariable String id,
                           @RequestHeader(name = "Authorization", required = false) String authorization) {
         String viewer = viewer(authorization);
-        return mapper.dto(views.detail(posts.view(id), viewer), viewer, true);
+        return mapper.dto(views.detail(posts.view(id), viewer, true));
     }
 
     @GetMapping("/posts/{id}/report-target")
     public PostResponseDTO reportTarget(@PathVariable String id,
             @RequestHeader(name = "Authorization", required = false) String authorization) {
         String user = session.requireUser(authorization);
-        return mapper.dto(views.detail(posts.get(id), user), user, false);
+        return mapper.dto(views.detail(posts.get(id), user, false));
     }
 
     @PostMapping(path = "/media", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)

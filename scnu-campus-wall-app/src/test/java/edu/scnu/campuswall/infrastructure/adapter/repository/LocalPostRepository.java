@@ -1,6 +1,7 @@
 package edu.scnu.campuswall.infrastructure.adapter.repository;
 
 import edu.scnu.campuswall.types.paging.Pagination;
+import edu.scnu.campuswall.test.support.MemoryPagination;
 import edu.scnu.campuswall.domain.post.adapter.repository.IPostRepository;
 import edu.scnu.campuswall.domain.post.model.aggregate.PostAggregate;
 import edu.scnu.campuswall.domain.post.model.valobj.CategoryEnumVO;
@@ -35,7 +36,7 @@ public class LocalPostRepository implements IPostRepository {
     }
     @Override
     public PageVO<PostAggregate> list(CategoryEnumVO category, String author, int page, int size, PagePositionVO cursor) {
-        return Pagination.seek(matching(category, "", author), cursor, page, size,
+        return MemoryPagination.seek(matching(category, "", author), cursor, page, size,
                 (PostAggregate post) -> new PagePositionVO(post.pinned() ? 1 : 0,
                         post.pinOrder(), post.createdAt(), post.id()));
     }
@@ -49,7 +50,7 @@ public class LocalPostRepository implements IPostRepository {
 
     @Override
     public PageVO<PostAggregate> hot(int page, int size) {
-        return Pagination.slice(posts.values().stream().filter((PostAggregate post) -> !post.removed())
+        return MemoryPagination.slice(posts.values().stream().filter((PostAggregate post) -> !post.removed())
                 .sorted(Comparator.comparingLong(PostAggregate::views).reversed()
                         .thenComparing(PostAggregate::createdAt, Comparator.reverseOrder())
                         .thenComparing(Comparator.comparing(PostAggregate::id).reversed()))
@@ -60,7 +61,7 @@ public class LocalPostRepository implements IPostRepository {
         Map<String, PagePositionVO> keys = interactions.favoritePosts(user);
         Stream<PostAggregate> items = keys.keySet().stream().map(this::find).flatMap(Optional::stream)
                 .filter((PostAggregate post) -> !post.removed());
-        return Pagination.seek(items, cursor, page, size, (PostAggregate post) -> keys.get(post.id()));
+        return MemoryPagination.seek(items, cursor, page, size, (PostAggregate post) -> keys.get(post.id()));
     }
 
     @Override public Optional<PostAggregate> find(String id) { return Optional.ofNullable(posts.get(id)); }

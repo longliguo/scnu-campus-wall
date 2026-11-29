@@ -18,6 +18,8 @@ import java.util.Optional;
 
 @Service
 public class PostServiceImpl implements IPostService {
+    private static final int MIN_SEARCH_LENGTH = 2;
+
     private final IPostRepository posts;
     private final IMediaService media;
     private final IPostQueryService queryService;
@@ -40,7 +42,7 @@ public class PostServiceImpl implements IPostService {
     public PageVO<PostAggregate> list(String category, String keyword, String author, int page, int size, PagePositionVO cursor) {
         CategoryEnumVO selected = category == null || category.isBlank() ? null : CategoryEnumVO.of(category);
         String query = keyword == null ? "" : keyword.strip().toLowerCase(Locale.ROOT);
-        if (!query.isEmpty() && query.codePointCount(0, query.length()) < 2) {
+        if (!query.isEmpty() && query.codePointCount(0, query.length()) < MIN_SEARCH_LENGTH) {
             throw BusinessException.invalid("请输入至少 2 个字符");
         }
         return queryService.list(selected, query, author, page, size, cursor);
@@ -59,6 +61,11 @@ public class PostServiceImpl implements IPostService {
     @Override
     public PageVO<PostAggregate> favorites(String user, int page, int size, PagePositionVO cursor) {
         return posts.favorites(user, page, size, cursor);
+    }
+
+    @Override
+    public List<PostAggregate> findMany(List<String> ids) {
+        return ids.isEmpty() ? List.of() : posts.listVisible(ids, null, null);
     }
 
     @Override

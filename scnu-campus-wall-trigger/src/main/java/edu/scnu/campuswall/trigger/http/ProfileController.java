@@ -1,5 +1,7 @@
 package edu.scnu.campuswall.trigger.http;
 
+import edu.scnu.campuswall.trigger.http.mapper.MediaHttpMapper;
+
 import edu.scnu.campuswall.api.dto.SessionDTO.LoginRequestDTO;
 import edu.scnu.campuswall.api.dto.SessionDTO.LoginResponseDTO;
 import edu.scnu.campuswall.api.dto.ProfileDTO.ProfileResponseDTO;
@@ -7,23 +9,26 @@ import edu.scnu.campuswall.api.dto.ProfileDTO.UpdateProfileRequestDTO;
 import edu.scnu.campuswall.api.dto.ProfileDTO.VerifyProfileRequestDTO;
 import edu.scnu.campuswall.domain.profile.model.entity.ProfileEntity;
 import edu.scnu.campuswall.domain.profile.service.IProfileService;
+import edu.scnu.campuswall.domain.profile.service.ISessionService;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api/v1")
 public class ProfileController {
     private final IProfileService profiles;
+    private final ISessionService sessions;
 
-    private final HttpSession session;
+    private final BearerTokenHttpResolver session;
 
-    public ProfileController(IProfileService profiles, HttpSession session) {
+    public ProfileController(IProfileService profiles, BearerTokenHttpResolver session, ISessionService sessions) {
         this.session = session;
+        this.sessions = sessions;
         this.profiles = profiles;
     }
 
     @PostMapping("/dev/sessions")
     public LoginResponseDTO login(@RequestBody LoginRequestDTO request) {
-        return new LoginResponseDTO(session.login(request.account()));
+        return new LoginResponseDTO(sessions.login(request.account()));
     }
 
     @GetMapping("/me")

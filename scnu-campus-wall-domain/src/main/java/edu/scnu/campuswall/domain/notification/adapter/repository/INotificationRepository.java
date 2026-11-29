@@ -11,5 +11,7 @@ public interface INotificationRepository {
 
     PageVO<NotificationEntity> findByRecipient(String recipient, String type, boolean unreadOnly, int page, int size, PagePositionVO cursor);
 
+    long countUnread(String recipient, String type);
+
     void markRead(String recipient, String type, String throughId);
 }

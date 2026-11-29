@@ -15,6 +15,10 @@ export const api = {
   publish: (input: PublishInput) => request<Post>('/posts', 'POST', input),
   comments: (id: string, sort: 'heat' | 'time', page: number, cursor?: string) =>
     request<Page<Comment>>(`/posts/${id}/comments`, 'GET', { sort, page, cursor }),
+  replies: (id: string, rootId: string, cursor?: string) =>
+    request<Page<Comment>>(`/posts/${id}/comments/${rootId}/replies`, 'GET', { cursor }),
+  commentThread: (id: string, commentId: string) =>
+    request<Comment>(`/posts/${id}/comments/${commentId}/thread`),
   comment: (id: string, content: string, replyToCommentId?: string, images: string[] = []) =>
     request<Comment>(`/posts/${id}/comments`, 'POST', { content, replyToCommentId, images }),
   likeComment: (id: string, commentId: string, active: boolean) =>
@@ -27,6 +31,7 @@ export const api = {
     request<{ created: boolean }>('/reports', 'POST', { postId, type, reason, images }),
   notices: (type: 'like' | 'comment', page: number, unreadOnly = false, cursor?: string) =>
     request<Page<Notice>>('/me/notifications', 'GET', { type, page, unreadOnly, cursor }),
+  unreadCount: (type: 'like' | 'comment') => request<{ count: number }>('/me/notifications/unread-count', 'GET', { type }),
   markNoticesRead: (type?: 'like' | 'comment', throughNotificationId?: string) =>
     request<void>('/me/notifications/read', 'PUT', { type, throughNotificationId }),
   mine: () => request<Profile>('/me'),

@@ -1,7 +1,8 @@
 package edu.scnu.campuswall.test;
 
 import edu.scnu.campuswall.infrastructure.adapter.repository.MysqlPostRepository;
-import edu.scnu.campuswall.infrastructure.dao.CampusIds;
+import edu.scnu.campuswall.infrastructure.dao.IMediaDao;
+import edu.scnu.campuswall.infrastructure.dao.IProfileDao;
 import edu.scnu.campuswall.infrastructure.dao.IPostDao;
 import edu.scnu.campuswall.infrastructure.dao.ITaskDao;
 import edu.scnu.campuswall.domain.post.model.aggregate.PostAggregate;
@@ -23,21 +24,31 @@ class PostSearchRegistrationTest {
     @Test
     void registersPublicationAndFirstRemovalButNotViewsOrRepeatedRemoval() {
         IPostDao posts = mock(IPostDao.class);
-        CampusIds ids = mock(CampusIds.class);
+        IProfileDao ids = mock(IProfileDao.class);
+        when(ids.getUserIdByCode("u1")).thenReturn("internal-user");
+        IMediaDao mediaIds = mock(IMediaDao.class);
         ITaskDao tasks = mock(ITaskDao.class);
         PostPO row = new PostPO();
         row.setId("p1");
-        row.setUserCode("u1");
-        row.setCode("life");
+        row.setAuthorId("internal-user");
+        row.setCategoryId("category-id");
         row.setContent("校园测试");
         row.setPinned(false);
         row.setPinOrder(0L);
         row.setCreateTime(Instant.now());
         row.setViewCount(0L);
+        edu.scnu.campuswall.infrastructure.dao.po.CampusUserPO user = new edu.scnu.campuswall.infrastructure.dao.po.CampusUserPO();
+        user.setId("internal-user");
+        user.setUserCode("u1");
+        when(ids.listUsersByIds(List.of("internal-user"))).thenReturn(List.of(user));
+        edu.scnu.campuswall.infrastructure.dao.po.PostCategoryPO category = new edu.scnu.campuswall.infrastructure.dao.po.PostCategoryPO();
+        category.setId("category-id");
+        category.setCode("life");
+        when(posts.listCategoriesByIds(List.of("category-id"))).thenReturn(List.of(category));
         when(posts.getPostById(eq("p1"), anyBoolean())).thenReturn(row);
         when(posts.listPostMediaByPostIds(List.of("p1"))).thenReturn(List.of());
         MysqlPostRepository repository =
-                new MysqlPostRepository(ids, posts, tasks);
+                new MysqlPostRepository(ids, mediaIds, posts, tasks);
         PostAggregate post = repository.find("p1").orElseThrow();
 
         assertThrows(edu.scnu.campuswall.types.exception.BusinessException.class,

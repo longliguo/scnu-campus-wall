@@ -4,6 +4,7 @@ import edu.scnu.campuswall.types.exception.BusinessException;
 import edu.scnu.campuswall.types.paging.PagePositionVO;
 import edu.scnu.campuswall.types.paging.PageVO;
 import edu.scnu.campuswall.types.paging.Pagination;
+import edu.scnu.campuswall.test.support.MemoryPagination;
 import org.junit.jupiter.api.Test;
 import java.time.Instant;
 import java.util.List;
@@ -16,17 +17,17 @@ class PaginationTest {
     void paginatesStableSortPositionsThroughFirstNextLastAndEmptyPages() {
         List<PagePositionVO> rows = IntStream.range(0, 45).mapToObj((int index) ->
                 new PagePositionVO(0, index, Instant.EPOCH, "id-" + index)).toList();
-        PageVO<PagePositionVO> first = Pagination.seek(rows.stream(), null, 1, 20, Function.identity());
-        PageVO<PagePositionVO> second = Pagination.seek(rows.stream(), first.nextCursor(), 2, 20, Function.identity());
-        PageVO<PagePositionVO> last = Pagination.seek(rows.stream(), second.nextCursor(), 3, 20, Function.identity());
+        PageVO<PagePositionVO> first = MemoryPagination.seek(rows.stream(), null, 1, 20, Function.identity());
+        PageVO<PagePositionVO> second = MemoryPagination.seek(rows.stream(), first.nextCursor(), 2, 20, Function.identity());
+        PageVO<PagePositionVO> last = MemoryPagination.seek(rows.stream(), second.nextCursor(), 3, 20, Function.identity());
         assertEquals(rows.get(44), first.items().get(0));
         assertEquals(rows.get(25), first.nextCursor());
         assertEquals(rows.get(24), second.items().get(0));
         assertEquals(5, last.items().size());
         assertFalse(last.hasMore());
         assertNull(last.nextCursor());
-        assertTrue(Pagination.seek(rows.stream(), rows.get(0), 4, 20, Function.identity()).items().isEmpty());
-        assertEquals(last.items(), Pagination.slice(rows.stream().sorted(java.util.Comparator.reverseOrder()).toList(), 3, 20).items());
+        assertTrue(MemoryPagination.seek(rows.stream(), rows.get(0), 4, 20, Function.identity()).items().isEmpty());
+        assertEquals(last.items(), MemoryPagination.slice(rows.stream().sorted(java.util.Comparator.reverseOrder()).toList(), 3, 20).items());
     }
 
     @Test

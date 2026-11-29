@@ -1,21 +1,26 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="edu.scnu.campuswall.infrastructure.dao.IMediaDao">
-    <resultMap id="readyMediaRow" type="edu.scnu.campuswall.infrastructure.dao.po.MediaPO" autoMapping="false">
+    <resultMap id="media_objectTableRow" type="edu.scnu.campuswall.infrastructure.dao.po.MediaPO" autoMapping="false">
         <id property="id" column="id"/>
-        <result property="userCode" column="user_code"/>
-        <result property="contentType" column="content_type"/>
+        <result property="mediaCode" column="media_code"/>
+        <result property="ownerId" column="owner_id"/>
         <result property="bucketName" column="bucket_name"/>
         <result property="objectKey" column="object_key"/>
+        <result property="contentType" column="content_type"/>
+        <result property="byteSize" column="byte_size"/>
+        <result property="status" column="status"/>
+        <result property="createTime" column="create_time"/>
+        <result property="updateTime" column="update_time"/>
     </resultMap>
     <insert id="insertMedia">
         INSERT INTO media_object (id, media_code, owner_id, bucket_name, object_key, content_type, byte_size)
-        VALUES (#{id}, #{code}, #{owner}, #{bucket}, #{key}, #{type}, #{size})
+        VALUES (#{row.id}, #{row.mediaCode}, #{row.ownerId}, #{row.bucketName}, #{row.objectKey}, #{row.contentType}, #{row.byteSize})
     </insert>
     <update id="updateMediaStatus">UPDATE media_object SET status = #{status} WHERE id = #{id}</update>
-    <select id="getReadyMediaByCode" resultMap="readyMediaRow">
-        SELECT m.id, u.user_code, m.content_type, m.bucket_name, m.object_key
-        FROM media_object m JOIN campus_user u ON u.id = m.owner_id
+    <select id="getReadyMediaByCode" resultMap="media_objectTableRow">
+        SELECT m.id, m.media_code, m.owner_id, m.bucket_name, m.object_key, m.content_type, m.byte_size, m.status, m.create_time, m.update_time
+        FROM media_object m
         WHERE m.media_code = #{code} AND m.status = 'ready'
     </select>
     <select id="getReadyMediaOwnerByCode" resultType="string">
@@ -24,4 +29,9 @@
     </select>
 
     <select id="getReadyMediaIdByCode" resultType="string">SELECT id FROM media_object WHERE media_code = #{code} AND status = 'ready'</select>
+    <select id="listMediaByIds" resultMap="media_objectTableRow">
+        SELECT m.id, m.media_code, m.owner_id, m.bucket_name, m.object_key, m.content_type, m.byte_size, m.status, m.create_time, m.update_time
+        FROM media_object AS m WHERE m.id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </select>
 </mapper>

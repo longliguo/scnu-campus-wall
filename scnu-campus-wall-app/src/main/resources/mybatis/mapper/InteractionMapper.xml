@@ -1,27 +1,16 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="edu.scnu.campuswall.infrastructure.dao.IInteractionDao">
-    <resultMap id="commentRow" type="edu.scnu.campuswall.infrastructure.dao.po.CommentPO" autoMapping="false">
+    <resultMap id="post_commentTableRow" type="edu.scnu.campuswall.infrastructure.dao.po.CommentPO" autoMapping="false">
         <id property="id" column="id"/>
         <result property="postId" column="post_id"/>
+        <result property="authorId" column="author_id"/>
         <result property="rootCommentId" column="root_comment_id"/>
         <result property="replyToCommentId" column="reply_to_comment_id"/>
         <result property="content" column="content"/>
+        <result property="mediaId" column="media_id"/>
         <result property="createTime" column="create_time"/>
-        <result property="userCode" column="user_code"/>
-        <result property="mediaCode" column="media_code"/>
-        <result property="heat" column="heat"/>
-    </resultMap>
-    <resultMap id="postInteractionRow" type="edu.scnu.campuswall.infrastructure.dao.po.PostInteractionPO" autoMapping="false">
-        <id property="id" column="id"/>
-        <result property="likes" column="likes"/>
-        <result property="comments" column="comments"/>
-        <result property="liked" column="liked"/>
-        <result property="favorited" column="favorited"/>
-    </resultMap>
-    <resultMap id="commentReactionRow" type="edu.scnu.campuswall.infrastructure.dao.po.CommentReactionPO" autoMapping="false">
-        <result property="likes" column="likes"/>
-        <result property="liked" column="liked"/>
+        <result property="updateTime" column="update_time"/>
     </resultMap>
 
     <insert id="insertPostLike">
@@ -48,69 +37,109 @@
         DELETE FROM comment_like WHERE comment_id = #{commentId} AND user_id = #{userId}
     </delete>
 
-    <select id="listPostInteractionsByPostIds" resultMap="postInteractionRow">
-        SELECT p.id,
-               (SELECT COUNT(*) FROM post_like l WHERE l.post_id = p.id) AS likes,
-               (SELECT COUNT(*) FROM post_comment c WHERE c.post_id = p.id) AS comments,
-               EXISTS(SELECT 1 FROM post_like l WHERE l.post_id = p.id AND l.user_id = #{userId}) AS liked,
-               EXISTS(SELECT 1 FROM post_favorite f WHERE f.post_id = p.id AND f.user_id = #{userId}) AS favorited
-        FROM post p
-        WHERE p.id IN <foreach collection="postIds" item="id" open="(" separator="," close=")">#{id}</foreach>
-    </select>
 
-    <select id="getPostInteractionByPostId" resultMap="postInteractionRow">
-        SELECT (SELECT COUNT(*) FROM post_like WHERE post_id = #{postId}) AS likes,
-               (SELECT COUNT(*) FROM post_comment WHERE post_id = #{postId}) AS comments,
-               EXISTS(SELECT 1 FROM post_like WHERE post_id = #{postId} AND user_id = #{userId}) AS liked,
-               EXISTS(SELECT 1 FROM post_favorite WHERE user_id = #{userId} AND post_id = #{postId}) AS favorited
-    </select>
 
     <sql id="commentColumns">
-        SELECT c.id, c.post_id, c.root_comment_id, c.reply_to_comment_id, c.content, c.create_time,
-               u.user_code, m.media_code
+        SELECT c.id, c.post_id, c.author_id, c.root_comment_id, c.reply_to_comment_id, c.content, c.media_id, c.create_time, c.update_time
     </sql>
 
     <sql id="commentFrom">
         FROM post_comment c
-        JOIN campus_user u ON u.id = c.author_id LEFT JOIN media_object m ON m.id = c.media_id
     </sql>
 
-    <select id="getCommentById" resultMap="commentRow">
+    <select id="getCommentById" resultMap="post_commentTableRow">
         <include refid="commentColumns"/>
         <include refid="commentFrom"/>
         WHERE c.id = #{id}
     </select>
-    <select id="listRootCommentsByPostId" resultMap="commentRow">
+    <sql id="commentHeat">((SELECT COUNT(*) FROM post_comment AS r WHERE r.post_id = c.post_id AND r.root_comment_id = c.id) + (SELECT COUNT(*) FROM comment_like AS l WHERE l.comment_id = c.id))</sql>
+    <select id="listRootCommentsByPostId" resultMap="post_commentTableRow">
         <include refid="commentColumns"/>
-        <if test="byHeat">
-            , ((SELECT COUNT(*) FROM post_comment r WHERE r.post_id = c.post_id AND r.root_comment_id = c.id)
-            + (SELECT COUNT(*) FROM comment_like l WHERE l.comment_id = c.id)) AS heat
-        </if>
         <include refid="commentFrom"/>
         WHERE c.post_id = #{postId} AND ISNULL(c.root_comment_id)
+          AND EXISTS (SELECT 1 FROM campus_user AS u WHERE u.id = c.author_id)
         <if test="cursor != null and !byHeat">AND (c.create_time &lt; #{cursor.time} OR (c.create_time = #{cursor.time} AND c.id &lt; #{cursor.id}))</if>
         <if test="cursor != null and byHeat">
-            HAVING heat &lt; #{cursor.rank} OR (heat = #{cursor.rank} AND (c.create_time &lt; #{cursor.time} OR (c.create_time = #{cursor.time} AND c.id &lt; #{cursor.id})))
+            AND (<include refid="commentHeat"/> &lt; #{cursor.rank} OR (<include refid="commentHeat"/> = #{cursor.rank}
+                AND (c.create_time &lt; #{cursor.time} OR (c.create_time = #{cursor.time} AND c.id &lt; #{cursor.id}))))
         </if>
-        ORDER BY <if test="byHeat">heat DESC,</if> c.create_time DESC, c.id DESC
+        ORDER BY <if test="byHeat"><include refid="commentHeat"/> DESC,</if> c.create_time DESC, c.id DESC
         <choose>
             <when test="cursor == null">LIMIT #{limit} OFFSET #{offset}</when>
             <otherwise>LIMIT #{limit}</otherwise>
         </choose>
     </select>
-    <select id="listRepliesByRootIds" resultMap="commentRow">
+    <select id="listReplyPreviewsByRootIds" resultMap="post_commentTableRow">
+        WITH ranked_replies AS (
+            SELECT r.id, ROW_NUMBER() OVER (PARTITION BY r.root_comment_id ORDER BY r.create_time, r.id) AS reply_position
+            FROM post_comment AS r
+            WHERE r.post_id = #{postId} AND r.root_comment_id IN
+            <foreach collection="rootIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+              AND EXISTS (SELECT 1 FROM campus_user AS u WHERE u.id = r.author_id)
+        )
         <include refid="commentColumns"/>
         <include refid="commentFrom"/>
-        WHERE c.post_id = #{postId} AND c.root_comment_id IN
-        <foreach collection="rootIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+        JOIN ranked_replies AS ranked ON ranked.id = c.id AND ranked.reply_position &lt;= #{limit}
         ORDER BY c.create_time, c.id
     </select>
-    <select id="getCommentReactionByCommentId" resultMap="commentReactionRow">
-        SELECT COUNT(*) AS likes, COALESCE(MAX(user_id = #{userId}), 0) AS liked
-        FROM comment_like WHERE comment_id = #{id}
+    <select id="listRepliesByRootId" resultMap="post_commentTableRow">
+        <include refid="commentColumns"/>
+        <include refid="commentFrom"/>
+        WHERE c.post_id = #{postId} AND c.root_comment_id = #{rootId}
+          AND EXISTS (SELECT 1 FROM campus_user AS u WHERE u.id = c.author_id)
+        <if test="cursor != null">
+            AND (c.create_time &gt; #{cursor.time} OR (c.create_time = #{cursor.time} AND c.id &gt; #{cursor.id}))
+        </if>
+        ORDER BY c.create_time, c.id LIMIT #{limit}
     </select>
     <insert id="insertComment">
         INSERT INTO post_comment (id, post_id, author_id, root_comment_id, reply_to_comment_id, content, media_id)
-        VALUES (#{id}, #{postId}, #{userId}, #{parentId}, #{replyToId}, #{content}, #{mediaId})
+        VALUES (#{row.id}, #{row.postId}, #{row.authorId}, #{row.rootCommentId}, #{row.replyToCommentId}, #{row.content}, #{row.mediaId})
     </insert>
+    <select id="countPostLikesByPostIds" resultType="long">
+        SELECT (SELECT COUNT(*) FROM post_like AS item WHERE item.post_id = requested.id)
+        FROM (
+            <foreach collection="postIds" item="postId" index="position" separator=" UNION ALL ">
+                SELECT #{postId} AS id, #{position} AS position_no
+            </foreach>
+        ) AS requested ORDER BY requested.position_no
+    </select>
+    <select id="countCommentsByPostIds" resultType="long">
+        SELECT (SELECT COUNT(*) FROM post_comment AS item WHERE item.post_id = requested.id)
+        FROM (
+            <foreach collection="postIds" item="postId" index="position" separator=" UNION ALL ">
+                SELECT #{postId} AS id, #{position} AS position_no
+            </foreach>
+        ) AS requested ORDER BY requested.position_no
+    </select>
+    <select id="listLikedPostIdsByUserId" resultType="string">
+        SELECT post_id FROM post_like WHERE user_id = #{userId} AND post_id IN
+        <foreach collection="postIds" item="postId" open="(" separator="," close=")">#{postId}</foreach>
+    </select>
+    <select id="listFavoritePostIdsByUserId" resultType="string">
+        SELECT post_id FROM post_favorite WHERE user_id = #{userId} AND post_id IN
+        <foreach collection="postIds" item="postId" open="(" separator="," close=")">#{postId}</foreach>
+    </select>
+    <select id="countCommentLikesById" resultType="long">SELECT COUNT(*) FROM comment_like WHERE comment_id = #{id}</select>
+    <select id="getCommentLikedByUserId" resultType="boolean">
+        SELECT EXISTS(SELECT 1 FROM comment_like WHERE comment_id = #{id} AND user_id = #{userId})
+    </select>
+    <select id="countCommentHeatById" resultType="long">
+        SELECT (SELECT COUNT(*) FROM post_comment WHERE root_comment_id = #{id})
+             + (SELECT COUNT(*) FROM comment_like WHERE comment_id = #{id})
+    </select>
+    <select id="listCommentsByIds" resultMap="post_commentTableRow">
+        <include refid="commentColumns"/><include refid="commentFrom"/>
+        WHERE c.id IN <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </select>
+    <select id="countCommentLikesByIds" resultType="long">
+        SELECT (SELECT COUNT(*) FROM comment_like AS item WHERE item.comment_id = requested.id)
+        FROM (<foreach collection="ids" item="id" index="position" separator=" UNION ALL ">
+            SELECT #{id} AS id, #{position} AS position_no
+        </foreach>) AS requested ORDER BY requested.position_no
+    </select>
+    <select id="listLikedCommentIdsByUserId" resultType="string">
+        SELECT comment_id FROM comment_like WHERE user_id = #{userId} AND comment_id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </select>
 </mapper>

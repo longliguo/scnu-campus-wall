@@ -1,7 +1,7 @@
 package edu.scnu.campuswall.infrastructure.adapter.port;
 
 import edu.scnu.campuswall.domain.post.adapter.port.IMediaStoragePort;
-import edu.scnu.campuswall.infrastructure.gateway.MediaObjectStorage;
+import edu.scnu.campuswall.infrastructure.minio.MediaObjectStorage;
 import org.springframework.stereotype.Component;
 
 @Component

@@ -1,11 +1,24 @@
 package edu.scnu.campuswall.trigger.http;
 
+import edu.scnu.campuswall.trigger.http.mapper.MediaHttpMapper;
+
+import edu.scnu.campuswall.trigger.http.mapper.CommunityResponseMapper;
+
+import edu.scnu.campuswall.trigger.http.mapper.PostResponseMapper;
+
+import edu.scnu.campuswall.cases.community.model.NotificationView;
+
+import edu.scnu.campuswall.cases.community.model.CommentView;
+
+import edu.scnu.campuswall.cases.community.ICommunityViewCase;
+
 import edu.scnu.campuswall.api.dto.CommentDTO.CommentReactionResponseDTO;
 import edu.scnu.campuswall.api.dto.CommentDTO.CommentRequestDTO;
 import edu.scnu.campuswall.api.dto.CommentDTO.CommentResponseDTO;
 import edu.scnu.campuswall.api.dto.FeedbackRequestDTO;
 import edu.scnu.campuswall.api.dto.NotificationDTO.MarkNoticesReadRequestDTO;
 import edu.scnu.campuswall.api.dto.NotificationDTO.NotificationResponseDTO;
+import edu.scnu.campuswall.api.dto.NotificationDTO.UnreadCountResponseDTO;
 import edu.scnu.campuswall.api.dto.PageResponseDTO;
 import edu.scnu.campuswall.api.dto.PostDTO.PostReactionResponseDTO;
 import edu.scnu.campuswall.api.dto.PostDTO.PostResponseDTO;
@@ -17,24 +30,15 @@ import edu.scnu.campuswall.cases.community.IPostViewCase;
 import edu.scnu.campuswall.cases.community.IInteractionCase;
 import edu.scnu.campuswall.types.exception.BusinessException;
 import edu.scnu.campuswall.domain.notification.service.INotificationService;
-import edu.scnu.campuswall.domain.post.model.entity.CommentEntity;
 import edu.scnu.campuswall.domain.post.model.valobj.InteractionVO;
-import edu.scnu.campuswall.domain.post.service.IInteractionService;
 import edu.scnu.campuswall.domain.post.service.IReportService;
 import edu.scnu.campuswall.domain.post.service.IFeedbackService;
 import edu.scnu.campuswall.domain.post.service.IPostService;
-import edu.scnu.campuswall.domain.profile.service.IProfileService;
 import edu.scnu.campuswall.types.paging.PageVO;
-import edu.scnu.campuswall.domain.notification.model.entity.NotificationEntity;
-import edu.scnu.campuswall.domain.post.model.aggregate.PostAggregate;
 import edu.scnu.campuswall.domain.post.model.valobj.CommentReactionVO;
-import edu.scnu.campuswall.domain.post.model.valobj.CommentThreadVO;
-import edu.scnu.campuswall.domain.profile.model.entity.ProfileEntity;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.List;
-import java.util.Optional;
 
 @RestController
 @RequestMapping("/api/v1")
@@ -42,26 +46,24 @@ public class InteractionController {
     private final IReportService reports;
     private final IFeedbackService feedback;
     private final IPostService posts;
-    private final IInteractionService interactions;
     private final INotificationService notifications;
-    private final IProfileService profiles;
+    private final ICommunityViewCase communityViews;
     private final IInteractionCase interactionCase;
     private final PostResponseMapper mapper;
 
-    private final HttpSession session;
+    private final BearerTokenHttpResolver session;
 
     private final IPostViewCase views;
 
-    public InteractionController(IPostService posts, IInteractionService interactions, INotificationService notifications,
-                                 IProfileService profiles, IInteractionCase interactionCase, PostResponseMapper mapper, HttpSession session, IPostViewCase views, IReportService reports, IFeedbackService feedback) {
+    public InteractionController(IPostService posts, INotificationService notifications,
+                                 ICommunityViewCase communityViews, IInteractionCase interactionCase, PostResponseMapper mapper, BearerTokenHttpResolver session, IPostViewCase views, IReportService reports, IFeedbackService feedback) {
         this.views = views;
         this.reports = reports;
         this.feedback = feedback;
         this.session = session;
         this.posts = posts;
-        this.interactions = interactions;
         this.notifications = notifications;
-        this.profiles = profiles;
+        this.communityViews = communityViews;
         this.interactionCase = interactionCase;
         this.mapper = mapper;
     }
@@ -71,14 +73,25 @@ public class InteractionController {
             @RequestHeader(name = "Authorization", required = false) String authorization,
             @RequestParam(defaultValue = "heat") String sort, @RequestParam(required = false) String cursor, @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "20") int size) {
-        String postId = id;
-        String postAuthor = posts.get(postId).authorId();
         String viewer = authorization == null ? null : session.requireUser(authorization);
-        PageVO<CommentThreadVO> threads = interactions.list(postId, sort, page, size, PageCursorHttpMapper.parse(cursor));
-        List<CommentResponseDTO> items =
-                threads.items().stream().map((CommentThreadVO thread) -> commentDTO(thread.root(), viewer, postAuthor, thread.replies().stream()
-                .map((CommentEntity reply) -> commentDTO(reply, viewer, postAuthor, List.of())).toList())).toList();
-        return new PageResponseDTO<>(items, threads.hasMore(), PageCursorHttpMapper.encode(threads.nextCursor()));
+        PageVO<CommentView> result = communityViews.comments(id, viewer, sort, page, size, PageCursorHttpMapper.parse(cursor));
+        return new PageResponseDTO<>(result.items().stream().map(CommunityResponseMapper::comment).toList(), result.hasMore(), PageCursorHttpMapper.encode(result.nextCursor()));
+    }
+
+    @GetMapping("/posts/{id}/comments/{commentId}/thread")
+    public CommentResponseDTO commentThread(@PathVariable String id, @PathVariable String commentId,
+            @RequestHeader(name = "Authorization", required = false) String authorization) {
+        String viewer = authorization == null ? null : session.requireUser(authorization);
+        return CommunityResponseMapper.comment(communityViews.thread(id, commentId, viewer));
+    }
+
+    @GetMapping("/posts/{id}/comments/{rootCommentId}/replies")
+    public PageResponseDTO<CommentResponseDTO> replies(@PathVariable String id, @PathVariable String rootCommentId,
+            @RequestHeader(name = "Authorization", required = false) String authorization,
+            @RequestParam(required = false) String cursor, @RequestParam(defaultValue = "20") int size) {
+        String viewer = authorization == null ? null : session.requireUser(authorization);
+        PageVO<CommentView> result = communityViews.replies(id, rootCommentId, viewer, size, PageCursorHttpMapper.parse(cursor));
+        return new PageResponseDTO<>(result.items().stream().map(CommunityResponseMapper::comment).toList(), result.hasMore(), PageCursorHttpMapper.encode(result.nextCursor()));
     }
 
     @PostMapping("/posts/{id}/comments")
@@ -87,8 +100,8 @@ public class InteractionController {
             @RequestHeader(name = "Authorization", required = false) String authorization,
             @RequestBody CommentRequestDTO request) {
         String user = session.requireUser(authorization);
-        return commentDTO(interactionCase.comment(id, user, request.replyToCommentId(),
-                request.content(), MediaHttpMapper.ids(request.images())), user, posts.get(id).authorId(), List.of());
+        return CommunityResponseMapper.comment(communityViews.comment(interactionCase.comment(id, user, request.replyToCommentId(),
+                request.content(), MediaHttpMapper.ids(request.images())), user));
     }
 
     @PutMapping("/posts/{id}/comments/{commentId}/like")
@@ -126,7 +139,7 @@ public class InteractionController {
             @RequestHeader(name = "Authorization", required = false) String authorization,
             @RequestParam(required = false) String cursor, @RequestParam(defaultValue = "1") int page, @RequestParam(defaultValue = "20") int size) {
         String user = session.requireUser(authorization);
-        return mapper.page(views.page(posts.favorites(user, page, size, PageCursorHttpMapper.parse(cursor)), user), user);
+        return mapper.page(views.page(posts.favorites(user, page, size, PageCursorHttpMapper.parse(cursor)), user));
     }
 
     @GetMapping("/me/notifications")
@@ -135,18 +148,16 @@ public class InteractionController {
             @RequestParam(defaultValue = "comment") String type, @RequestParam(required = false) String cursor, @RequestParam(defaultValue = "1") int page,
             @RequestParam(defaultValue = "false") boolean unreadOnly,
             @RequestParam(defaultValue = "20") int size) {
-        PageVO<NotificationEntity> inbox =
-                notifications.list(session.requireUser(authorization), type, unreadOnly, page, size, PageCursorHttpMapper.parse(cursor));
-        List<NotificationResponseDTO> items = inbox.items().stream().map((NotificationEntity event) -> {
-            ProfileEntity actor = profiles.get(event.actor());
-            Optional<PostAggregate> post = posts.find(event.postId());
-            String content = post.map((PostAggregate item) -> item.content()).orElse("帖子已删除");
-            String preview = content.substring(0, Math.min(60, content.length()));
-            return new NotificationResponseDTO(event.id(), event.type(), actor.nickname(), MediaHttpMapper.url(actor.avatar()), event.postId(),
-                    event.commentId(), preview, post.isPresent(), event.content(), event.createdAt(),
-                    "verified".equals(actor.verification()));
-        }).toList();
-        return new PageResponseDTO<>(items, inbox.hasMore(), PageCursorHttpMapper.encode(inbox.nextCursor()));
+        PageVO<NotificationView> result = communityViews.notifications(session.requireUser(authorization), type, unreadOnly, page, size, PageCursorHttpMapper.parse(cursor));
+        return new PageResponseDTO<>(result.items().stream().map(CommunityResponseMapper::notification).toList(), result.hasMore(), PageCursorHttpMapper.encode(result.nextCursor()));
+    }
+
+    @GetMapping("/me/notifications/unread-count")
+    public UnreadCountResponseDTO unreadCount(
+            @RequestHeader(name = "Authorization", required = false) String authorization,
+            @RequestParam String type) {
+        return new UnreadCountResponseDTO(
+                notifications.unreadCount(session.requireUser(authorization), type));
     }
 
     @PutMapping("/me/notifications/read")
@@ -169,19 +180,6 @@ public class InteractionController {
     public void feedback(@RequestHeader(name = "Authorization", required = false) String authorization,
                          @RequestBody FeedbackRequestDTO request) {
         feedback.feedback(session.requireUser(authorization), request.content());
-    }
-
-    private CommentResponseDTO commentDTO(CommentEntity comment, String viewer, String postAuthor, List<CommentResponseDTO> replies) {
-        ProfileEntity profile = profiles.get(comment.authorId());
-        CommentReactionVO reaction = interactions.commentReaction(comment.id(), viewer);
-        String replyAuthorId = comment.replyToId() != null && !comment.replyToId().equals(comment.parentId())
-                ? interactions.requireComment(comment.postId(), comment.replyToId()).authorId() : null;
-        ProfileEntity replyProfile = replyAuthorId == null ? null : profiles.get(replyAuthorId);
-        String replyToAuthor = replyProfile == null ? null : replyProfile.nickname();
-        return new CommentResponseDTO(comment.id(), comment.parentId(), profile.nickname(), MediaHttpMapper.url(profile.avatar()),
-                comment.content(), MediaHttpMapper.urls(comment.images()), comment.createdAt(), reaction.likes(), reaction.liked(), replies,
-                postAuthor.equals(comment.authorId()), replyToAuthor, postAuthor.equals(replyAuthorId),
-                "verified".equals(profile.verification()), replyProfile != null && "verified".equals(replyProfile.verification()));
     }
 
     private static boolean active(SetReactionStateRequestDTO request) {

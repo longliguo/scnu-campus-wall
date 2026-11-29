@@ -5,7 +5,8 @@ import edu.scnu.campuswall.domain.post.adapter.port.IPostSearchPort;
 import edu.scnu.campuswall.domain.post.model.entity.PostSearchHitEntity;
 import edu.scnu.campuswall.infrastructure.adapter.repository.MysqlPostRepository;
 import edu.scnu.campuswall.domain.post.service.impl.PostQueryServiceImpl;
-import edu.scnu.campuswall.infrastructure.dao.CampusIds;
+import edu.scnu.campuswall.infrastructure.dao.IMediaDao;
+import edu.scnu.campuswall.infrastructure.dao.IProfileDao;
 import edu.scnu.campuswall.infrastructure.dao.IPostDao;
 import edu.scnu.campuswall.infrastructure.dao.ITaskDao;
 import edu.scnu.campuswall.types.paging.PageVO;
@@ -38,7 +39,7 @@ class PostSearchQueryTest {
         when(posts.listVisiblePostsByIds(eq(List.of("p3")), isNull(), isNull())).thenReturn(List.of(row("p3")));
         when(posts.listPostMediaByPostIds(anyList())).thenReturn(List.of());
         MysqlPostRepository repository =
-                new MysqlPostRepository(mock(CampusIds.class), posts, mock(ITaskDao.class));
+                repository(posts);
         PostQueryServiceImpl query = new PostQueryServiceImpl(repository, search);
         PageVO<PostAggregate> page = query.list(null, "测试", null, 1, 2, null);
         assertEquals(List.of("p2", "p1"), page.items().stream().map((PostAggregate post) -> post.id()).toList());
@@ -56,13 +57,14 @@ class PostSearchQueryTest {
         PagePositionVO cursor = new PagePositionVO(0,0,TIME,"p1");
         when(search.search("测试", null, null, 0L, 21, cursor)).thenReturn(List.of());
         MysqlPostRepository repository =
-                new MysqlPostRepository(mock(CampusIds.class), posts, mock(ITaskDao.class));
+                repository(posts);
         PostQueryServiceImpl query = new PostQueryServiceImpl(repository, search);
         PageVO<PostAggregate> page = query.list(null,"测试",null,99999,20,cursor);
         assertTrue(page.items().isEmpty());
         assertFalse(page.hasMore());
         assertNull(page.nextCursor());
-        verifyNoInteractions(posts);
+        verify(posts, never()).listVisiblePostsByIds(anyList(), any(), any());
+        verify(posts, never()).listPostMediaByPostIds(anyList());
     }
 
     @Test
@@ -86,9 +88,9 @@ class PostSearchQueryTest {
             return ids.stream().filter((String id) -> id.startsWith("p")).map(PostSearchQueryTest::row).toList();
         });
         MysqlPostRepository repository =
-                new MysqlPostRepository(mock(CampusIds.class), posts, mock(ITaskDao.class));
+                repository(posts);
         PostQueryServiceImpl query = new PostQueryServiceImpl(repository, search);
-        assertThrows(edu.scnu.campuswall.types.exception.SearchUnavailableException.class,
+        assertThrows(edu.scnu.campuswall.domain.post.exception.SearchUnavailableException.class,
                 () -> query.list(null, "测试", null, 1, 20, null));
         verify(search, times(10)).search(eq("测试"), isNull(), isNull(), anyLong(), eq(21), any());
         verify(posts).listPostMediaByPostIds(java.util.stream.IntStream.range(0, 20).mapToObj((int index) -> "p" + index).toList());
@@ -145,11 +147,24 @@ class PostSearchQueryTest {
         assertTrue(query.list(null, "不存在", "u1", 1, 20, null).items().isEmpty());
     }
 
+    private static MysqlPostRepository repository(IPostDao posts) {
+        IProfileDao users = mock(IProfileDao.class);
+        edu.scnu.campuswall.infrastructure.dao.po.CampusUserPO user = new edu.scnu.campuswall.infrastructure.dao.po.CampusUserPO();
+        user.setId("user-id");
+        user.setUserCode("u1");
+        when(users.listUsersByIds(List.of("user-id"))).thenReturn(List.of(user));
+        edu.scnu.campuswall.infrastructure.dao.po.PostCategoryPO category = new edu.scnu.campuswall.infrastructure.dao.po.PostCategoryPO();
+        category.setId("category-id");
+        category.setCode("life");
+        when(posts.listCategoriesByIds(List.of("category-id"))).thenReturn(List.of(category));
+        return new MysqlPostRepository(users, mock(IMediaDao.class), posts, mock(ITaskDao.class));
+    }
+
     private static PostPO row(String id) {
         PostPO row = new PostPO();
         row.setId(id);
-        row.setUserCode("u1");
-        row.setCode("life");
+        row.setAuthorId("user-id");
+        row.setCategoryId("category-id");
         row.setContent("测试");
         row.setPinned(false);
         row.setPinOrder(0L);

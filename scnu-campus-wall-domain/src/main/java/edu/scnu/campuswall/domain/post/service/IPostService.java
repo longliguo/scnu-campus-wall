@@ -14,6 +14,7 @@ public interface IPostService {
     PageVO<PostAggregate> hot(int page, int size);
     PostAggregate get(String id);
     PageVO<PostAggregate> favorites(String user, int page, int size, PagePositionVO cursor);
+    List<PostAggregate> findMany(List<String> ids);
     Optional<PostAggregate> find(String id);
     PostAggregate view(String id);
     void remove(String id, String user);

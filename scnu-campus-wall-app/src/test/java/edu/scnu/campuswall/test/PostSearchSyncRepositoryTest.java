@@ -16,8 +16,12 @@ class PostSearchSyncRepositoryTest {
     void mapsGenericPersistenceTasksToPostSpecificPendingTasks() {
         ITaskDao tasks = mock(ITaskDao.class);
         MysqlPostSearchSyncRepository repository = new MysqlPostSearchSyncRepository(tasks,
-                mock(IPostSearchDocumentDao.class));
-        when(tasks.listPendingTasks("post_search_sync", 200)).thenReturn(List.of(new TaskPO(7L, "post-id")));
+                mock(IPostSearchDocumentDao.class), mock(edu.scnu.campuswall.infrastructure.dao.IProfileDao.class),
+                mock(edu.scnu.campuswall.infrastructure.dao.IPostDao.class));
+        TaskPO task = new TaskPO();
+        task.setId(7L);
+        task.setBusinessId("post-id");
+        when(tasks.listPendingTasks("post_search_sync", 200)).thenReturn(List.of(task));
         List<PostSearchSyncTaskEntity> result = repository.pending(200);
         assertEquals(7L, result.get(0).id());
         assertEquals("post-id", result.get(0).postId());

@@ -1,6 +1,7 @@
 package edu.scnu.campuswall.infrastructure.adapter.repository;
 
 import edu.scnu.campuswall.types.paging.Pagination;
+import edu.scnu.campuswall.test.support.MemoryPagination;
 import edu.scnu.campuswall.types.paging.PagePositionVO;
 import edu.scnu.campuswall.types.paging.PageVO;
 import edu.scnu.campuswall.domain.notification.adapter.repository.INotificationRepository;
@@ -40,7 +41,13 @@ public class LocalNotificationRepository implements INotificationRepository {
         Stream<NotificationEntity> items = inboxes.getOrDefault(recipient, List.of()).stream()
                 .filter((NotificationEntity event) -> type.equals(event.type()))
                 .filter((NotificationEntity event) -> !unreadOnly || !read.contains(event.id()));
-        return Pagination.seek(items, cursor, page, size, (NotificationEntity event) -> new PagePositionVO(0, 0, event.createdAt(), event.id()));
+        return MemoryPagination.seek(items, cursor, page, size, (NotificationEntity event) -> new PagePositionVO(0, 0, event.createdAt(), event.id()));
+    }
+
+    @Override
+    public synchronized long countUnread(String recipient, String type) {
+        return inboxes.getOrDefault(recipient, List.of()).stream()
+                .filter((NotificationEntity event) -> type.equals(event.type()) && !read.contains(event.id())).count();
     }
 
     @Override

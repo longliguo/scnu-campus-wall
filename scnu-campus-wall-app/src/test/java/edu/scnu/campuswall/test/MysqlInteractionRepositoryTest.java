@@ -1,7 +1,8 @@
 package edu.scnu.campuswall.test;
 
 import edu.scnu.campuswall.infrastructure.adapter.repository.MysqlInteractionRepository;
-import edu.scnu.campuswall.infrastructure.dao.CampusIds;
+import edu.scnu.campuswall.infrastructure.dao.IMediaDao;
+import edu.scnu.campuswall.infrastructure.dao.IProfileDao;
 import edu.scnu.campuswall.infrastructure.dao.IInteractionDao;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataAccessResourceFailureException;
@@ -11,14 +12,32 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
 class MysqlInteractionRepositoryTest {
-    private final CampusIds ids = mock(CampusIds.class);
+    private final IMediaDao mediaIds = mock(IMediaDao.class);
+    private final IProfileDao ids = mock(IProfileDao.class);
     private final IInteractionDao dao = mock(IInteractionDao.class);
     private final MysqlInteractionRepository repository =
-            new MysqlInteractionRepository(ids, dao);
+            new MysqlInteractionRepository(ids, mediaIds, dao);
+
+    @Test
+    void batchesCommentReactionsAndSkipsEmptyQueries() {
+        when(ids.getUserIdByCode("viewer")).thenReturn("user-id");
+        when(dao.countCommentLikesByIds(java.util.List.of("b", "a"))).thenReturn(java.util.List.of(2L, 0L));
+        when(dao.listLikedCommentIdsByUserId(java.util.List.of("b", "a"), "user-id")).thenReturn(java.util.List.of("b"));
+        java.util.Map<String, edu.scnu.campuswall.domain.post.model.valobj.CommentReactionVO> result = repository.commentReactions(java.util.List.of("b", "a"), "viewer");
+        assertEquals(2, result.get("b").likes());
+        assertTrue(result.get("b").liked());
+        assertEquals(0, result.get("a").likes());
+        assertFalse(result.get("a").liked());
+        assertTrue(repository.commentReactions(java.util.List.of(), null).isEmpty());
+        assertTrue(repository.findComments(java.util.List.of()).isEmpty());
+        verify(dao).countCommentLikesByIds(java.util.List.of("b", "a"));
+        verify(dao).listLikedCommentIdsByUserId(java.util.List.of("b", "a"), "user-id");
+        verifyNoMoreInteractions(dao);
+    }
 
     @Test
     void postLikesPreserveIdempotenceAndOnlyChangePostLikes() {
-        when(ids.userId("actor")).thenReturn("user-id");
+        when(ids.getUserIdByCode("actor")).thenReturn("user-id");
         DataAccessResourceFailureException failure = new DataAccessResourceFailureException("数据库不可用");
         when(dao.insertPostLike("post", "user-id")).thenReturn(1, 0)
                 .thenThrow(new DuplicateKeyException("关系已存在")).thenThrow(failure);
@@ -38,7 +57,7 @@ class MysqlInteractionRepositoryTest {
 
     @Test
     void favoritesPreserveIdempotenceAndOnlyChangeFavorites() {
-        when(ids.userId("actor")).thenReturn("user-id");
+        when(ids.getUserIdByCode("actor")).thenReturn("user-id");
         DataAccessResourceFailureException failure = new DataAccessResourceFailureException("数据库不可用");
         when(dao.insertPostFavorite("post", "user-id")).thenReturn(1, 0)
                 .thenThrow(new DuplicateKeyException("关系已存在")).thenThrow(failure);
@@ -58,7 +77,7 @@ class MysqlInteractionRepositoryTest {
 
     @Test
     void commentLikesPreserveIdempotenceAndOnlyChangeCommentLikes() {
-        when(ids.userId("actor")).thenReturn("user-id");
+        when(ids.getUserIdByCode("actor")).thenReturn("user-id");
         DataAccessResourceFailureException failure = new DataAccessResourceFailureException("数据库不可用");
         when(dao.insertCommentLike("comment", "user-id")).thenReturn(1, 0)
                 .thenThrow(new DuplicateKeyException("关系已存在")).thenThrow(failure);

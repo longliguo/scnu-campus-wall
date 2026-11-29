@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { nextTick, shallowRef } from 'vue'
-import { onLoad, onReachBottom, onShareAppMessage } from '@dcloudio/uni-app'
+import { onLoad, onUnload, onReachBottom, onShareAppMessage } from '@dcloudio/uni-app'
 import { api } from '../../api/community'
 import { imageUrl, message, showError } from '../../api/client'
 import type { Comment, Post } from '../../api/types'
@@ -22,8 +22,15 @@ const reply = shallowRef<Comment>()
 const busy = shallowRef(false)
 const voting = shallowRef('')
 const expandedThreads = shallowRef<string[]>([])
+const replyLoading = shallowRef<string[]>([])
+const replyErrors = shallowRef<Record<string, string>>({})
+let replyGeneration = 0
 const replyPreviewSize = 3
-const { items, error, loading, hasMore, clear, load, retry } = usePagedList((page, cursor) => api.comments(id.value, sort.value, page, cursor))
+const loadedReplies = new Map<string, Pick<Comment, 'replies' | 'repliesHasMore' | 'repliesNextCursor'>>()
+const { items, error, loading, hasMore, clear, load, retry } = usePagedList<Comment>(async (page, cursor) => {
+  const result = await api.comments(id.value, sort.value, page, cursor)
+  return { ...result, items: result.items.map(root => ({ ...root, ...loadedReplies.get(root.id) })) }
+})
 
 async function refresh() {
   if (!id.value) { postError.value = '帖子地址无效'; return }
@@ -40,6 +47,9 @@ async function refresh() {
 function changeSort(value: 'heat' | 'time') {
   if (sort.value === value) return
   sort.value = value
+  resetReplyRequests()
+  loadedReplies.clear()
+  expandedThreads.value = []
   clear()
   void load()
 }
@@ -63,7 +73,23 @@ function compose(comment?: Comment) {
 async function commentSent() {
   composing.value = false
   if (post.value) updatePost({ ...post.value, comments: post.value.comments + 1 })
-  await load()
+  const target = reply.value
+  resetReplyRequests()
+  const generation = replyGeneration
+  if (!target) {
+    loadedReplies.clear()
+    expandedThreads.value = []
+    await load()
+    return
+  }
+  loadedReplies.delete(target.rootCommentId || target.id)
+  try {
+    const thread = await api.commentThread(id.value, target.id)
+    if (generation !== replyGeneration) return
+    const exists = items.value.some(item => item.id === thread.id)
+    items.value = exists ? items.value.map(item => item.id === thread.id ? thread : item) : [thread, ...items.value]
+    setThreadExpanded(thread.id, false)
+  } catch (cause) { showError(cause) }
 }
 
 function updatePost(updated: Post) {
@@ -81,6 +107,43 @@ function visibleReplies(thread: Comment) {
   return expandedThreads.value.includes(thread.id) ? thread.replies : thread.replies.slice(0, replyPreviewSize)
 }
 
+function resetReplyRequests() {
+  replyGeneration++
+  replyLoading.value = []
+  replyErrors.value = {}
+}
+
+async function loadReplies(thread: Comment) {
+  if (replyLoading.value.includes(thread.id) || !thread.repliesHasMore) return false
+  const generation = replyGeneration
+  replyLoading.value = [...replyLoading.value, thread.id]
+  replyErrors.value = { ...replyErrors.value, [thread.id]: '' }
+  try {
+    const page = await api.replies(id.value, thread.id, thread.repliesNextCursor || undefined)
+    if (generation !== replyGeneration) return false
+    items.value = items.value.map(root => {
+      if (root.id !== thread.id) return root
+      const ids = new Set(root.replies.map(item => item.id))
+      const appended = page.items.filter(item => {
+        if (ids.has(item.id)) return false
+        ids.add(item.id)
+        return true
+      })
+      const state = { replies: [...root.replies, ...appended], repliesHasMore: page.hasMore,
+        repliesNextCursor: page.nextCursor || null }
+      loadedReplies.set(root.id, state)
+      return { ...root, ...state }
+    })
+    setThreadExpanded(thread.id, true)
+    return true
+  } catch (cause) {
+    if (generation === replyGeneration) replyErrors.value = { ...replyErrors.value, [thread.id]: message(cause) }
+    return false
+  } finally {
+    if (generation === replyGeneration) replyLoading.value = replyLoading.value.filter(value => value !== thread.id)
+  }
+}
+
 function report() {
   if (busy.value || !requireSession()) return
   uni.navigateTo({ url: '/pages/report/index?id=' + id.value })
@@ -94,7 +157,11 @@ async function vote(comment: Comment) {
     items.value = items.value.map(root => {
       if (root.id === comment.id) return { ...root, ...reaction }
       if (!root.replies.some(item => item.id === comment.id)) return root
-      return { ...root, replies: root.replies.map(item => item.id === comment.id ? { ...item, ...reaction } : item) }
+      const updated = { ...root, replies: root.replies.map(item => item.id === comment.id ? { ...item, ...reaction } : item) }
+      if (loadedReplies.has(root.id)) loadedReplies.set(root.id, {
+        replies: updated.replies, repliesHasMore: updated.repliesHasMore, repliesNextCursor: updated.repliesNextCursor,
+      })
+      return updated
     })
   } catch (cause) { showError(cause) }
   finally { voting.value = '' }
@@ -125,18 +192,33 @@ function share() {
 
 onLoad(async options => {
   id.value = String(options?.id || '')
+  const generation = replyGeneration
   await refresh()
+  if (generation !== replyGeneration) return
   const target = String(options?.commentId || '')
   if (!target) return
-  const containsTarget = () => items.value.some(item => item.id === target || item.replies.some(child => child.id === target))
-  while (hasMore.value && !loading.value && !error.value && !containsTarget()) await load(false)
-  if (containsTarget()) {
-    const thread = items.value.find(item => item.replies.some(child => child.id === target))
-    if (thread) setThreadExpanded(thread.id, true)
-    await nextTick()
-    uni.pageScrollTo({ selector: '#comment-' + target, duration: 250 })
-  }
+  try {
+    let thread = items.value.find(item => item.id === target || item.replies.some(child => child.id === target))
+    if (!thread) {
+      thread = await api.commentThread(id.value, target)
+      if (generation !== replyGeneration) return
+      items.value = [thread, ...items.value.filter(item => item.id !== thread!.id)]
+    }
+    const rootId = thread.id
+    while (thread.repliesHasMore && thread.id !== target && !thread.replies.some(item => item.id === target)) {
+      if (!await loadReplies(thread)) break
+      if (generation !== replyGeneration) return
+      thread = items.value.find(item => item.id === rootId)!
+    }
+    if (generation !== replyGeneration) return
+    if (thread.id === target || thread.replies.some(item => item.id === target)) {
+      setThreadExpanded(thread.id, true)
+      await nextTick()
+      uni.pageScrollTo({ selector: '#comment-' + target, duration: 250 })
+    }
+  } catch (cause) { showError(cause) }
 })
+onUnload(() => { resetReplyRequests(); loadedReplies.clear() })
 onReachBottom(() => { void load(false) })
 onShareAppMessage(() => ({ title: post.value?.content.slice(0, 48) || '南海华师校园墙', path: `/pages/post/index?id=${id.value}` }))
 </script>
@@ -229,9 +311,14 @@ onShareAppMessage(() => ({ title: post.value?.content.slice(0, 48) || '南海华
               </view>
                 </view>
               </view>
+              <text v-if="replyErrors[comment.id]" class="reply-error" role="alert">{{ replyErrors[comment.id] }}</text>
+              <button v-if="comment.repliesHasMore" class="thread-toggle" :disabled="replyLoading.includes(comment.id)"
+                @tap="loadReplies(comment)">
+                {{ replyLoading.includes(comment.id) ? '加载中...' : replyErrors[comment.id] ? '加载失败，点击重试' : '查看更多回复' }}
+              </button>
               <button v-if="comment.replies.length > replyPreviewSize" class="thread-toggle"
                 @tap="setThreadExpanded(comment.id, !expandedThreads.includes(comment.id))">
-                {{ expandedThreads.includes(comment.id) ? '收起 ⌃' : '展示剩余的 ' + (comment.replies.length - replyPreviewSize) + ' 条回复 ⌄' }}
+                {{ expandedThreads.includes(comment.id) ? '收起回复' : '展开已加载回复' }}
               </button>
             </view>
           </view>
@@ -296,7 +383,8 @@ onShareAppMessage(() => ({ title: post.value?.content.slice(0, 48) || '南海华
 .nested { display: flex; align-items: flex-start; gap: 13rpx; padding-bottom: 15rpx; }
 .nested > .avatar { width: 41rpx; height: 41rpx; }
 .nested .comment-copy { font-size: 26rpx; }
-.thread-toggle { padding: 6rpx 0 12rpx 54rpx; background: transparent; color: #858585; font-size: 22rpx; }
+.reply-error { display: block; color: #b42318; font-size: 24rpx; }
+.thread-toggle { min-height: 88rpx; padding: 6rpx 0 12rpx 54rpx; background: transparent; color: #858585; font-size: 22rpx; }
 .reply { padding: 9rpx 5rpx; background: transparent; color: #858585; font-size: 22rpx; }
 .comment-like { margin-left: auto; min-width: 53rpx; min-height: 46rpx; justify-content: flex-end; padding: 7rpx 8rpx; background: transparent; color: #777; font-size: 22rpx; gap: 4rpx; }
 .comment-like .wall-icon { width: 26rpx; height: 26rpx; }

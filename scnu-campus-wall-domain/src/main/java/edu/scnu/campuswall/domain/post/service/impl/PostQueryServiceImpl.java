@@ -10,7 +10,7 @@ import edu.scnu.campuswall.domain.post.model.aggregate.PostAggregate;
 import edu.scnu.campuswall.domain.post.model.entity.PostSearchHitEntity;
 import edu.scnu.campuswall.domain.post.model.valobj.CategoryEnumVO;
 import edu.scnu.campuswall.domain.post.service.IPostQueryService;
-import edu.scnu.campuswall.types.exception.SearchUnavailableException;
+import edu.scnu.campuswall.domain.post.exception.SearchUnavailableException;
 import org.springframework.stereotype.Service;
 
 import java.time.Duration;

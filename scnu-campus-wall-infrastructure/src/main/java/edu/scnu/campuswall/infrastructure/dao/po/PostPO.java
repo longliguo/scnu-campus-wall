@@ -2,24 +2,22 @@ package edu.scnu.campuswall.infrastructure.dao.po;
 
 import lombok.Getter;
 import lombok.Setter;
-
 import java.time.Instant;
 
-/** 帖子及收藏分页投影。 */
+/** post 表的完整持久化映射。 */
 @Getter
 @Setter
 public class PostPO {
     private String id;
+    private String authorId;
+    private String categoryId;
     private String content;
     private String contactType;
     private String contactAccount;
     private Boolean pinned;
     private Long pinOrder;
-    private Instant createTime;
-    private Long viewCount;
     private Instant removeTime;
-    private String userCode;
-    private String code;
-    private Instant favoriteTime;
-    private String favoriteId;
+    private Long viewCount;
+    private Instant createTime;
+    private Instant updateTime;
 }

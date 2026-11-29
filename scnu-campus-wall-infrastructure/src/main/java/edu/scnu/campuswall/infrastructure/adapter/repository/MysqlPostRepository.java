@@ -6,16 +6,21 @@ import edu.scnu.campuswall.types.paging.PageVO;
 import edu.scnu.campuswall.domain.post.adapter.repository.IPostRepository;
 import edu.scnu.campuswall.domain.post.model.aggregate.PostAggregate;
 import edu.scnu.campuswall.domain.post.model.valobj.CategoryEnumVO;
-import edu.scnu.campuswall.infrastructure.dao.CampusIds;
+import edu.scnu.campuswall.infrastructure.dao.IProfileDao;
+import edu.scnu.campuswall.infrastructure.dao.IMediaDao;
 import edu.scnu.campuswall.infrastructure.dao.IPostDao;
 import edu.scnu.campuswall.infrastructure.dao.ITaskDao;
-import edu.scnu.campuswall.infrastructure.dao.po.TaskTypeEnum;
-import edu.scnu.campuswall.infrastructure.dao.po.PostMediaPO;
 import edu.scnu.campuswall.infrastructure.dao.po.PostPO;
+import edu.scnu.campuswall.infrastructure.dao.po.PostMediaPO;
 import org.springframework.stereotype.Repository;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.HashMap;
+import java.util.Map;
+import edu.scnu.campuswall.infrastructure.dao.po.CampusUserPO;
+import edu.scnu.campuswall.infrastructure.dao.po.MediaPO;
+import edu.scnu.campuswall.infrastructure.dao.po.PostCategoryPO;
+import edu.scnu.campuswall.infrastructure.dao.po.PostFavoritePO;
 import java.util.List;
 import java.util.ArrayList;
 import java.util.Objects;
@@ -23,12 +28,16 @@ import java.util.Optional;
 
 @Repository
 public class MysqlPostRepository implements IPostRepository {
-    private final CampusIds db;
+    private static final String POST_SEARCH_SYNC_TASK_TYPE = "post_search_sync";
+
+    private final IProfileDao userIds;
+    private final IMediaDao mediaIds;
     private final IPostDao posts;
     private final ITaskDao searchTasks;
 
-    public MysqlPostRepository(CampusIds db, IPostDao posts, ITaskDao searchTasks) {
-        this.db = db;
+    public MysqlPostRepository(IProfileDao userIds, IMediaDao mediaIds, IPostDao posts, ITaskDao searchTasks) {
+        this.userIds = userIds;
+        this.mediaIds = mediaIds;
         this.posts = posts;
         this.searchTasks = searchTasks;
     }
@@ -36,12 +45,24 @@ public class MysqlPostRepository implements IPostRepository {
     @Override
     @Transactional
     public PostAggregate insert(PostAggregate post) {
-        posts.insertPost(post.id(), db.userId(post.authorId()), posts.getCategoryIdByCode(post.category().code()), post.content(),
-                post.contactType(), post.contactAccount(), post.pinned(), post.pinOrder());
+        PostPO row = new PostPO();
+        row.setId(post.id());
+        row.setAuthorId(java.util.Objects.requireNonNull(userIds.getUserIdByCode(post.authorId())));
+        row.setCategoryId(posts.getCategoryIdByCode(post.category().code()));
+        row.setContent(post.content());
+        row.setContactType(post.contactType());
+        row.setContactAccount(post.contactAccount());
+        row.setPinned(post.pinned());
+        row.setPinOrder(post.pinOrder());
+        posts.insertPost(row);
         for (int i = 0; i < post.images().size(); i++) {
-            posts.insertPostMedia(post.id(), i + 1, db.mediaId(post.images().get(i)));
+            PostMediaPO relation = new PostMediaPO();
+            relation.setPostId(post.id());
+            relation.setPositionNo(i + 1);
+            relation.setMediaId(java.util.Objects.requireNonNull(mediaIds.getReadyMediaIdByCode(post.images().get(i))));
+            posts.insertPostMedia(relation);
         }
-        searchTasks.insertTask(TaskTypeEnum.POST_SEARCH_SYNC.code(), post.id());
+        searchTasks.insertTask(POST_SEARCH_SYNC_TASK_TYPE, post.id());
         return find(post.id()).orElseThrow();
     }
 
@@ -59,45 +80,35 @@ public class MysqlPostRepository implements IPostRepository {
 
     private PageVO<PostAggregate> page(String category, String author, boolean hot, int page, int size, PagePositionVO cursor) {
         List<PostPO> rows = posts.listPosts(category, author, hot, size + 1, Pagination.offset(page, size), cursor);
-        return toPage(rows, size, false);
+        boolean more = rows.size() > size;
+        List<PostAggregate> items = assemble(rows.subList(0, Math.min(size, rows.size())));
+        PostAggregate last = items.isEmpty() ? null : items.get(items.size() - 1);
+        return new PageVO<>(items, more, more ? new PagePositionVO(last.pinned() ? 1 : 0,
+                last.pinOrder(), last.createdAt(), last.id()) : null);
     }
 
     @Override
     public List<PostAggregate> listVisible(List<String> ids, CategoryEnumVO category, String author) {
         if (ids.isEmpty()) return List.of();
-        List<PostAggregate> items = posts.listVisiblePostsByIds(ids, category == null ? null : category.code(), author)
-                .stream().map(this::toPost).toList();
-        return withMedia(items);
-    }
-
-    private List<PostAggregate> withMedia(List<PostAggregate> items) {
-        if (items.isEmpty()) return List.of();
-        HashMap<String, List<String>> images = new HashMap<String, List<String>>();
-        for (PostMediaPO row : posts.listPostMediaByPostIds(items.stream().map(PostAggregate::id).toList())) {
-            images.computeIfAbsent(row.getPostId(), (String ignored) -> new ArrayList<String>())
-                    .add(row.getMediaCode());
-        }
-        return items.stream().map((PostAggregate post) -> withImages(post, images.getOrDefault(post.id(), List.of())))
-                .toList();
+        return assemble(posts.listVisiblePostsByIds(ids, category == null ? null : category.code(), author));
     }
 
     @Override
     public PageVO<PostAggregate> favorites(String user, int page, int size, PagePositionVO cursor) {
         long offset = Pagination.offset(page, size);
-        return toPage(posts.listFavoritePostsByUserId(db.userId(user), size + 1, offset, cursor), size, true);
-    }
-
-    private PageVO<PostAggregate> toPage(List<PostPO> rows, int size, boolean favorite) {
+        List<PostFavoritePO> rows = posts.listFavoritePostsByUserId(
+                Objects.requireNonNull(userIds.getUserIdByCode(user)), size + 1, offset, cursor);
+        List<PostFavoritePO> selected = rows.subList(0, Math.min(size, rows.size()));
+        if (selected.isEmpty()) return new PageVO<>(List.of(), false);
+        List<PostAggregate> hydrated = assemble(posts.listVisiblePostsByIds(
+                selected.stream().map(PostFavoritePO::getPostId).toList(), null, null));
+        Map<String, PostAggregate> byId = new HashMap<String, PostAggregate>();
+        for (PostAggregate post : hydrated) byId.put(post.id(), post);
+        List<PostAggregate> items = selected.stream().map((PostFavoritePO row) -> byId.get(row.getPostId()))
+                .filter(Objects::nonNull).toList();
         boolean more = rows.size() > size;
-        List<PostAggregate> items = rows.subList(0, Math.min(size, rows.size())).stream().map(this::toPost).toList();
-        if (items.isEmpty()) {
-            return new PageVO<>(List.of(), false);
-        }
-        PostAggregate last = items.get(items.size() - 1);
-        PostPO row = rows.get(items.size() - 1);
-        PagePositionVO key = favorite ? new PagePositionVO(0, 0, row.getFavoriteTime(),
-                row.getFavoriteId()) : new PagePositionVO(last.pinned() ? 1 : 0, last.pinOrder(), last.createdAt(), last.id());
-        return new PageVO<>(withMedia(items), more, more ? key : null);
+        PostFavoritePO last = selected.get(selected.size() - 1);
+        return new PageVO<>(items, more, more ? new PagePositionVO(0, 0, last.getCreateTime(), last.getId()) : null);
     }
 
     @Override
@@ -106,21 +117,39 @@ public class MysqlPostRepository implements IPostRepository {
     }
 
     private Optional<PostAggregate> find(String id, boolean lock) {
-        return Optional.ofNullable(posts.getPostById(id, lock)).map(this::toPost).map((PostAggregate post) -> withImages(post,
-                posts.listPostMediaByPostIds(List.of(post.id())).stream()
-                        .map(PostMediaPO::getMediaCode).toList()));
+        PostPO row = posts.getPostById(id, lock);
+        return row == null ? Optional.empty() : assemble(List.of(row)).stream().findFirst();
     }
 
-    private PostAggregate toPost(PostPO row) {
-        return new PostAggregate(row.getId(), row.getUserCode(), CategoryEnumVO.of(row.getCode()),
-                row.getContent(), List.of(), Objects.requireNonNullElse(row.getContactType(), ""),
-                Objects.requireNonNullElse(row.getContactAccount(), ""), row.getPinned(), row.getPinOrder(),
-                row.getCreateTime(), row.getViewCount(), row.getRemoveTime() != null);
-    }
-
-    private PostAggregate withImages(PostAggregate post, List<String> images) {
-        return new PostAggregate(post.id(), post.authorId(), post.category(), post.content(), images,
-                post.contactType(), post.contactAccount(), post.pinned(), post.pinOrder(), post.createdAt(), post.views(), post.removed());
+    private List<PostAggregate> assemble(List<PostPO> rows) {
+        if (rows.isEmpty()) return List.of();
+        Map<String, String> authors = new HashMap<String, String>();
+        for (CampusUserPO user : userIds.listUsersByIds(rows.stream().map(PostPO::getAuthorId).distinct().toList())) {
+            authors.put(user.getId(), user.getUserCode());
+        }
+        Map<String, CategoryEnumVO> categories = new HashMap<String, CategoryEnumVO>();
+        for (PostCategoryPO category : posts.listCategoriesByIds(rows.stream().map(PostPO::getCategoryId).distinct().toList())) {
+            categories.put(category.getId(), CategoryEnumVO.of(category.getCode()));
+        }
+        List<PostPO> validRows = rows.stream().filter((PostPO row) ->
+                authors.containsKey(row.getAuthorId()) && categories.containsKey(row.getCategoryId())).toList();
+        if (validRows.isEmpty()) return List.of();
+        List<PostMediaPO> relations = posts.listPostMediaByPostIds(validRows.stream().map(PostPO::getId).toList());
+        Map<String, String> media = new HashMap<String, String>();
+        if (!relations.isEmpty()) {
+            for (MediaPO row : mediaIds.listMediaByIds(relations.stream().map(PostMediaPO::getMediaId).distinct().toList())) {
+                media.put(row.getId(), row.getMediaCode());
+            }
+        }
+        Map<String, List<String>> images = new HashMap<String, List<String>>();
+        for (PostMediaPO relation : relations) {
+            String code = media.get(relation.getMediaId());
+            if (code != null) images.computeIfAbsent(relation.getPostId(), (String ignored) -> new ArrayList<String>()).add(code);
+        }
+        return validRows.stream().map((PostPO row) -> new PostAggregate(row.getId(), authors.get(row.getAuthorId()),
+                categories.get(row.getCategoryId()), row.getContent(), images.getOrDefault(row.getId(), List.of()),
+                Objects.requireNonNullElse(row.getContactType(), ""), Objects.requireNonNullElse(row.getContactAccount(), ""),
+                row.getPinned(), row.getPinOrder(), row.getCreateTime(), row.getViewCount(), row.getRemoveTime() != null)).toList();
     }
 
     @Override
@@ -141,7 +170,7 @@ public class MysqlPostRepository implements IPostRepository {
             PostAggregate next = current.remove(user);
             if (!current.removed()) {
                 posts.updatePostRemoveTime(id);
-                searchTasks.insertTask(TaskTypeEnum.POST_SEARCH_SYNC.code(), id);
+                searchTasks.insertTask(POST_SEARCH_SYNC_TASK_TYPE, id);
             }
             return next;
         });

@@ -25,6 +25,9 @@ public interface IInteractionRepository {
     PageVO<CommentThreadVO> commentThreads(String postId, boolean byHeat, int page, int size, PagePositionVO cursor);
     Optional<CommentEntity> findComment(String id);
     boolean setCommentLike(String commentId, String user, boolean active);
+    java.util.Map<String, CommentReactionVO> commentReactions(List<String> ids, String user);
+    List<CommentEntity> findComments(List<String> ids);
     CommentReactionVO commentReaction(String commentId, String user);
     CommentEntity insertComment(CommentEntity comment);
+    PageVO<CommentEntity> replies(String postId, String rootId, int size, PagePositionVO cursor);
 }

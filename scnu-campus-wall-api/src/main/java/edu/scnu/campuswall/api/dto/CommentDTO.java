@@ -23,7 +23,8 @@ public final class CommentDTO {
     public record CommentResponseDTO(String id, String rootCommentId, String author, String avatar, String content,
                                      List<String> images, Instant createdAt, Integer likes, Boolean liked,
                                      List<CommentResponseDTO> replies, Boolean postAuthor, String replyToAuthor,
-                                     Boolean replyToPostAuthor, Boolean authorVerified, Boolean replyToVerified) {
+                                     Boolean replyToPostAuthor, Boolean authorVerified, Boolean replyToVerified,
+                                     Boolean repliesHasMore, String repliesNextCursor) {
     }
 
     /**

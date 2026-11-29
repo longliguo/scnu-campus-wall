@@ -62,6 +62,16 @@ public class InteractionServiceImpl implements IInteractionService {
     }
 
     @Override
+    public java.util.Map<String, CommentReactionVO> commentReactions(List<String> ids, String user) {
+        return ids.isEmpty() ? java.util.Map.of() : interactions.commentReactions(ids, user);
+    }
+
+    @Override
+    public List<CommentEntity> findComments(List<String> ids) {
+        return ids.isEmpty() ? List.of() : interactions.findComments(ids);
+    }
+
+    @Override
     public CommentReactionVO commentReaction(String commentId, String user) {
         return interactions.commentReaction(commentId, user);
     }
@@ -79,6 +89,16 @@ public class InteractionServiceImpl implements IInteractionService {
     @Override
     public InteractionVO status(String postId, String user) {
         return interactions.status(postId, user);
+    }
+
+    @Override
+    public PageVO<CommentEntity> replies(String postId, String rootId, int size, PagePositionVO cursor) {
+        edu.scnu.campuswall.types.paging.Pagination.offset(1, size);
+        CommentEntity root = requireComment(postId, rootId);
+        if (root.parentId() != null) {
+            throw BusinessException.invalid("请选择根评论加载回复");
+        }
+        return interactions.replies(postId, rootId, size, cursor);
     }
 
 }

@@ -1,31 +1,38 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="edu.scnu.campuswall.infrastructure.dao.IProfileDao">
-    <select id="getProfileByCode" resultMap="profileSummary">
-        SELECT u.user_code, u.nickname, u.verification_status, u.campus_role, m.media_code
-        FROM campus_user u LEFT JOIN media_object m ON m.id = u.avatar_media_id
+    <resultMap id="campus_userTableRow" type="edu.scnu.campuswall.infrastructure.dao.po.CampusUserPO" autoMapping="false">
+        <id property="id" column="id"/>
+        <result property="userCode" column="user_code"/>
+        <result property="nickname" column="nickname"/>
+        <result property="avatarMediaId" column="avatar_media_id"/>
+        <result property="verificationStatus" column="verification_status"/>
+        <result property="campusRole" column="campus_role"/>
+        <result property="createTime" column="create_time"/>
+        <result property="updateTime" column="update_time"/>
+    </resultMap>
+    <select id="getProfileByCode" resultMap="campus_userTableRow">
+        SELECT u.id, u.user_code, u.nickname, u.avatar_media_id, u.verification_status, u.campus_role, u.create_time, u.update_time
+        FROM campus_user u
         WHERE u.user_code = #{code}
         <if test="lock">FOR UPDATE OF u</if>
     </select>
-    <resultMap id="profileSummary" type="edu.scnu.campuswall.infrastructure.dao.po.ProfilePO">
-        <constructor>
-            <arg column="user_code" javaType="java.lang.String" name="userCode"/>
-            <arg column="nickname" javaType="java.lang.String" name="nickname"/>
-            <arg column="verification_status" javaType="java.lang.String" name="verificationStatus"/>
-            <arg column="campus_role" javaType="java.lang.String" name="campusRole"/>
-            <arg column="media_code" javaType="java.lang.String" name="mediaCode"/>
-        </constructor>
-    </resultMap>
-    <select id="listProfilesByCodes" resultMap="profileSummary">
-        SELECT u.user_code, u.nickname, u.verification_status, u.campus_role, m.media_code
-        FROM campus_user u LEFT JOIN media_object m ON m.id = u.avatar_media_id
+    <select id="listProfilesByCodes" resultMap="campus_userTableRow">
+        SELECT u.id, u.user_code, u.nickname, u.avatar_media_id, u.verification_status, u.campus_role, u.create_time, u.update_time
+        FROM campus_user u
         WHERE u.user_code IN
         <foreach collection="codes" item="code" open="(" separator="," close=")">#{code}</foreach>
     </select>
     <update id="updateProfile">
-        UPDATE campus_user SET nickname = #{nickname}, avatar_media_id = #{avatarId},
-          verification_status = #{verification}, campus_role = #{role} WHERE user_code = #{code}
+        UPDATE campus_user SET nickname = #{row.nickname}, avatar_media_id = #{row.avatarMediaId},
+          verification_status = #{row.verificationStatus}, campus_role = #{row.campusRole} WHERE user_code = #{row.userCode}
     </update>
 
     <select id="getUserIdByCode" resultType="string">SELECT id FROM campus_user WHERE user_code = #{code}</select>
+    <select id="listUsersByIds" resultMap="campus_userTableRow">
+        SELECT u.id, u.user_code, u.nickname, u.avatar_media_id, u.verification_status, u.campus_role, u.create_time, u.update_time
+        FROM campus_user AS u WHERE u.id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </select>
+    <select id="getUserCodeById" resultType="string">SELECT user_code FROM campus_user WHERE id = #{id}</select>
 </mapper>

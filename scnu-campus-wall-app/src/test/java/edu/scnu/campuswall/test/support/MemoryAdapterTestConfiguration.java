@@ -1,9 +1,7 @@
 package edu.scnu.campuswall.test.support;
 
-import edu.scnu.campuswall.domain.notification.adapter.port.INotificationPort;
 import edu.scnu.campuswall.domain.post.adapter.repository.IPostSearchSyncRepository;
 import edu.scnu.campuswall.infrastructure.adapter.port.LocalMediaStoragePort;
-import edu.scnu.campuswall.infrastructure.adapter.port.LocalNotificationPort;
 import edu.scnu.campuswall.infrastructure.adapter.repository.LocalFeedbackRepository;
 import edu.scnu.campuswall.infrastructure.adapter.repository.LocalInteractionRepository;
 import edu.scnu.campuswall.infrastructure.adapter.repository.LocalMediaRepository;
@@ -36,8 +34,6 @@ public class MemoryAdapterTestConfiguration {
     LocalMediaStoragePort storage() { return new LocalMediaStoragePort(); }
     @Bean
     MemoryPostSearchPort search(LocalPostRepository posts) { return new MemoryPostSearchPort(posts); }
-    @Bean
-    INotificationPort notificationPort() { return new LocalNotificationPort(); }
     @Bean
     IPostSearchSyncRepository searchTasks() { return mock(IPostSearchSyncRepository.class); }
 }

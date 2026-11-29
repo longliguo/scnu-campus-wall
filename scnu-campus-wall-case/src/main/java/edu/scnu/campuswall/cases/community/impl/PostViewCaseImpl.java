@@ -36,14 +36,14 @@ public class PostViewCaseImpl implements IPostViewCase {
             if (author == null && !"campus".equals(post.authorId())) {
                 throw BusinessException.missing("作者资料不存在");
             }
-            return new PostView(post, author, reactions.getOrDefault(post.id(), new InteractionVO(0, 0, false, false)));
+            return new PostView(post, author, reactions.getOrDefault(post.id(), new InteractionVO(0, 0, false, false)), post.visibleContactAccount(viewer, false));
         }).toList();
         return new PageVO<>(views, source.hasMore(), source.nextCursor());
     }
 
     @Override
-    public PostView detail(PostAggregate post, String viewer) {
+    public PostView detail(PostAggregate post, String viewer, boolean showContact) {
         ProfileEntity author = "campus".equals(post.authorId()) ? null : profiles.get(post.authorId());
-        return new PostView(post, author, interactions.status(post.id(), viewer));
+        return new PostView(post, author, interactions.status(post.id(), viewer), post.visibleContactAccount(viewer, showContact));
     }
 }
