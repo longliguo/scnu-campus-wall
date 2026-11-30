@@ -100,7 +100,8 @@ public class MinioObjectStorage implements MediaObjectStorage {
     }
 
     private static String objectPath(String bucket, String key) {
-        if (!bucket.matches("[a-z0-9][a-z0-9-]{1,61}[a-z0-9]") || !key.matches("images/[0-9a-f-]{36}")) {
+        if (!bucket.matches("[a-z0-9][a-z0-9-]{1,61}[a-z0-9]")
+                || !key.matches("images/[0-9]{4}/[0-9]{2}/[0-9]{2}/[0-9a-f-]{36}")) {
             throw new IllegalArgumentException("无效的 MinIO 存储路径");
         }
         return "/" + bucket + "/" + key;

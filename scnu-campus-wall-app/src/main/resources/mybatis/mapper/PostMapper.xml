@@ -18,20 +18,20 @@
         <result property="contactAccount" column="contact_account"/>
         <result property="pinned" column="is_pinned"/>
         <result property="pinOrder" column="pin_order"/>
-        <result property="removeTime" column="remove_time"/>
+        <result property="deleted" column="is_deleted"/>
         <result property="viewCount" column="view_count"/>
         <result property="createTime" column="create_time"/>
         <result property="updateTime" column="update_time"/>
     </resultMap>
     <sql id="columns">
         p.id, p.content, p.contact_type, p.contact_account, p.is_pinned, p.pin_order,
-        p.create_time, p.view_count, p.remove_time, p.author_id, p.category_id, p.update_time
+        p.create_time, p.view_count, p.is_deleted, p.author_id, p.category_id, p.update_time
     </sql>
     <sql id="order">
         <choose><when test="hot">p.view_count DESC, p.create_time DESC, p.id DESC</when>
         <otherwise>p.is_pinned DESC, p.pin_order DESC, p.create_time DESC, p.id DESC</otherwise></choose>
     </sql>
-    <select id="getCategoryIdByCode" resultType="string">SELECT id FROM post_category WHERE code = #{code}</select>
+    <select id="getCategoryIdByCode" resultType="string">SELECT id FROM post_category WHERE is_deleted = 0 AND code = #{code} FOR SHARE</select>
     <insert id="insertPost">
         INSERT INTO post (id, author_id, category_id, content, contact_type, contact_account, is_pinned, pin_order)
         VALUES (#{row.id}, #{row.authorId}, #{row.categoryId}, #{row.content}, NULLIF(#{row.contactType}, ''),
@@ -42,12 +42,10 @@
     </insert>
 
     <select id="listPosts" resultMap="postTableRow">
-        SELECT <include refid="columns"/> FROM post p FORCE INDEX (idx_post_feed)
-        WHERE ISNULL(p.remove_time)
-          AND EXISTS (SELECT 1 FROM campus_user AS u WHERE u.id = p.author_id
-              <if test="author != null">AND u.user_code = #{author}</if>)
-          AND EXISTS (SELECT 1 FROM post_category AS c WHERE c.id = p.category_id
-              <if test="category != null">AND c.code = #{category}</if>)
+        SELECT <include refid="columns"/> FROM post p
+        WHERE p.is_deleted = 0
+        <if test="author != null">AND p.author_id = (SELECT u.id FROM campus_user AS u WHERE u.user_code = #{author})</if>
+        <if test="category != null">AND p.category_id = (SELECT c.id FROM post_category AS c WHERE c.code = #{category})</if>
         <if test="cursor != null">
             AND (p.is_pinned &lt; #{cursor.priority}
                 OR (p.is_pinned = #{cursor.priority} AND (p.pin_order &lt; #{cursor.rank}
@@ -64,7 +62,7 @@
     <select id="listVisiblePostsByIds" resultMap="postTableRow">
         SELECT <include refid="columns"/>
         FROM post AS p
-        WHERE ISNULL(p.remove_time) AND p.id IN
+        WHERE p.is_deleted = 0 AND p.id IN
         <foreach collection="postIds" item="id" open="(" separator="," close=")">#{id}</foreach>
         <if test="category != null">AND p.category_id = (SELECT c.id FROM post_category AS c WHERE c.code = #{category})</if>
         <if test="author != null">AND p.author_id = (SELECT u.id FROM campus_user AS u WHERE u.user_code = #{author})</if>
@@ -73,9 +71,7 @@
     <select id="listFavoritePostsByUserId" resultMap="post_favoriteTableRow">
         SELECT f.id, f.user_id, f.post_id, f.create_time, f.update_time
         FROM post_favorite f JOIN post p ON p.id = f.post_id
-        WHERE f.user_id = #{userId} AND ISNULL(p.remove_time)
-          AND EXISTS (SELECT 1 FROM campus_user AS u WHERE u.id = p.author_id)
-          AND EXISTS (SELECT 1 FROM post_category AS pc WHERE pc.id = p.category_id)
+        WHERE f.user_id = #{userId} AND p.is_deleted = 0
         <if test="cursor != null">AND (f.create_time &lt; #{cursor.time} OR (f.create_time = #{cursor.time} AND f.id &lt; #{cursor.id}))</if>
         ORDER BY f.create_time DESC, f.id DESC
         <choose>
@@ -94,11 +90,12 @@
         ORDER BY a.post_id, a.position_no
     </select>
     <update id="updatePostViewCount">UPDATE post SET view_count = #{views} WHERE id = #{id}</update>
-    <update id="updatePostRemoveTime">UPDATE post SET remove_time = UTC_TIMESTAMP(6) WHERE id = #{id}</update>
+    <update id="updatePostDeleted">UPDATE post SET is_deleted = 1 WHERE id = #{id}</update>
     <resultMap id="post_categoryTableRow" type="edu.scnu.campuswall.infrastructure.dao.po.PostCategoryPO" autoMapping="false">
         <id property="id" column="id"/>
         <result property="code" column="code"/>
         <result property="label" column="label"/>
+        <result property="deleted" column="is_deleted"/>
         <result property="sortOrder" column="sort_order"/>
         <result property="publishable" column="is_publishable"/>
         <result property="createTime" column="create_time"/>
@@ -112,7 +109,7 @@
         <result property="updateTime" column="update_time"/>
     </resultMap>
     <select id="listCategoriesByIds" resultMap="post_categoryTableRow">
-        SELECT c.id, c.code, c.label, c.sort_order, c.is_publishable, c.create_time, c.update_time
+        SELECT c.id, c.code, c.label, c.sort_order, c.is_publishable, c.is_deleted, c.create_time, c.update_time
         FROM post_category AS c WHERE c.id IN
         <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
     </select>

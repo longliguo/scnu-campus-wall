@@ -14,6 +14,7 @@ public class CampusUserPO {
     private String avatarMediaId;
     private String verificationStatus;
     private String campusRole;
+    private Boolean deleted;
     private Instant createTime;
     private Instant updateTime;
 }

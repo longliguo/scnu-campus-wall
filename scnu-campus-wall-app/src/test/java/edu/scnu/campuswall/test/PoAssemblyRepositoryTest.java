@@ -144,7 +144,7 @@ class PoAssemblyRepositoryTest {
         IProfileDao users = mock(IProfileDao.class);
         IPostDao categories = mock(IPostDao.class);
         PostPO row = post("p1");
-        row.setRemoveTime(TIME);
+        row.setDeleted(true);
         when(documents.listDocumentsByPostIds(List.of("p1"))).thenReturn(List.of(row));
         when(users.listUsersByIds(List.of("author-id"))).thenReturn(List.of(user()));
         when(categories.listCategoriesByIds(List.of("category-id"))).thenReturn(List.of(category()));

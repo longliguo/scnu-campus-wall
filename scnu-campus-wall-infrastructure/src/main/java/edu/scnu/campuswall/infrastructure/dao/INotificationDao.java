@@ -18,4 +18,6 @@ public interface INotificationDao {
     long countUnreadNotifications(@Param("recipient") String recipient, @Param("type") String type);
     int updateReadTimeByRecipient(@Param("recipient") String recipient);
     int updateReadTimeThroughNotification(@Param("recipient") String recipient, @Param("type") String type, @Param("throughId") String throughId);
+    int deleteNotificationsByUser(@Param("userId") String userId);
+    int deleteNotificationsByDeletedContent(@Param("postId") String postId);
 }

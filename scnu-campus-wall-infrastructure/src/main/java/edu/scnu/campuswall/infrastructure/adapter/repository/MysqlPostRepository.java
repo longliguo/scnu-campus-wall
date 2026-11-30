@@ -1,5 +1,7 @@
 package edu.scnu.campuswall.infrastructure.adapter.repository;
 
+import edu.scnu.campuswall.types.exception.BusinessException;
+
 import edu.scnu.campuswall.types.paging.Pagination;
 import edu.scnu.campuswall.types.paging.PagePositionVO;
 import edu.scnu.campuswall.types.paging.PageVO;
@@ -48,7 +50,9 @@ public class MysqlPostRepository implements IPostRepository {
         PostPO row = new PostPO();
         row.setId(post.id());
         row.setAuthorId(java.util.Objects.requireNonNull(userIds.getUserIdByCode(post.authorId())));
-        row.setCategoryId(posts.getCategoryIdByCode(post.category().code()));
+        String categoryId = posts.getCategoryIdByCode(post.category().code());
+        if (categoryId == null) throw BusinessException.missing("分类不存在");
+        row.setCategoryId(categoryId);
         row.setContent(post.content());
         row.setContactType(post.contactType());
         row.setContactAccount(post.contactAccount());
@@ -116,6 +120,9 @@ public class MysqlPostRepository implements IPostRepository {
         return find(id, false);
     }
 
+    @Override
+    public Optional<PostAggregate> lock(String id) { return find(id, true); }
+
     private Optional<PostAggregate> find(String id, boolean lock) {
         PostPO row = posts.getPostById(id, lock);
         return row == null ? Optional.empty() : assemble(List.of(row)).stream().findFirst();
@@ -149,7 +156,7 @@ public class MysqlPostRepository implements IPostRepository {
         return validRows.stream().map((PostPO row) -> new PostAggregate(row.getId(), authors.get(row.getAuthorId()),
                 categories.get(row.getCategoryId()), row.getContent(), images.getOrDefault(row.getId(), List.of()),
                 Objects.requireNonNullElse(row.getContactType(), ""), Objects.requireNonNullElse(row.getContactAccount(), ""),
-                row.getPinned(), row.getPinOrder(), row.getCreateTime(), row.getViewCount(), row.getRemoveTime() != null)).toList();
+                row.getPinned(), row.getPinOrder(), row.getCreateTime(), row.getViewCount(), Boolean.TRUE.equals(row.getDeleted()))).toList();
     }
 
     @Override
@@ -169,7 +176,7 @@ public class MysqlPostRepository implements IPostRepository {
         return find(id, true).map((PostAggregate current) -> {
             PostAggregate next = current.remove(user);
             if (!current.removed()) {
-                posts.updatePostRemoveTime(id);
+                posts.updatePostDeleted(id);
                 searchTasks.insertTask(POST_SEARCH_SYNC_TASK_TYPE, id);
             }
             return next;

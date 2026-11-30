@@ -1,5 +1,7 @@
 package edu.scnu.campuswall.trigger.http;
 
+import edu.scnu.campuswall.domain.post.service.IPostRemovalService;
+
 import edu.scnu.campuswall.trigger.http.mapper.MediaHttpMapper;
 
 import edu.scnu.campuswall.trigger.http.mapper.PostResponseMapper;
@@ -23,12 +25,12 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
-import java.util.Arrays;
 import java.util.List;
 
 @RestController
 @RequestMapping("/api/v1")
 public class PostController {
+    private final IPostRemovalService removal;
     private final IPostService posts;
     private final IMediaService media;
     private final PostResponseMapper mapper;
@@ -37,7 +39,8 @@ public class PostController {
 
     private final IPostViewCase views;
 
-    public PostController(IPostService posts, IMediaService media, PostResponseMapper mapper, BearerTokenHttpResolver session, IPostViewCase views) {
+    public PostController(IPostService posts, IMediaService media, PostResponseMapper mapper, BearerTokenHttpResolver session, IPostViewCase views, IPostRemovalService removal) {
+        this.removal = removal;
         this.views = views;
         this.session = session;
         this.posts = posts;
@@ -47,7 +50,7 @@ public class PostController {
 
     @GetMapping("/categories")
     public List<PostCategoryResponseDTO> categories() {
-        return Arrays.stream(CategoryEnumVO.values()).filter(CategoryEnumVO::publishable)
+        return removal.activeCategories().stream().map(CategoryEnumVO::of)
                 .map((CategoryEnumVO item) -> new PostCategoryResponseDTO(item.code(), item.label())).toList();
     }
 

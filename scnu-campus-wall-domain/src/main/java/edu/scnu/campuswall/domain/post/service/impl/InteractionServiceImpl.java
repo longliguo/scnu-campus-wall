@@ -28,9 +28,7 @@ public class InteractionServiceImpl implements IInteractionService {
 
     @Override
     public AddedComment comment(String postId, String user, String parentId, String content, List<String> images) {
-        CommentEntity parent = parentId == null ? null : interactions.findComment(parentId)
-                .filter((CommentEntity item) -> postId.equals(item.postId()))
-                .orElseThrow(() -> BusinessException.invalid("回复目标不属于当前帖子"));
+        CommentEntity parent = parentId == null ? null : requireReplyTarget(postId, parentId);
         String threadId = parent == null ? null : (parent.parentId() == null ? parentId : parent.parentId());
         CommentEntity comment = CommentEntity.create(postId, user, threadId, parentId, content, images);
         comment.images().forEach((String mediaId) -> media.requireOwner(mediaId, user));
@@ -48,6 +46,12 @@ public class InteractionServiceImpl implements IInteractionService {
     @Override
     public boolean like(String postId, String user, boolean active) {
         return interactions.setLike(postId, user, active);
+    }
+
+    @Override
+    public CommentEntity requireReplyTarget(String postId, String commentId) {
+        return interactions.findComment(commentId).filter((CommentEntity item) -> postId.equals(item.postId()))
+                .orElseThrow(() -> BusinessException.invalid("回复目标不属于当前帖子"));
     }
 
     @Override

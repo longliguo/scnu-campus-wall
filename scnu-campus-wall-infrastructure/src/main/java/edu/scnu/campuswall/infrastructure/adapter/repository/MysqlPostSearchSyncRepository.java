@@ -57,7 +57,7 @@ public class MysqlPostSearchSyncRepository implements IPostSearchSyncRepository 
         return rows.stream().filter((PostPO row) -> authors.containsKey(row.getAuthorId()) && codes.containsKey(row.getCategoryId()))
                 .map((PostPO row) -> new PostSearchDocumentEntity(row.getId(), row.getContent(),
                 codes.get(row.getCategoryId()), row.getPinned(), row.getPinOrder(), row.getCreateTime(),
-                row.getRemoveTime() != null, authors.get(row.getAuthorId()))).toList();
+                Boolean.TRUE.equals(row.getDeleted()), authors.get(row.getAuthorId()))).toList();
     }
 
     @Override

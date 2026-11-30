@@ -13,14 +13,12 @@ CREATE TABLE campus_user (
     avatar_media_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NULL COMMENT '头像文件主键，空表示使用默认头像',
     verification_status VARCHAR(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT 'unverified' COMMENT '校园认证状态：unverified 未认证，verified 已认证',
     campus_role VARCHAR(16) CHARACTER SET ascii COLLATE ascii_bin NULL COMMENT '已认证身份：student 在校生，freshman 新生，alumni 校友；未认证为空',
+    is_deleted TINYINT UNSIGNED NOT NULL DEFAULT 0 COMMENT '是否删除：0 否，1 是',
     create_time DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '记录创建时间',
     update_time DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6) COMMENT '记录最后修改时间',
     PRIMARY KEY (id),
     UNIQUE KEY uk_user_code (user_code),
-    KEY idx_user_avatar_media_id (avatar_media_id),
-    CONSTRAINT chk_user_verification CHECK (
-        (verification_status = 'verified' AND NOT ISNULL(campus_role) AND campus_role IN ('student', 'freshman', 'alumni'))
-        OR (verification_status = 'unverified' AND ISNULL(campus_role)))
+    KEY idx_user_avatar_media_id (avatar_media_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='校园墙用户资料与认证结果';
 
 CREATE TABLE user_session (
@@ -51,10 +49,7 @@ CREATE TABLE media_object (
     UNIQUE KEY uk_media_code (media_code),
     UNIQUE KEY uk_media_bucket_object (bucket_name, object_key),
     KEY idx_media_cleanup (status, update_time, id),
-    KEY idx_media_owner_id (owner_id),
-    CONSTRAINT chk_media_size CHECK (byte_size BETWEEN 1 AND 5242880),
-    CONSTRAINT chk_media_status CHECK (status IN ('pending', 'ready', 'failed')),
-    CONSTRAINT chk_media_content_type CHECK (content_type IN ('image/jpeg', 'image/png', 'image/gif'))
+    KEY idx_media_owner_id (owner_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='MinIO 媒体对象元数据，不存二进制正文和签名链接';
 
 CREATE TABLE post_category (
@@ -63,11 +58,11 @@ CREATE TABLE post_category (
     label VARCHAR(24) NOT NULL COMMENT '分类展示名称',
     sort_order SMALLINT UNSIGNED NOT NULL COMMENT '展示顺序，值越小越靠前',
     is_publishable TINYINT UNSIGNED NOT NULL DEFAULT 1 COMMENT '用户是否可发布：0 否，1 是',
+    is_deleted TINYINT UNSIGNED NOT NULL DEFAULT 0 COMMENT '是否删除：0 否，1 是',
     create_time DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '记录创建时间',
     update_time DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6) COMMENT '记录最后修改时间',
     PRIMARY KEY (id),
-    UNIQUE KEY uk_category_code (code),
-    CONSTRAINT chk_category_publishable CHECK (is_publishable IN (0, 1))
+    UNIQUE KEY uk_category_code (code)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='帖子分类和仅供展示的专题入口';
 
 INSERT INTO post_category (code, label, sort_order, is_publishable) VALUES
@@ -85,22 +80,15 @@ CREATE TABLE post (
     contact_account VARCHAR(32) NULL COMMENT '联系账号；未提供为空',
     is_pinned TINYINT UNSIGNED NOT NULL DEFAULT 0 COMMENT '是否置顶：0 否，1 是',
     pin_order INT UNSIGNED NOT NULL DEFAULT 0 COMMENT '置顶排序，值越大越靠前，普通帖为 0',
-    remove_time DATETIME(6) NULL COMMENT '软删除时间，空表示可见',
+    is_deleted TINYINT UNSIGNED NOT NULL DEFAULT 0 COMMENT '是否删除：0 否，1 是',
     view_count BIGINT UNSIGNED NOT NULL DEFAULT 0 COMMENT '累计浏览次数，供热榜排序',
     create_time DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '记录创建时间',
     update_time DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6) COMMENT '记录最后修改时间',
     PRIMARY KEY (id),
-    KEY idx_post_feed (remove_time, is_pinned DESC, pin_order DESC, create_time DESC, id DESC),
-    KEY idx_post_hot (remove_time, view_count DESC, create_time DESC, id DESC),
-    FULLTEXT INDEX ft_post_content (content) WITH PARSER ngram,
-    KEY idx_post_category_feed (category_id, remove_time, is_pinned DESC, pin_order DESC, create_time DESC, id DESC),
-    KEY idx_post_author_feed (author_id, remove_time, is_pinned DESC, pin_order DESC, create_time DESC, id DESC),
-    CONSTRAINT chk_post_contact CHECK (
-        (ISNULL(contact_type) AND ISNULL(contact_account))
-        OR (NOT ISNULL(contact_type) AND contact_type IN ('wechat', 'qq')
-            AND NOT ISNULL(contact_account) AND CHAR_LENGTH(TRIM(contact_account)) > 0)),
-    CONSTRAINT chk_post_pinned CHECK (is_pinned IN (0, 1)),
-    CONSTRAINT chk_post_pin_order CHECK (is_pinned = 1 OR pin_order = 0)
+    KEY idx_post_feed (is_deleted, is_pinned DESC, pin_order DESC, create_time DESC, id DESC),
+    KEY idx_post_hot (is_deleted, view_count DESC, create_time DESC, id DESC),
+    KEY idx_post_category_feed (category_id, is_deleted, is_pinned DESC, pin_order DESC, create_time DESC, id DESC),
+    KEY idx_post_author_feed (author_id, is_deleted, is_pinned DESC, pin_order DESC, create_time DESC, id DESC)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='校园帖子，含置顶、软删除、浏览量及可选联系方式';
 
 CREATE TABLE IF NOT EXISTS task (
@@ -113,8 +101,7 @@ CREATE TABLE IF NOT EXISTS task (
     create_time DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '记录创建时间',
     update_time DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6) COMMENT '记录最后修改时间',
     PRIMARY KEY (id),
-    KEY idx_task_type_status_id (task_type, status, id),
-    CONSTRAINT chk_task_status CHECK (status IN (0, 1, 2))
+    KEY idx_task_type_status_id (task_type, status, id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='通用业务任务，每次相关操作独立登记，不自动重试';
 
 CREATE TABLE post_media (
@@ -126,8 +113,7 @@ CREATE TABLE post_media (
     update_time DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6) COMMENT '记录最后修改时间',
     PRIMARY KEY (id),
     UNIQUE KEY uk_post_media_position (post_id, position_no),
-    KEY idx_post_media_media_id (media_id),
-    CONSTRAINT chk_post_media_position CHECK (position_no BETWEEN 1 AND 9)
+    KEY idx_post_media_media_id (media_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='帖子与有序图片的关联';
 
 CREATE TABLE post_comment (
@@ -138,17 +124,15 @@ CREATE TABLE post_comment (
     reply_to_comment_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NULL COMMENT '实际回复目标主键，顶层评论为空',
     content VARCHAR(500) NOT NULL DEFAULT '' COMMENT '评论正文，纯图片评论可为空字符串',
     media_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NULL COMMENT '可选单张评论图片主键',
+    is_deleted TINYINT UNSIGNED NOT NULL DEFAULT 0 COMMENT '是否删除：0 否，1 是',
     create_time DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '记录创建时间',
     update_time DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6) COMMENT '记录最后修改时间',
     PRIMARY KEY (id),
     UNIQUE KEY uk_comment_post_id (post_id, id),
-    KEY idx_comment_thread (post_id, root_comment_id, create_time, id),
+    KEY idx_comment_thread (post_id, root_comment_id, is_deleted, create_time, id),
     KEY idx_comment_reply_target (post_id, reply_to_comment_id),
-    KEY idx_comment_author_id (author_id),
-    KEY idx_comment_media_id (media_id),
-    CONSTRAINT chk_comment_reply CHECK ((ISNULL(root_comment_id) AND ISNULL(reply_to_comment_id))
-        OR (NOT ISNULL(root_comment_id) AND NOT ISNULL(reply_to_comment_id))),
-    CONSTRAINT chk_comment_content CHECK (CHAR_LENGTH(TRIM(content)) > 0 OR NOT ISNULL(media_id))
+    KEY idx_comment_author_id (author_id, is_deleted, post_id, id),
+    KEY idx_comment_media_id (media_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='帖子评论与回复，按顶层评论归组并保留实际回复对象';
 
 CREATE TABLE post_like (
@@ -201,8 +185,7 @@ CREATE TABLE notification (
     KEY idx_notification_unread (recipient_id, read_time, event_type),
     KEY idx_notification_retract (recipient_id, event_type, actor_id, post_id, comment_id),
     KEY idx_notification_actor_id (actor_id),
-    KEY idx_notification_post_comment (post_id, comment_id),
-    CONSTRAINT chk_notification_event CHECK (event_type = 'like' OR (event_type = 'comment' AND NOT ISNULL(comment_id)))
+    KEY idx_notification_post_comment (post_id, comment_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='站内互动通知及已读状态';
 
 CREATE TABLE post_report (
@@ -211,6 +194,7 @@ CREATE TABLE post_report (
     reporter_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL COMMENT '举报用户主键',
     reason_type VARCHAR(30) NOT NULL COMMENT '举报类型',
     reason VARCHAR(200) NOT NULL COMMENT '举报描述',
+    is_deleted TINYINT UNSIGNED NOT NULL DEFAULT 0 COMMENT '是否删除：0 否，1 是',
     create_time DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '记录创建时间',
     update_time DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6) COMMENT '记录最后修改时间',
     PRIMARY KEY (id),
@@ -227,14 +211,14 @@ CREATE TABLE report_media (
     update_time DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6) COMMENT '记录最后修改时间',
     PRIMARY KEY (id),
     UNIQUE KEY uk_report_media_position (report_id, position_no),
-    KEY idx_report_media_media_id (media_id),
-    CONSTRAINT chk_report_media_position CHECK (position_no BETWEEN 1 AND 3)
+    KEY idx_report_media_media_id (media_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='举报与有序证据图片的关联';
 
 CREATE TABLE feedback (
     id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT (BIN_TO_UUID(UNHEX(CONCAT(HEX(RANDOM_BYTES(6)), '4', RIGHT(HEX(RANDOM_BYTES(2)), 3), ELT(1 + MOD(ORD(RANDOM_BYTES(1)), 4), '8', '9', 'A', 'B'), RIGHT(HEX(RANDOM_BYTES(8)), 15))))) COMMENT '问题反馈主键',
     user_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL COMMENT '提交反馈的用户主键',
     content VARCHAR(1000) NOT NULL COMMENT '反馈正文',
+    is_deleted TINYINT UNSIGNED NOT NULL DEFAULT 0 COMMENT '是否删除：0 否，1 是',
     create_time DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '记录创建时间',
     update_time DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6) COMMENT '记录最后修改时间',
     PRIMARY KEY (id),

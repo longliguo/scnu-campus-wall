@@ -10,14 +10,14 @@
         <result property="contactAccount" column="contact_account"/>
         <result property="pinned" column="is_pinned"/>
         <result property="pinOrder" column="pin_order"/>
-        <result property="removeTime" column="remove_time"/>
+        <result property="deleted" column="is_deleted"/>
         <result property="viewCount" column="view_count"/>
         <result property="createTime" column="create_time"/>
         <result property="updateTime" column="update_time"/>
     </resultMap>
     <sql id="columns">
         p.id, p.author_id, p.category_id, p.content, p.contact_type, p.contact_account, p.is_pinned,
-        p.pin_order, p.remove_time, p.view_count, p.create_time, p.update_time
+        p.pin_order, p.is_deleted, p.view_count, p.create_time, p.update_time
     </sql>
     <select id="listDocumentsByPostIds" resultMap="postTableRow">
         SELECT <include refid="columns"/>

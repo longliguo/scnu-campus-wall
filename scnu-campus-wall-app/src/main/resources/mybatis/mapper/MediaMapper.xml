@@ -18,14 +18,30 @@
         VALUES (#{row.id}, #{row.mediaCode}, #{row.ownerId}, #{row.bucketName}, #{row.objectKey}, #{row.contentType}, #{row.byteSize})
     </insert>
     <update id="updateMediaStatus">UPDATE media_object SET status = #{status} WHERE id = #{id}</update>
+    <!-- 附件继承主体的可见性；保留历史关联和文件，不是关联存在性兜底。 -->
+    <sql id="availableMedia">
+        AND (
+            (NOT EXISTS (SELECT 1 FROM post_media AS pm WHERE pm.media_id = m.id)
+             AND NOT EXISTS (SELECT 1 FROM post_comment AS pc WHERE pc.media_id = m.id)
+             AND NOT EXISTS (SELECT 1 FROM report_media AS rm WHERE rm.media_id = m.id))
+            OR EXISTS (SELECT 1 FROM post_media AS pm JOIN post AS p ON p.id = pm.post_id
+                       WHERE pm.media_id = m.id AND p.is_deleted = 0)
+            OR EXISTS (SELECT 1 FROM post_comment AS pc WHERE pc.media_id = m.id AND pc.is_deleted = 0)
+            OR EXISTS (SELECT 1 FROM report_media AS rm JOIN post_report AS r ON r.id = rm.report_id
+                       WHERE rm.media_id = m.id AND r.is_deleted = 0)
+            OR EXISTS (SELECT 1 FROM campus_user AS u WHERE u.avatar_media_id = m.id AND u.is_deleted = 0)
+        )
+    </sql>
     <select id="getReadyMediaByCode" resultMap="media_objectTableRow">
         SELECT m.id, m.media_code, m.owner_id, m.bucket_name, m.object_key, m.content_type, m.byte_size, m.status, m.create_time, m.update_time
         FROM media_object m
         WHERE m.media_code = #{code} AND m.status = 'ready'
+        <include refid="availableMedia"/>
     </select>
     <select id="getReadyMediaOwnerByCode" resultType="string">
-        SELECT u.user_code FROM media_object m JOIN campus_user u ON u.id = m.owner_id
+        SELECT u.user_code FROM media_object m JOIN campus_user u ON u.id = m.owner_id AND u.is_deleted = 0
         WHERE m.media_code = #{code} AND m.status = 'ready'
+        <include refid="availableMedia"/>
     </select>
 
     <select id="getReadyMediaIdByCode" resultType="string">SELECT id FROM media_object WHERE media_code = #{code} AND status = 'ready'</select>

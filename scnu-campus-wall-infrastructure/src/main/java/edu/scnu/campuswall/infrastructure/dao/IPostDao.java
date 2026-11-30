@@ -27,6 +27,6 @@ public interface IPostDao {
     PostPO getPostById(@Param("id") String id, @Param("lock") boolean lock);
     List<PostMediaPO> listPostMediaByPostIds(@Param("postIds") List<String> postIds);
     int updatePostViewCount(@Param("id") String id, @Param("views") long views);
-    int updatePostRemoveTime(@Param("id") String id);
+    int updatePostDeleted(@Param("id") String id);
     List<PostCategoryPO> listCategoriesByIds(@Param("ids") List<String> ids);
 }

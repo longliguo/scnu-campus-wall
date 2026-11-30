@@ -8,11 +8,16 @@ import edu.scnu.campuswall.infrastructure.dao.po.MediaPO;
 import org.springframework.stereotype.Repository;
 
 import java.nio.charset.StandardCharsets;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.Optional;
 import java.util.UUID;
 
 @Repository
 public class MysqlMediaRepository implements IMediaRepository {
+    private static final DateTimeFormatter IMAGE_DATE = DateTimeFormatter.ofPattern("yyyy/MM/dd");
+    private static final ZoneId IMAGE_ZONE = ZoneId.of("Asia/Shanghai");
     private final IProfileDao userIds;
     private final IMediaDao mediaDao;
     private final String bucket;
@@ -24,8 +29,9 @@ public class MysqlMediaRepository implements IMediaRepository {
     }
 
     @Override
+    @org.springframework.transaction.annotation.Transactional(rollbackFor = Exception.class)
     public MediaReference stage(String id, String owner, String type, int size) {
-        String key = "images/" + id;
+        String key = "images/" + IMAGE_DATE.format(LocalDate.now(IMAGE_ZONE)) + "/" + id;
         String recordId = UUID.randomUUID().toString();
         MediaPO row = new MediaPO();
         row.setId(recordId);

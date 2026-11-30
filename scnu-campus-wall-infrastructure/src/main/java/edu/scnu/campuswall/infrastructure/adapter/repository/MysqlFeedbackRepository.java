@@ -16,6 +16,7 @@ public class MysqlFeedbackRepository implements IFeedbackRepository {
     }
 
     @Override
+    @org.springframework.transaction.annotation.Transactional(rollbackFor = Exception.class)
     public void insertFeedback(String user, String content) {
         feedback.insertFeedback(java.util.Objects.requireNonNull(userIds.getUserIdByCode(user)), content);
     }

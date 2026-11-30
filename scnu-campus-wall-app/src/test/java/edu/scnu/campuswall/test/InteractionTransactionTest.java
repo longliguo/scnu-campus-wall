@@ -68,6 +68,7 @@ class InteractionTransactionTest {
         PostAggregate post = mock(PostAggregate.class);
         when(post.authorId()).thenReturn("author");
         when(posts.get("post")).thenReturn(post);
+        when(posts.lock("post")).thenReturn(post);
         IInteractionService interactions = mock(IInteractionService.class);
         CommentEntity comment = new CommentEntity("comment", "post", "author", null, null,
                 "评论", List.of(), Instant.EPOCH);
@@ -83,6 +84,10 @@ class InteractionTransactionTest {
         context.registerBean(IPostService.class, () -> posts);
         context.registerBean(IInteractionService.class, () -> interactions);
         context.registerBean(INotificationService.class, () -> notifications);
+        context.registerBean(edu.scnu.campuswall.cases.community.IContentRemovalCase.class,
+                () -> mock(edu.scnu.campuswall.cases.community.IContentRemovalCase.class));
+        context.registerBean(edu.scnu.campuswall.domain.profile.service.IProfileRemovalService.class,
+                () -> mock(edu.scnu.campuswall.domain.profile.service.IProfileRemovalService.class));
         context.refresh();
         return context;
     }

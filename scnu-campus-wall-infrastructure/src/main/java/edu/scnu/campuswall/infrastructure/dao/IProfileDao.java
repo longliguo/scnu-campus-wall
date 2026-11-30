@@ -10,10 +10,12 @@ import java.util.List;
 @Mapper
 public interface IProfileDao {
 
+    /** 仅返回有效用户；事务内持有共享锁，与注销使用的排他锁协调。 */
     String getUserIdByCode(@Param("code") String code);
     CampusUserPO getProfileByCode(@Param("code") String code, @Param("lock") boolean lock);
     List<CampusUserPO> listProfilesByCodes(@Param("codes") List<String> codes);
     int updateProfile(@Param("row") CampusUserPO row);
     List<CampusUserPO> listUsersByIds(@Param("ids") List<String> ids);
     String getUserCodeById(@Param("id") String id);
+    int updateUserDeleted(@Param("code") String code);
 }

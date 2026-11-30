@@ -54,6 +54,12 @@ public class PostServiceImpl implements IPostService {
     }
 
     @Override
+    public PostAggregate lock(String id) {
+        return posts.lock(id).filter((PostAggregate post) -> !post.removed())
+                .orElseThrow(() -> BusinessException.missing("帖子不存在"));
+    }
+
+    @Override
     public PostAggregate get(String id) {
         return find(id).orElseThrow(() -> BusinessException.missing("帖子不存在"));
     }

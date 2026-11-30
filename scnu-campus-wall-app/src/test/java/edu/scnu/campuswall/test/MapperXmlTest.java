@@ -126,16 +126,16 @@ class MapperXmlTest {
         org.junit.jupiter.api.Assertions.assertFalse(indexed.getSql().contains("MAX_EXECUTION_TIME"));
         org.junit.jupiter.api.Assertions.assertFalse(indexed.getSql().contains("LOCATE("));
         assertTrue(indexed.getSql().contains("LIMIT ? OFFSET ?"));
-        assertTrue(sql.getSql().contains("ISNULL(p.remove_time)"));
+        assertTrue(sql.getSql().contains("p.is_deleted = 0"));
         org.junit.jupiter.api.Assertions.assertFalse(sql.getSql().contains("STRAIGHT_JOIN"));
-        assertTrue(sql.getSql().contains("EXISTS (SELECT 1 FROM campus_user"));
-        assertTrue(sql.getSql().contains("EXISTS (SELECT 1 FROM post_category"));
+        org.junit.jupiter.api.Assertions.assertFalse(sql.getSql().contains("EXISTS (SELECT 1 FROM campus_user"));
+        org.junit.jupiter.api.Assertions.assertFalse(sql.getSql().contains("EXISTS (SELECT 1 FROM post_category"));
 
         String favorites = configuration.getMappedStatement("edu.scnu.campuswall.infrastructure.dao.IPostDao.listFavoritePostsByUserId")
                 .getBoundSql(java.util.Map.of("userId", "u", "limit", 21, "offset", 20L)).getSql();
         assertTrue(favorites.contains("JOIN post p ON p.id = f.post_id"));
         org.junit.jupiter.api.Assertions.assertFalse(favorites.contains("JOIN campus_user"));
-        assertTrue(favorites.contains("ISNULL(p.remove_time)"));
+        assertTrue(favorites.contains("p.is_deleted = 0"));
         assertTrue(favorites.contains("ORDER BY f.create_time DESC, f.id DESC"));
         assertTrue(favorites.contains("LIMIT ? OFFSET ?"));
         assertTrue(sql.getSql().contains("p.is_pinned DESC"));

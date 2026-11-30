@@ -39,6 +39,7 @@ public class MysqlInteractionRepository implements IInteractionRepository {
     }
 
     @Override
+    @org.springframework.transaction.annotation.Transactional(rollbackFor = Exception.class)
     public boolean setLike(String postId, String user, boolean active) {
         String userId = java.util.Objects.requireNonNull(userIds.getUserIdByCode(user));
         if (!active) {
@@ -52,6 +53,7 @@ public class MysqlInteractionRepository implements IInteractionRepository {
     }
 
     @Override
+    @org.springframework.transaction.annotation.Transactional(rollbackFor = Exception.class)
     public boolean setFavorite(String postId, String user, boolean active) {
         String userId = java.util.Objects.requireNonNull(userIds.getUserIdByCode(user));
         if (!active) {
@@ -65,6 +67,7 @@ public class MysqlInteractionRepository implements IInteractionRepository {
     }
 
     @Override
+    @org.springframework.transaction.annotation.Transactional(rollbackFor = Exception.class)
     public boolean setCommentLike(String commentId, String user, boolean active) {
         String userId = java.util.Objects.requireNonNull(userIds.getUserIdByCode(user));
         if (!active) {
@@ -174,6 +177,7 @@ public class MysqlInteractionRepository implements IInteractionRepository {
     }
 
     @Override
+    @org.springframework.transaction.annotation.Transactional(rollbackFor = Exception.class)
     public CommentEntity insertComment(CommentEntity comment) {
         CommentPO row = new CommentPO();
         row.setId(comment.id());

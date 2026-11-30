@@ -10,4 +10,5 @@
         SELECT u.user_code FROM user_session s JOIN campus_user u ON u.id = s.user_id
         WHERE s.token_hash = #{tokenHash} AND s.expires_at &gt; UTC_TIMESTAMP(6)
     </select>
+    <delete id="deleteSessionsByUserId">DELETE FROM user_session WHERE user_id = #{userId}</delete>
 </mapper>

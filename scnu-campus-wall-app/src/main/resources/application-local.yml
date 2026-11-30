@@ -6,10 +6,12 @@ logging:
   level:
     edu.scnu.campuswall.infrastructure.dao: DEBUG
 spring:
+  config:
+    import: "optional:file:./.env[.properties]"
   datasource:
     url: "jdbc:mysql://127.0.0.1:13306/scnu_campus_wall?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true&allowPublicKeyRetrieval=true&sslMode=DISABLED"
     username: "root"
-    password: "LLGLLGLLG520"
+    password: ${CAMPUS_DB_PASSWORD}
   servlet:
     multipart:
       max-file-size: 5MB
@@ -19,9 +21,9 @@ campus:
     index: "campus-posts-search"
     endpoint: "http://127.0.0.1:19200"
     user: "elastic"
-    password: "84b0148031f3f02f6ea72517474a8cc85749cc09df1c53bb36487d5edfaa5df6"
+    password: ${CAMPUS_ES_PASSWORD}
   minio:
     endpoint: "http://127.0.0.1:19000"
-    user: "root"
-    password: "LLGLLGLLG520"
-    bucket: "campus-wall"
+    user: ${CAMPUS_MINIO_USER}
+    password: ${CAMPUS_MINIO_PASSWORD}
+    bucket: "scnu-campus-wall"

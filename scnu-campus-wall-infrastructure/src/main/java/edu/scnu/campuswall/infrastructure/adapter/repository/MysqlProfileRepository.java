@@ -74,6 +74,7 @@ public class MysqlProfileRepository implements IProfileRepository {
     }
 
     @Override
+    @org.springframework.transaction.annotation.Transactional(rollbackFor = Exception.class)
     public String createSession(String userId) {
         String token = UUID.randomUUID().toString();
         sessions.insertSession(java.util.Objects.requireNonNull(profiles.getUserIdByCode(userId)), DigestUtils.sha256(token));

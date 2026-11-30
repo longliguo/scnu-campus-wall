@@ -9,6 +9,7 @@
         <result property="replyToCommentId" column="reply_to_comment_id"/>
         <result property="content" column="content"/>
         <result property="mediaId" column="media_id"/>
+        <result property="deleted" column="is_deleted"/>
         <result property="createTime" column="create_time"/>
         <result property="updateTime" column="update_time"/>
     </resultMap>
@@ -40,7 +41,7 @@
 
 
     <sql id="commentColumns">
-        SELECT c.id, c.post_id, c.author_id, c.root_comment_id, c.reply_to_comment_id, c.content, c.media_id, c.create_time, c.update_time
+        SELECT c.id, c.post_id, c.author_id, c.root_comment_id, c.reply_to_comment_id, c.content, c.media_id, c.is_deleted, c.create_time, c.update_time
     </sql>
 
     <sql id="commentFrom">
@@ -50,14 +51,13 @@
     <select id="getCommentById" resultMap="post_commentTableRow">
         <include refid="commentColumns"/>
         <include refid="commentFrom"/>
-        WHERE c.id = #{id}
+        WHERE c.is_deleted = 0 AND c.id = #{id}
     </select>
-    <sql id="commentHeat">((SELECT COUNT(*) FROM post_comment AS r WHERE r.post_id = c.post_id AND r.root_comment_id = c.id) + (SELECT COUNT(*) FROM comment_like AS l WHERE l.comment_id = c.id))</sql>
+    <sql id="commentHeat">((SELECT COUNT(*) FROM post_comment AS r WHERE r.is_deleted = 0 AND r.post_id = c.post_id AND r.root_comment_id = c.id) + (SELECT COUNT(*) FROM comment_like AS l WHERE l.comment_id = c.id))</sql>
     <select id="listRootCommentsByPostId" resultMap="post_commentTableRow">
         <include refid="commentColumns"/>
         <include refid="commentFrom"/>
-        WHERE c.post_id = #{postId} AND ISNULL(c.root_comment_id)
-          AND EXISTS (SELECT 1 FROM campus_user AS u WHERE u.id = c.author_id)
+        WHERE c.is_deleted = 0 AND c.post_id = #{postId} AND ISNULL(c.root_comment_id)
         <if test="cursor != null and !byHeat">AND (c.create_time &lt; #{cursor.time} OR (c.create_time = #{cursor.time} AND c.id &lt; #{cursor.id}))</if>
         <if test="cursor != null and byHeat">
             AND (<include refid="commentHeat"/> &lt; #{cursor.rank} OR (<include refid="commentHeat"/> = #{cursor.rank}
@@ -75,7 +75,7 @@
             FROM post_comment AS r
             WHERE r.post_id = #{postId} AND r.root_comment_id IN
             <foreach collection="rootIds" item="id" open="(" separator="," close=")">#{id}</foreach>
-              AND EXISTS (SELECT 1 FROM campus_user AS u WHERE u.id = r.author_id)
+              AND r.is_deleted = 0
         )
         <include refid="commentColumns"/>
         <include refid="commentFrom"/>
@@ -85,8 +85,7 @@
     <select id="listRepliesByRootId" resultMap="post_commentTableRow">
         <include refid="commentColumns"/>
         <include refid="commentFrom"/>
-        WHERE c.post_id = #{postId} AND c.root_comment_id = #{rootId}
-          AND EXISTS (SELECT 1 FROM campus_user AS u WHERE u.id = c.author_id)
+        WHERE c.is_deleted = 0 AND c.post_id = #{postId} AND c.root_comment_id = #{rootId}
         <if test="cursor != null">
             AND (c.create_time &gt; #{cursor.time} OR (c.create_time = #{cursor.time} AND c.id &gt; #{cursor.id}))
         </if>
@@ -105,7 +104,7 @@
         ) AS requested ORDER BY requested.position_no
     </select>
     <select id="countCommentsByPostIds" resultType="long">
-        SELECT (SELECT COUNT(*) FROM post_comment AS item WHERE item.post_id = requested.id)
+        SELECT (SELECT COUNT(*) FROM post_comment AS item WHERE item.is_deleted = 0 AND item.post_id = requested.id)
         FROM (
             <foreach collection="postIds" item="postId" index="position" separator=" UNION ALL ">
                 SELECT #{postId} AS id, #{position} AS position_no
@@ -125,12 +124,12 @@
         SELECT EXISTS(SELECT 1 FROM comment_like WHERE comment_id = #{id} AND user_id = #{userId})
     </select>
     <select id="countCommentHeatById" resultType="long">
-        SELECT (SELECT COUNT(*) FROM post_comment WHERE root_comment_id = #{id})
+        SELECT (SELECT COUNT(*) FROM post_comment WHERE is_deleted = 0 AND root_comment_id = #{id})
              + (SELECT COUNT(*) FROM comment_like WHERE comment_id = #{id})
     </select>
     <select id="listCommentsByIds" resultMap="post_commentTableRow">
         <include refid="commentColumns"/><include refid="commentFrom"/>
-        WHERE c.id IN <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+        WHERE c.is_deleted = 0 AND c.id IN <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
     </select>
     <select id="countCommentLikesByIds" resultType="long">
         SELECT (SELECT COUNT(*) FROM comment_like AS item WHERE item.comment_id = requested.id)

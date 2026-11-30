@@ -85,4 +85,6 @@ public class LocalPostRepository implements IPostRepository {
         return Optional.ofNullable(posts.computeIfPresent(id,
                 (String key, PostAggregate post) -> post.remove(user)));
     }
+    @Override
+    public Optional<PostAggregate> lock(String id) { return find(id); }
 }

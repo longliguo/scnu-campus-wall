@@ -16,7 +16,7 @@ public class PostPO {
     private String contactAccount;
     private Boolean pinned;
     private Long pinOrder;
-    private Instant removeTime;
+    private Boolean deleted;
     private Long viewCount;
     private Instant createTime;
     private Instant updateTime;

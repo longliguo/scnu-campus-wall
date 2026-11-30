@@ -23,7 +23,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class DaoMappingContractTest {
     private static final String DAO_PACKAGE = "edu.scnu.campuswall.infrastructure.dao.";
     private static final Set<String> DAO_NAMES = Set.of("IProfileDao", "IUserSessionDao", "IPostDao", "IMediaDao",
-            "IInteractionDao", "IReportDao", "IFeedbackDao", "INotificationDao", "ITaskDao", "IPostSearchDocumentDao");
+            "IInteractionDao", "IReportDao", "IFeedbackDao", "INotificationDao", "ITaskDao", "IPostSearchDocumentDao", "IPostRemovalDao");
 
     @Test
     void daoReturnsOnlyTableObjectsOrScalars() throws Exception {
@@ -83,7 +83,7 @@ class DaoMappingContractTest {
 
     @ParameterizedTest
     @CsvSource(delimiter = '|', value = {
-            "IProfileDao.getUserIdByCode | SELECT id FROM campus_user WHERE user_code = ? | code",
+            "IProfileDao.getUserIdByCode | SELECT id FROM campus_user WHERE is_deleted = 0 AND user_code = ? FOR SHARE | code",
             "IMediaDao.getReadyMediaIdByCode | SELECT id FROM media_object WHERE media_code = ? AND status = 'ready' | code",
             "IUserSessionDao.insertSession | INSERT INTO user_session (user_id, token_hash, expires_at) VALUES (?, ?, UTC_TIMESTAMP(6) + INTERVAL 30 DAY) | userId tokenHash",
             "IUserSessionDao.getSessionOwnerByTokenHash | SELECT u.user_code FROM user_session s JOIN campus_user u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > UTC_TIMESTAMP(6) | tokenHash",

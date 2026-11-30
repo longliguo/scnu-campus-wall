@@ -25,7 +25,6 @@
         SELECT n.id, n.recipient_id, n.actor_id, n.event_type, n.post_id, n.comment_id, n.preview, n.read_time, n.create_time, n.update_time
         FROM notification n
         WHERE n.recipient_id = #{recipient} AND n.event_type = #{type}
-          AND EXISTS (SELECT 1 FROM campus_user AS u WHERE u.id = n.actor_id)
         <if test="unreadOnly">AND ISNULL(n.read_time)</if>
         <if test="cursor != null">AND (n.create_time &lt; #{cursor.time} OR (n.create_time = #{cursor.time} AND n.id &lt; #{cursor.id}))</if>
         ORDER BY n.create_time DESC, n.id DESC
@@ -37,7 +36,6 @@
     <select id="countUnreadNotifications" resultType="long">
         SELECT COUNT(*) FROM notification n
         WHERE n.recipient_id = #{recipient} AND n.event_type = #{type} AND ISNULL(n.read_time)
-          AND EXISTS (SELECT 1 FROM campus_user AS u WHERE u.id = n.actor_id)
     </select>
     <update id="updateReadTimeByRecipient">
         UPDATE notification SET read_time = UTC_TIMESTAMP(6) WHERE recipient_id = #{recipient} AND ISNULL(read_time)
@@ -49,4 +47,10 @@
         WHERE n.recipient_id = #{recipient} AND n.event_type = #{type} AND ISNULL(n.read_time)
           AND (n.create_time, n.id) &lt;= (anchor.create_time, anchor.id)
     </update>
+    <delete id="deleteNotificationsByUser">DELETE FROM notification WHERE actor_id = #{userId} OR recipient_id = #{userId}</delete>
+    <delete id="deleteNotificationsByDeletedContent">
+        DELETE n FROM notification AS n JOIN post AS p ON p.id = n.post_id
+        LEFT JOIN post_comment AS c ON c.id = n.comment_id
+        WHERE n.post_id = #{postId} AND (p.is_deleted = 1 OR c.is_deleted = 1)
+    </delete>
 </mapper>

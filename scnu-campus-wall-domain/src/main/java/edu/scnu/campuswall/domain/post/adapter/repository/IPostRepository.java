@@ -15,6 +15,7 @@ public interface IPostRepository {
     PageVO<PostAggregate> hot(int page, int size);
     PageVO<PostAggregate> favorites(String user, int page, int size, PagePositionVO cursor);
     Optional<PostAggregate> find(String id);
+    Optional<PostAggregate> lock(String id);
     List<PostAggregate> listVisible(List<String> ids, CategoryEnumVO category, String author);
     Optional<PostAggregate> view(String id);
     Optional<PostAggregate> remove(String id, String user);

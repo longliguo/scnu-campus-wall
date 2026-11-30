@@ -36,4 +36,19 @@ public class MemoryAdapterTestConfiguration {
     MemoryPostSearchPort search(LocalPostRepository posts) { return new MemoryPostSearchPort(posts); }
     @Bean
     IPostSearchSyncRepository searchTasks() { return mock(IPostSearchSyncRepository.class); }
+    @Bean
+    edu.scnu.campuswall.domain.profile.adapter.repository.IProfileRemovalRepository profileRemoval() {
+        return mock(edu.scnu.campuswall.domain.profile.adapter.repository.IProfileRemovalRepository.class);
+    }
+    @Bean
+    edu.scnu.campuswall.domain.notification.adapter.repository.INotificationRemovalRepository notificationRemoval() {
+        return mock(edu.scnu.campuswall.domain.notification.adapter.repository.INotificationRemovalRepository.class);
+    }
+    @Bean
+    edu.scnu.campuswall.domain.post.adapter.repository.IPostRemovalRepository postRemoval() {
+        edu.scnu.campuswall.domain.post.adapter.repository.IPostRemovalRepository repository =
+                mock(edu.scnu.campuswall.domain.post.adapter.repository.IPostRemovalRepository.class);
+        org.mockito.Mockito.when(repository.activeCategories()).thenReturn(java.util.List.of("used", "help", "life", "talk", "social", "group"));
+        return repository;
+    }
 }

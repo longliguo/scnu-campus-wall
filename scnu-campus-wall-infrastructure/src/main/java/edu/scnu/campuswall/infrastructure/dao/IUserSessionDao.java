@@ -9,4 +9,5 @@ public interface IUserSessionDao {
     int insertSession(@Param("userId") String userId, @Param("tokenHash") byte[] tokenHash);
 
     String getSessionOwnerByTokenHash(@Param("tokenHash") byte[] tokenHash);
+    int deleteSessionsByUserId(@Param("userId") String userId);
 }

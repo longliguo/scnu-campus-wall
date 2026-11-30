@@ -8,6 +8,5 @@ CREATE TABLE IF NOT EXISTS post_search_sync_task (
     create_time DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '记录创建时间',
     update_time DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6) COMMENT '记录最后修改时间',
     PRIMARY KEY (id),
-    KEY idx_post_search_sync_pending (status, id),
-    CONSTRAINT chk_post_search_sync_status CHECK (status IN (0, 1, 2))
+    KEY idx_post_search_sync_pending (status, id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='帖子搜索同步任务，每次相关操作独立登记，不自动重试';

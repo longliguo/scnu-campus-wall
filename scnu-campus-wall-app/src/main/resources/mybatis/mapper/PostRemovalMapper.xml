@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="edu.scnu.campuswall.infrastructure.dao.IPostRemovalDao">
+    <select id="listAffectedPostIdsByAuthor" resultType="string">
+        SELECT p.id FROM post AS p WHERE p.id &gt; #{cursor}
+          AND ((p.author_id = #{userId} AND p.is_deleted = 0) OR EXISTS (
+              SELECT 1 FROM post_comment AS c WHERE c.post_id = p.id AND c.author_id = #{userId} AND c.is_deleted = 0))
+        ORDER BY p.id LIMIT 200
+    </select>
+    <update id="updateCommentsDeletedByPost">UPDATE post_comment SET is_deleted = 1 WHERE post_id = #{postId} AND is_deleted = 0</update>
+    <update id="updateCommentsDeletedByAuthor">UPDATE post_comment SET is_deleted = 1 WHERE post_id = #{postId} AND author_id = #{userId} AND is_deleted = 0</update>
+    <update id="updateCommentDeleted">UPDATE post_comment SET is_deleted = 1 WHERE post_id = #{postId} AND id = #{id} AND is_deleted = 0</update>
+    <update id="updateRepliesDeletedByParent">
+        UPDATE post_comment AS c JOIN post_comment AS parent ON parent.id = c.reply_to_comment_id
+        SET c.is_deleted = 1 WHERE c.post_id = #{postId} AND c.is_deleted = 0 AND parent.is_deleted = 1
+    </update>
+    <delete id="deletePostLikesByPost">DELETE FROM post_like WHERE post_id = #{postId}</delete>
+    <delete id="deletePostFavoritesByPost">DELETE FROM post_favorite WHERE post_id = #{postId}</delete>
+    <delete id="deleteCommentLikesByDeletedComments">
+        DELETE l FROM comment_like AS l JOIN post_comment AS c ON c.id = l.comment_id
+        WHERE c.post_id = #{postId} AND c.is_deleted = 1
+    </delete>
+    <delete id="deletePostLikesByUser">DELETE FROM post_like WHERE user_id = #{userId}</delete>
+    <delete id="deletePostFavoritesByUser">DELETE FROM post_favorite WHERE user_id = #{userId}</delete>
+    <delete id="deleteCommentLikesByUser">DELETE FROM comment_like WHERE user_id = #{userId}</delete>
+    <update id="updateReportsDeletedByUser">UPDATE post_report SET is_deleted = 1 WHERE reporter_id = #{userId} AND is_deleted = 0</update>
+    <update id="updateFeedbackDeletedByUser">UPDATE feedback SET is_deleted = 1 WHERE user_id = #{userId} AND is_deleted = 0</update>
+    <select id="getCategoryIdForUpdate" resultType="string">SELECT id FROM post_category WHERE code = #{code} AND is_deleted = 0 FOR UPDATE</select>
+    <select id="countActivePostsByCategory" resultType="long">
+        SELECT COUNT(*) FROM post AS p WHERE p.is_deleted = 0
+          AND p.category_id = (SELECT c.id FROM post_category AS c WHERE c.code = #{code})
+    </select>
+    <update id="updateCategoryDeleted">UPDATE post_category SET is_deleted = 1 WHERE code = #{code} AND is_deleted = 0</update>
+    <select id="listActiveCategoryCodes" resultType="string">SELECT code FROM post_category WHERE is_deleted = 0 AND is_publishable = 1 ORDER BY sort_order, id</select>
+    <update id="updateReportsDeletedByPost">UPDATE post_report SET is_deleted = 1 WHERE post_id = #{postId} AND is_deleted = 0</update>
+</mapper>

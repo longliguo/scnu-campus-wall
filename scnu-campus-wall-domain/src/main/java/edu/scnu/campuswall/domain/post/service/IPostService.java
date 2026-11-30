@@ -13,6 +13,8 @@ public interface IPostService {
     PageVO<PostAggregate> list(String category, String keyword, String author, int page, int size, PagePositionVO cursor);
     PageVO<PostAggregate> hot(int page, int size);
     PostAggregate get(String id);
+    /** 在调用方事务内锁定有效帖子，写入与删除均须遵循用户、帖子的加锁顺序。 */
+    PostAggregate lock(String id);
     PageVO<PostAggregate> favorites(String user, int page, int size, PagePositionVO cursor);
     List<PostAggregate> findMany(List<String> ids);
     Optional<PostAggregate> find(String id);

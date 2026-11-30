@@ -15,6 +15,7 @@ public class CommentPO {
     private String replyToCommentId;
     private String content;
     private String mediaId;
+    private Boolean deleted;
     private Instant createTime;
     private Instant updateTime;
 }

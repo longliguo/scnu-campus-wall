@@ -31,7 +31,7 @@ import edu.scnu.campuswall.cases.community.IInteractionCase;
 import edu.scnu.campuswall.types.exception.BusinessException;
 import edu.scnu.campuswall.domain.notification.service.INotificationService;
 import edu.scnu.campuswall.domain.post.model.valobj.InteractionVO;
-import edu.scnu.campuswall.domain.post.service.IReportService;
+import edu.scnu.campuswall.cases.community.IReportCase;
 import edu.scnu.campuswall.domain.post.service.IFeedbackService;
 import edu.scnu.campuswall.domain.post.service.IPostService;
 import edu.scnu.campuswall.types.paging.PageVO;
@@ -43,7 +43,7 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @RequestMapping("/api/v1")
 public class InteractionController {
-    private final IReportService reports;
+    private final IReportCase reports;
     private final IFeedbackService feedback;
     private final IPostService posts;
     private final INotificationService notifications;
@@ -56,7 +56,7 @@ public class InteractionController {
     private final IPostViewCase views;
 
     public InteractionController(IPostService posts, INotificationService notifications,
-                                 ICommunityViewCase communityViews, IInteractionCase interactionCase, PostResponseMapper mapper, BearerTokenHttpResolver session, IPostViewCase views, IReportService reports, IFeedbackService feedback) {
+                                 ICommunityViewCase communityViews, IInteractionCase interactionCase, PostResponseMapper mapper, BearerTokenHttpResolver session, IPostViewCase views, IReportCase reports, IFeedbackService feedback) {
         this.views = views;
         this.reports = reports;
         this.feedback = feedback;
@@ -172,7 +172,6 @@ public class InteractionController {
                                     @RequestBody ReportRequestDTO request) {
         String user = session.requireUser(authorization);
         String postId = request.postId();
-        posts.get(postId);
         return new ReportResponseDTO(reports.report(postId, user, request.type(), request.reason(), MediaHttpMapper.ids(request.images())));
     }
 

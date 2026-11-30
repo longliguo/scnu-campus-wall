@@ -8,31 +8,33 @@
         <result property="avatarMediaId" column="avatar_media_id"/>
         <result property="verificationStatus" column="verification_status"/>
         <result property="campusRole" column="campus_role"/>
+        <result property="deleted" column="is_deleted"/>
         <result property="createTime" column="create_time"/>
         <result property="updateTime" column="update_time"/>
     </resultMap>
     <select id="getProfileByCode" resultMap="campus_userTableRow">
-        SELECT u.id, u.user_code, u.nickname, u.avatar_media_id, u.verification_status, u.campus_role, u.create_time, u.update_time
+        SELECT u.id, u.user_code, u.nickname, u.avatar_media_id, u.verification_status, u.campus_role, u.is_deleted, u.create_time, u.update_time
         FROM campus_user u
-        WHERE u.user_code = #{code}
+        WHERE u.is_deleted = 0 AND u.user_code = #{code}
         <if test="lock">FOR UPDATE OF u</if>
     </select>
     <select id="listProfilesByCodes" resultMap="campus_userTableRow">
-        SELECT u.id, u.user_code, u.nickname, u.avatar_media_id, u.verification_status, u.campus_role, u.create_time, u.update_time
+        SELECT u.id, u.user_code, u.nickname, u.avatar_media_id, u.verification_status, u.campus_role, u.is_deleted, u.create_time, u.update_time
         FROM campus_user u
-        WHERE u.user_code IN
+        WHERE u.is_deleted = 0 AND u.user_code IN
         <foreach collection="codes" item="code" open="(" separator="," close=")">#{code}</foreach>
     </select>
     <update id="updateProfile">
         UPDATE campus_user SET nickname = #{row.nickname}, avatar_media_id = #{row.avatarMediaId},
-          verification_status = #{row.verificationStatus}, campus_role = #{row.campusRole} WHERE user_code = #{row.userCode}
+          verification_status = #{row.verificationStatus}, campus_role = #{row.campusRole} WHERE is_deleted = 0 AND user_code = #{row.userCode}
     </update>
 
-    <select id="getUserIdByCode" resultType="string">SELECT id FROM campus_user WHERE user_code = #{code}</select>
+    <select id="getUserIdByCode" resultType="string">SELECT id FROM campus_user WHERE is_deleted = 0 AND user_code = #{code} FOR SHARE</select>
     <select id="listUsersByIds" resultMap="campus_userTableRow">
-        SELECT u.id, u.user_code, u.nickname, u.avatar_media_id, u.verification_status, u.campus_role, u.create_time, u.update_time
+        SELECT u.id, u.user_code, u.nickname, u.avatar_media_id, u.verification_status, u.campus_role, u.is_deleted, u.create_time, u.update_time
         FROM campus_user AS u WHERE u.id IN
         <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
     </select>
-    <select id="getUserCodeById" resultType="string">SELECT user_code FROM campus_user WHERE id = #{id}</select>
+    <select id="getUserCodeById" resultType="string">SELECT user_code FROM campus_user WHERE id = #{id} AND is_deleted = 0</select>
+    <update id="updateUserDeleted">UPDATE campus_user SET is_deleted = 1 WHERE user_code = #{code} AND is_deleted = 0</update>
 </mapper>

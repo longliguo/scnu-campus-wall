@@ -14,6 +14,7 @@ public interface IInteractionService {
     AddedComment comment(String postId, String user, String parentId, String content, List<String> images);
     PageVO<CommentThreadVO> list(String postId, String sort, int page, int size, PagePositionVO cursor);
     boolean like(String postId, String user, boolean active);
+    CommentEntity requireReplyTarget(String postId, String commentId);
     CommentEntity requireComment(String postId, String commentId);
     boolean likeComment(String commentId, String user, boolean active);
     java.util.Map<String, CommentReactionVO> commentReactions(List<String> ids, String user);

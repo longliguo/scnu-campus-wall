@@ -28,6 +28,7 @@ public class MysqlNotificationRepository implements INotificationRepository {
     }
 
     @Override
+    @org.springframework.transaction.annotation.Transactional(rollbackFor = Exception.class)
     public NotificationEntity add(String recipient, String actor, String type, String postId,
                                   String commentId, String content) {
         String id = java.util.UUID.randomUUID().toString();

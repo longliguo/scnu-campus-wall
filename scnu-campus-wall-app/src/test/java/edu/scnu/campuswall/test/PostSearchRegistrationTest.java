@@ -26,6 +26,7 @@ class PostSearchRegistrationTest {
         IPostDao posts = mock(IPostDao.class);
         IProfileDao ids = mock(IProfileDao.class);
         when(ids.getUserIdByCode("u1")).thenReturn("internal-user");
+        when(posts.getCategoryIdByCode("life")).thenReturn("category-id");
         IMediaDao mediaIds = mock(IMediaDao.class);
         ITaskDao tasks = mock(ITaskDao.class);
         PostPO row = new PostPO();
@@ -53,7 +54,7 @@ class PostSearchRegistrationTest {
 
         assertThrows(edu.scnu.campuswall.types.exception.BusinessException.class,
                 () -> repository.remove("p1", "another-user"));
-        verify(posts, never()).updatePostRemoveTime(anyString());
+        verify(posts, never()).updatePostDeleted(anyString());
         verifyNoInteractions(tasks);
         repository.insert(post);
         verify(tasks).insertTask("post_search_sync", "p1");
@@ -63,7 +64,7 @@ class PostSearchRegistrationTest {
         repository.remove("p1", "u1");
         verify(tasks).insertTask("post_search_sync", "p1");
         clearInvocations(tasks);
-        row.setRemoveTime(Instant.now());
+        row.setDeleted(true);
         repository.remove("p1", "u1");
         verifyNoInteractions(tasks);
         clearInvocations(posts);
@@ -94,8 +95,8 @@ class PostSearchRegistrationTest {
         namespace = "edu.scnu.campuswall.infrastructure.dao.IPostSearchDocumentDao";
         String documents = configuration.getMappedStatement(namespace + ".listDocumentsByPostIds")
                 .getBoundSql(Map.of("postIds", List.of("p1"))).getSql();
-        assertTrue(documents.contains("p.remove_time"));
-        assertFalse(documents.contains("WHERE ISNULL(p.remove_time)"));
+        assertTrue(documents.contains("p.is_deleted"));
+        assertFalse(documents.contains("WHERE ISNULL(p.is_deleted)"));
         assertNotNull(MysqlPostRepository.class.getMethod("insert",
                 edu.scnu.campuswall.domain.post.model.aggregate.PostAggregate.class).getAnnotation(Transactional.class));
         assertNotNull(MysqlPostRepository.class.getMethod("remove", String.class, String.class).getAnnotation(Transactional.class));

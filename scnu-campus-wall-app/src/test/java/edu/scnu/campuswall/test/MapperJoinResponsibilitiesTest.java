@@ -15,17 +15,22 @@ class MapperJoinResponsibilitiesTest {
     @CsvSource({"Post,getPostById", "Post,listVisiblePostsByIds", "Post,listPostMediaByPostIds",
             "PostSearchDocument,listDocumentsByPostIds", "Media,getReadyMediaByCode", "Interaction,getCommentById"})
     void ordinaryTableReadsDoNotJoinDisplayAssociations(String mapper, String method) throws Exception {
-        assertFalse(sql(mapper, method).contains(" JOIN "));
+        String query = sql(mapper, method);
+        if ("Media".equals(mapper)) {
+            assertFalse(query.contains("FROM media_object m JOIN"));
+            assertTrue(query.contains("p.is_deleted = 0"));
+        } else {
+            assertFalse(query.contains(" JOIN "));
+        }
     }
 
     @ParameterizedTest
     @CsvSource({"Post,listPosts", "Notification,listNotifications", "Interaction,listRootCommentsByPostId",
             "Interaction,listRepliesByRootId"})
-    void requiredAssociationChecksRemainBeforePagination(String mapper, String method) throws Exception {
+    void readsTrustAssociationIntegrityBeforePagination(String mapper, String method) throws Exception {
         String query = sql(mapper, method);
         assertFalse(query.contains(" JOIN "));
-        assertTrue(query.contains("EXISTS (SELECT 1 FROM campus_user"));
-        assertTrue(query.indexOf("EXISTS") < query.indexOf("LIMIT"));
+        assertFalse(query.contains("EXISTS (SELECT 1 FROM campus_user"));
         assertTrue(query.contains("ORDER BY"));
     }
 
@@ -34,9 +39,9 @@ class MapperJoinResponsibilitiesTest {
         String query = sql("Post", "listFavoritePostsByUserId");
         assertTrue(query.contains("JOIN post p ON p.id = f.post_id"));
         assertFalse(query.contains("JOIN campus_user"));
-        assertTrue(query.contains("ISNULL(p.remove_time)"));
-        assertTrue(query.contains("EXISTS (SELECT 1 FROM campus_user"));
-        assertTrue(query.contains("EXISTS (SELECT 1 FROM post_category"));
+        assertTrue(query.contains("p.is_deleted = 0"));
+        assertFalse(query.contains("EXISTS (SELECT 1 FROM campus_user"));
+        assertFalse(query.contains("EXISTS (SELECT 1 FROM post_category"));
         assertTrue(query.contains("ORDER BY f.create_time DESC, f.id DESC LIMIT"));
     }
 
@@ -52,10 +57,10 @@ class MapperJoinResponsibilitiesTest {
     }
 
     @Test
-    void replyPreviewsFilterMissingAuthorsBeforePerThreadRanking() throws Exception {
+    void replyPreviewsFilterDeletedCommentsBeforePerThreadRanking() throws Exception {
         String query = sql("Interaction", "listReplyPreviewsByRootIds");
         String rankedRows = query.substring(0, query.indexOf(") SELECT"));
-        assertTrue(rankedRows.contains("EXISTS (SELECT 1 FROM campus_user AS u WHERE u.id = r.author_id)"));
+        assertTrue(rankedRows.contains("r.is_deleted = 0"));
     }
 
     @Test
