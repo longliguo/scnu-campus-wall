@@ -20,7 +20,7 @@ import java.util.UUID;
 import java.util.function.UnaryOperator;
 
 @Repository
-public class MysqlProfileRepository implements IProfileRepository {
+public class MysqlProfileRepository implements IProfileRepository, edu.scnu.campuswall.domain.profile.adapter.repository.IProfileModerationRepository {
     private final IMediaDao mediaIds;
     private final IProfileDao profiles;
     private final IUserSessionDao sessions;
@@ -55,7 +55,7 @@ public class MysqlProfileRepository implements IProfileRepository {
         }
         return rows.stream().map((CampusUserPO row) -> new ProfileEntity(row.getUserCode(), row.getNickname(),
                 avatars.getOrDefault(row.getAvatarMediaId(), ""), row.getVerificationStatus(),
-                Objects.requireNonNullElse(row.getCampusRole(), ""))).toList();
+                Objects.requireNonNullElse(row.getCampusRole(), ""), Boolean.TRUE.equals(row.getBanned()))).toList();
     }
 
     @Override
@@ -76,6 +76,8 @@ public class MysqlProfileRepository implements IProfileRepository {
     @Override
     @org.springframework.transaction.annotation.Transactional(rollbackFor = Exception.class)
     public String createSession(String userId) {
+        edu.scnu.campuswall.domain.profile.model.entity.ProfileEntity current = find(userId, true).orElseThrow();
+        current.requireActive();
         String token = UUID.randomUUID().toString();
         sessions.insertSession(java.util.Objects.requireNonNull(profiles.getUserIdByCode(userId)), DigestUtils.sha256(token));
         return token;
@@ -84,5 +86,28 @@ public class MysqlProfileRepository implements IProfileRepository {
     @Override
     public Optional<String> findSessionOwner(String token) {
         return Optional.ofNullable(sessions.getSessionOwnerByTokenHash(DigestUtils.sha256(token)));
+    }
+
+    @Override
+    public edu.scnu.campuswall.types.paging.PageVO<edu.scnu.campuswall.domain.profile.model.entity.UserModerationEntity> listUsers(
+            String keyword, int size, edu.scnu.campuswall.types.paging.PagePositionVO cursor) {
+        List<CampusUserPO> rows = profiles.listUsersForModeration(keyword, size + 1, cursor);
+        boolean more = rows.size() > size;
+        List<edu.scnu.campuswall.domain.profile.model.entity.UserModerationEntity> items = rows.stream().limit(size)
+                .map((CampusUserPO row) -> new edu.scnu.campuswall.domain.profile.model.entity.UserModerationEntity(
+                        row.getId(), row.getUserCode(), row.getNickname(), Boolean.TRUE.equals(row.getBanned()), row.getCreateTime())).toList();
+        edu.scnu.campuswall.domain.profile.model.entity.UserModerationEntity last = items.isEmpty() ? null : items.get(items.size() - 1);
+        return new edu.scnu.campuswall.types.paging.PageVO<>(items, more, more ?
+                new edu.scnu.campuswall.types.paging.PagePositionVO(0, 0, last.createdAt(), last.id()) : null);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public boolean setBanned(String userCode, boolean banned) {
+        CampusUserPO row = profiles.getProfileByCode(userCode, true);
+        if (row == null) return false;
+        profiles.updateUserBanned(userCode, banned);
+        if (banned) sessions.deleteSessionsByUserId(row.getId());
+        return true;
     }
 }

@@ -6,9 +6,20 @@
 SET NAMES utf8mb4 COLLATE utf8mb4_0900_ai_ci;
 SET time_zone = '+00:00';
 
+CREATE TABLE admin_account (
+    id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL COMMENT '管理员主键',
+    username VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL COMMENT '管理员登录名',
+    password_hash VARCHAR(100) CHARACTER SET ascii COLLATE ascii_bin NOT NULL COMMENT 'BCrypt 密码摘要',
+    create_time DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '记录创建时间',
+    update_time DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6) COMMENT '记录最后修改时间',
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_admin_username (username)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='独立后台管理员账号';
+
 CREATE TABLE campus_user (
     id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT (BIN_TO_UUID(UNHEX(CONCAT(HEX(RANDOM_BYTES(6)), '4', RIGHT(HEX(RANDOM_BYTES(2)), 3), ELT(1 + MOD(ORD(RANDOM_BYTES(1)), 4), '8', '9', 'A', 'B'), RIGHT(HEX(RANDOM_BYTES(8)), 15))))) COMMENT '用户内部主键',
     user_code VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL COMMENT '对外用户标识，兼容现有字符串账号',
+    is_banned TINYINT UNSIGNED NOT NULL DEFAULT 0 COMMENT '是否封禁：0 否，1 是',
     nickname VARCHAR(24) NOT NULL COMMENT '用户显示昵称',
     avatar_media_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NULL COMMENT '头像文件主键，空表示使用默认头像',
     verification_status VARCHAR(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT 'unverified' COMMENT '校园认证状态：unverified 未认证，verified 已认证',
@@ -18,6 +29,7 @@ CREATE TABLE campus_user (
     update_time DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6) COMMENT '记录最后修改时间',
     PRIMARY KEY (id),
     UNIQUE KEY uk_user_code (user_code),
+    KEY idx_user_moderation (is_deleted, create_time DESC, id DESC),
     KEY idx_user_avatar_media_id (avatar_media_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='校园墙用户资料与认证结果';
 
@@ -194,11 +206,16 @@ CREATE TABLE post_report (
     reporter_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL COMMENT '举报用户主键',
     reason_type VARCHAR(30) NOT NULL COMMENT '举报类型',
     reason VARCHAR(200) NOT NULL COMMENT '举报描述',
+    status VARCHAR(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT 'pending' COMMENT '处理状态：pending 待处理，accepted 成立，rejected 驳回',
+    processed_by CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NULL COMMENT '处理管理员主键',
+    processed_at DATETIME(6) NULL COMMENT '处理时间',
+    processing_reason VARCHAR(200) NULL COMMENT '管理员处理原因',
     is_deleted TINYINT UNSIGNED NOT NULL DEFAULT 0 COMMENT '是否删除：0 否，1 是',
     create_time DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) COMMENT '记录创建时间',
     update_time DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6) COMMENT '记录最后修改时间',
     PRIMARY KEY (id),
     UNIQUE KEY uk_report_post_reporter (post_id, reporter_id),
+    KEY idx_report_moderation (is_deleted, status, create_time DESC, id DESC),
     KEY idx_report_reporter_id (reporter_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='帖子举报记录，同一用户对同一帖子至多提交一次';
 

@@ -10,7 +10,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.UnaryOperator;
 
-public class LocalProfileRepository implements IProfileRepository {
+public class LocalProfileRepository implements IProfileRepository, edu.scnu.campuswall.domain.profile.adapter.repository.IProfileModerationRepository {
     private final Map<String, ProfileEntity> profiles = new ConcurrentHashMap<>(Map.of(
             "student-a", new ProfileEntity("student-a", "南海同学 A", "", "unverified", ""),
             "student-b", new ProfileEntity("student-b", "南海同学 B", "", "unverified", "")));
@@ -41,5 +41,23 @@ public class LocalProfileRepository implements IProfileRepository {
     @Override
     public Optional<String> findSessionOwner(String token) {
         return Optional.ofNullable(sessions.get(token));
+    }
+    @Override
+    public edu.scnu.campuswall.types.paging.PageVO<edu.scnu.campuswall.domain.profile.model.entity.UserModerationEntity> listUsers(
+            String keyword, int size, edu.scnu.campuswall.types.paging.PagePositionVO cursor) {
+        return edu.scnu.campuswall.test.support.MemoryPagination.seek(profiles.values().stream()
+                .filter((ProfileEntity user) -> user.nickname().contains(keyword) || user.id().contains(keyword))
+                .map((ProfileEntity user) -> new edu.scnu.campuswall.domain.profile.model.entity.UserModerationEntity(
+                        user.id(), user.id(), user.nickname(), user.banned(), java.time.Instant.EPOCH)), cursor, 1, size,
+                (edu.scnu.campuswall.domain.profile.model.entity.UserModerationEntity user) ->
+                        new edu.scnu.campuswall.types.paging.PagePositionVO(0, 0, user.createdAt(), user.id()));
+    }
+    @Override
+    public boolean setBanned(String code, boolean banned) {
+        if (!profiles.containsKey(code)) return false;
+        profiles.computeIfPresent(code, (String key, ProfileEntity old) -> new ProfileEntity(
+                old.id(), old.nickname(), old.avatar(), old.verification(), old.role(), banned));
+        if (banned) sessions.entrySet().removeIf((Map.Entry<String, String> entry) -> entry.getValue().equals(code));
+        return true;
     }
 }

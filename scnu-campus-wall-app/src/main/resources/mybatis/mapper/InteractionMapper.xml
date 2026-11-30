@@ -141,4 +141,14 @@
         SELECT comment_id FROM comment_like WHERE user_id = #{userId} AND comment_id IN
         <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
     </select>
+    <select id="listCommentsForModeration" resultMap="post_commentTableRow">
+        SELECT c.id, c.post_id, c.author_id, c.content, c.media_id, c.create_time
+        FROM post_comment AS c JOIN post AS p ON p.id = c.post_id
+        WHERE c.is_deleted = 0 AND p.is_deleted = 0
+        <if test="postId != null and postId != ''">AND c.post_id = #{postId}</if>
+        <if test="keyword != ''">AND (c.id = #{keyword} OR c.content LIKE CONCAT('%', #{keyword}, '%')
+            OR EXISTS (SELECT 1 FROM campus_user AS u WHERE u.id = c.author_id AND u.user_code = #{keyword}))</if>
+        <if test="cursor != null">AND (c.create_time &lt; #{cursor.time} OR (c.create_time = #{cursor.time} AND c.id &lt; #{cursor.id}))</if>
+        ORDER BY c.create_time DESC, c.id DESC LIMIT #{limit}
+    </select>
 </mapper>

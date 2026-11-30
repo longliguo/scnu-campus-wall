@@ -18,4 +18,7 @@ public interface IProfileDao {
     List<CampusUserPO> listUsersByIds(@Param("ids") List<String> ids);
     String getUserCodeById(@Param("id") String id);
     int updateUserDeleted(@Param("code") String code);
+    List<CampusUserPO> listUsersForModeration(@Param("keyword") String keyword, @Param("limit") int limit,
+            @Param("cursor") edu.scnu.campuswall.types.paging.PagePositionVO cursor);
+    int updateUserBanned(@Param("code") String code, @Param("banned") boolean banned);
 }

@@ -1,6 +1,28 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="edu.scnu.campuswall.infrastructure.dao.IReportDao">
+    <resultMap id="reportRow" type="edu.scnu.campuswall.infrastructure.dao.po.ReportPO" autoMapping="false">
+        <id property="id" column="id"/>
+        <result property="postId" column="post_id"/>
+        <result property="reporterId" column="reporter_id"/>
+        <result property="reasonType" column="reason_type"/>
+        <result property="reason" column="reason"/>
+        <result property="deleted" column="is_deleted"/>
+        <result property="status" column="status"/>
+        <result property="processedBy" column="processed_by"/>
+        <result property="processedAt" column="processed_at"/>
+        <result property="processingReason" column="processing_reason"/>
+        <result property="createTime" column="create_time"/>
+        <result property="updateTime" column="update_time"/>
+    </resultMap>
+    <resultMap id="reportMediaRow" type="edu.scnu.campuswall.infrastructure.dao.po.ReportMediaPO" autoMapping="false">
+        <id property="id" column="id"/>
+        <result property="reportId" column="report_id"/>
+        <result property="mediaId" column="media_id"/>
+        <result property="positionNo" column="position_no"/>
+        <result property="createTime" column="create_time"/>
+        <result property="updateTime" column="update_time"/>
+    </resultMap>
     <insert id="insertReport">
         INSERT INTO post_report (id, post_id, reporter_id, reason_type, reason)
         VALUES (#{id}, #{postId}, #{userId}, #{type}, #{reason})
@@ -9,4 +31,21 @@
     <insert id="insertReportMedia">
         INSERT INTO report_media (report_id, position_no, media_id) VALUES (#{reportId}, #{position}, #{mediaId})
     </insert>
+    <select id="listReportsForModeration" resultMap="reportRow">
+        SELECT id, post_id, reporter_id, reason_type, reason, is_deleted, status, processed_by,
+               processed_at, processing_reason, create_time, update_time
+        FROM post_report WHERE is_deleted = 0
+        <if test="status != null">AND status = #{status}</if>
+        <if test="cursor != null">AND (create_time &lt; #{cursor.time} OR (create_time = #{cursor.time} AND id &lt; #{cursor.id}))</if>
+        ORDER BY create_time DESC, id DESC LIMIT #{limit}
+    </select>
+    <select id="listReportMediaByReportIds" resultMap="reportMediaRow">
+        SELECT id, report_id, media_id, position_no, create_time, update_time FROM report_media WHERE report_id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+        ORDER BY report_id, position_no
+    </select>
+    <update id="updateReportProcessed">
+        UPDATE post_report SET status = #{status}, processed_by = #{admin}, processed_at = UTC_TIMESTAMP(6),
+            processing_reason = #{reason} WHERE id = #{id} AND is_deleted = 0 AND status = 'pending'
+    </update>
 </mapper>

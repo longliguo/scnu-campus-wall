@@ -43,12 +43,17 @@ class MysqlDaoResponsibilitiesTest {
         IUserSessionDao sessions = mock(IUserSessionDao.class);
         MysqlProfileRepository repository = new MysqlProfileRepository(mediaIds, profiles, sessions);
         when(profiles.getUserIdByCode("actor")).thenReturn("user-id");
+        edu.scnu.campuswall.infrastructure.dao.po.CampusUserPO actor = new edu.scnu.campuswall.infrastructure.dao.po.CampusUserPO();
+        actor.setId("user-id");
+        actor.setUserCode("actor");
+        when(profiles.getProfileByCode("actor", true)).thenReturn(actor);
         when(sessions.getSessionOwnerByTokenHash(any(byte[].class))).thenReturn("actor", (String) null);
 
         String token = repository.createSession("actor");
         byte[] expectedHash = MessageDigest.getInstance("SHA-256").digest(token.getBytes(StandardCharsets.UTF_8));
         ArgumentCaptor<byte[]> savedHash = ArgumentCaptor.forClass(byte[].class);
         verify(sessions).insertSession(eq("user-id"), savedHash.capture());
+        verify(profiles).getProfileByCode("actor", true);
         assertArrayEquals(expectedHash, savedHash.getValue());
         assertEquals(Optional.of("actor"), repository.findSessionOwner(token));
         assertTrue(repository.findSessionOwner(token).isEmpty());

@@ -29,4 +29,6 @@ public interface IPostDao {
     int updatePostViewCount(@Param("id") String id, @Param("views") long views);
     int updatePostDeleted(@Param("id") String id);
     List<PostCategoryPO> listCategoriesByIds(@Param("ids") List<String> ids);
+    List<PostPO> listPostsForModeration(@Param("keyword") String keyword, @Param("limit") int limit,
+            @Param("cursor") PagePositionVO cursor);
 }

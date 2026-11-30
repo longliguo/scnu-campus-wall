@@ -3,3 +3,21 @@ spring:
     name: scnu-campus-wall
   profiles:
     default: local
+
+server:
+  servlet:
+    session:
+      timeout: 8h
+      cookie:
+        http-only: true
+        same-site: lax
+        secure: true
+
+logging:
+  level:
+    edu.scnu.campuswall.infrastructure.dao.IAdminAccountDao: "OFF"
+    edu.scnu.campuswall.infrastructure.dao.IProfileDao.listUsersForModeration: "OFF"
+    edu.scnu.campuswall.infrastructure.dao.IPostDao.listPostsForModeration: "OFF"
+    edu.scnu.campuswall.infrastructure.dao.IInteractionDao.listCommentsForModeration: "OFF"
+    edu.scnu.campuswall.infrastructure.dao.IReportDao.listReportsForModeration: "OFF"
+    edu.scnu.campuswall.infrastructure.dao.IReportDao.updateReportProcessed: "OFF"

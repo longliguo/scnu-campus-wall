@@ -17,6 +17,14 @@ import static org.mockito.Mockito.mock;
 @TestConfiguration(proxyBeanMethods = false)
 public class MemoryAdapterTestConfiguration {
     @Bean
+    MemoryContentModerationRepository contentModeration(LocalPostRepository posts, LocalInteractionRepository comments) {
+        return new MemoryContentModerationRepository(posts, comments);
+    }
+    @Bean
+    edu.scnu.campuswall.domain.admin.adapter.repository.IAdminAccountRepository adminAccounts() {
+        return mock(edu.scnu.campuswall.domain.admin.adapter.repository.IAdminAccountRepository.class);
+    }
+    @Bean
     LocalProfileRepository profiles() { return new LocalProfileRepository(); }
     @Bean
     LocalInteractionRepository interactions() { return new LocalInteractionRepository(); }
@@ -45,10 +53,14 @@ public class MemoryAdapterTestConfiguration {
         return mock(edu.scnu.campuswall.domain.notification.adapter.repository.INotificationRemovalRepository.class);
     }
     @Bean
-    edu.scnu.campuswall.domain.post.adapter.repository.IPostRemovalRepository postRemoval() {
+    edu.scnu.campuswall.domain.post.adapter.repository.IPostRemovalRepository postRemoval(LocalInteractionRepository comments) {
         edu.scnu.campuswall.domain.post.adapter.repository.IPostRemovalRepository repository =
                 mock(edu.scnu.campuswall.domain.post.adapter.repository.IPostRemovalRepository.class);
         org.mockito.Mockito.when(repository.activeCategories()).thenReturn(java.util.List.of("used", "help", "life", "talk", "social", "group"));
+        org.mockito.Mockito.doAnswer((org.mockito.invocation.InvocationOnMock invocation) -> {
+            comments.removeModerationComment(invocation.getArgument(1, String.class));
+            return null;
+        }).when(repository).removeCommentTree(org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.anyString());
         return repository;
     }
 }

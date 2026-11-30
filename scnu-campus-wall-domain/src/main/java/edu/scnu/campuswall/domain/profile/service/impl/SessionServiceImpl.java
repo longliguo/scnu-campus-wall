@@ -16,12 +16,19 @@ public class SessionServiceImpl implements ISessionService {
         if (account == null || !Set.of("student-a", "student-b").contains(account) || profiles.find(account).isEmpty()) {
             throw BusinessException.invalid("请选择已预置的测试身份");
         }
+        requireActive(account);
         return profiles.createSession(account);
     }
 
     @Override
     public String requireUser(String token) {
-        return profiles.findSessionOwner(token).orElseThrow(() ->
+        String user = profiles.findSessionOwner(token).orElseThrow(() ->
                 new BusinessException(BusinessException.Kind.UNAUTHENTICATED, "请重新选择测试身份"));
+        requireActive(user);
+        return user;
+    }
+
+    private void requireActive(String user) {
+        profiles.find(user).orElseThrow(() -> new BusinessException(BusinessException.Kind.UNAUTHENTICATED, "请重新登录")).requireActive();
     }
 }

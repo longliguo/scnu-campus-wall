@@ -59,7 +59,7 @@ class ProfileBatchRepositoryTest {
             assertTrue(parameter.getProperty().startsWith("__frch_code_"));
         }
         assertEquals(CampusUserPO.class, configuration.getMappedStatement(statement).getResultMaps().get(0).getType());
-        assertEquals(List.of("id", "user_code", "nickname", "avatar_media_id", "verification_status", "campus_role", "is_deleted", "create_time", "update_time"),
+        assertEquals(List.of("id", "user_code", "nickname", "avatar_media_id", "verification_status", "campus_role", "is_deleted", "is_banned", "create_time", "update_time"),
                 configuration.getResultMap(IProfileDao.class.getName() + ".campus_userTableRow")
                         .getResultMappings().stream().map(org.apache.ibatis.mapping.ResultMapping::getColumn).toList());
     }

@@ -18,6 +18,15 @@ import java.util.List;
 import java.util.Map;
 
 public class LocalInteractionRepository implements IInteractionRepository {
+    public synchronized List<CommentEntity> moderationComments() { return List.copyOf(comments.values()); }
+    public synchronized void removeModerationComment(String id) {
+        CommentEntity removed = comments.remove(id);
+        if (removed != null) {
+            byPost.getOrDefault(removed.postId(), List.of()).removeIf((CommentEntity comment) -> comment.id().equals(id));
+            List<String> replies = comments.values().stream().filter((CommentEntity comment) -> id.equals(comment.replyToId())).map(CommentEntity::id).toList();
+            for (String reply : replies) removeModerationComment(reply);
+        }
+    }
     private final Map<String, Set<String>> likes = new HashMap<>();
     private final Map<String, Map<String, PagePositionVO>> favorites = new HashMap<>();
     private final Map<String, CommentEntity> comments = new LinkedHashMap<>();

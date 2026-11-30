@@ -15,6 +15,7 @@ public class CampusUserPO {
     private String verificationStatus;
     private String campusRole;
     private Boolean deleted;
+    private Boolean banned;
     private Instant createTime;
     private Instant updateTime;
 }

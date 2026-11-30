@@ -25,3 +25,8 @@ replay_pid*.log
 /scnu-campus-wall-frontend-weixin/project.private.config.json
 /scnu-campus-wall-frontend-weixin/vite.config.ts.timestamp-*.mjs
 /docker-data/
+
+# Admin web app
+/scnu-campus-wall-frontend-admin/node_modules/
+/scnu-campus-wall-frontend-admin/dist/
+/scnu-campus-wall-frontend-admin/.vite/

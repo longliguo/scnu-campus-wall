@@ -113,4 +113,11 @@
         FROM post_category AS c WHERE c.id IN
         <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
     </select>
+    <select id="listPostsForModeration" resultMap="postTableRow">
+        SELECT p.id, p.author_id, p.content, p.create_time FROM post AS p WHERE p.is_deleted = 0
+        <if test="keyword != ''">AND (p.id = #{keyword} OR p.content LIKE CONCAT('%', #{keyword}, '%')
+            OR EXISTS (SELECT 1 FROM campus_user AS u WHERE u.id = p.author_id AND u.user_code = #{keyword}))</if>
+        <if test="cursor != null">AND (p.create_time &lt; #{cursor.time} OR (p.create_time = #{cursor.time} AND p.id &lt; #{cursor.id}))</if>
+        ORDER BY p.create_time DESC, p.id DESC LIMIT #{limit}
+    </select>
 </mapper>
