@@ -36,4 +36,13 @@ public class ReportModerationServiceImpl implements IReportModerationService {
         if (text.isEmpty() || text.length() > 200) throw BusinessException.invalid("处理原因应为 1 至 200 字");
         if (!reports.process(id, admin, status, text)) throw BusinessException.invalid("举报不存在或已经处理");
     }
+    @Override
+    public edu.scnu.campuswall.types.paging.NumberedPageVO<ReportEntity> listReportsPage(String admin, String status, int size, int page) {
+        admins.requireAdmin(admin);
+        Pagination.offset(page, size);
+        if (status != null && !Set.of("pending", "accepted", "rejected").contains(status)) {
+            throw BusinessException.invalid("举报状态无效");
+        }
+        return reports.listReportsPage(status, size, page);
+    }
 }

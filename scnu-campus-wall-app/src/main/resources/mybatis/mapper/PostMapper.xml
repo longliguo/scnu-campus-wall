@@ -95,6 +95,7 @@
         <id property="id" column="id"/>
         <result property="code" column="code"/>
         <result property="label" column="label"/>
+        <result property="enabled" column="is_enabled"/>
         <result property="deleted" column="is_deleted"/>
         <result property="sortOrder" column="sort_order"/>
         <result property="publishable" column="is_publishable"/>
@@ -109,7 +110,7 @@
         <result property="updateTime" column="update_time"/>
     </resultMap>
     <select id="listCategoriesByIds" resultMap="post_categoryTableRow">
-        SELECT c.id, c.code, c.label, c.sort_order, c.is_publishable, c.is_deleted, c.create_time, c.update_time
+        SELECT c.id, c.code, c.label, c.sort_order, c.is_publishable, c.is_enabled, c.is_deleted, c.create_time, c.update_time
         FROM post_category AS c WHERE c.id IN
         <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
     </select>
@@ -119,5 +120,16 @@
             OR EXISTS (SELECT 1 FROM campus_user AS u WHERE u.id = p.author_id AND u.user_code = #{keyword}))</if>
         <if test="cursor != null">AND (p.create_time &lt; #{cursor.time} OR (p.create_time = #{cursor.time} AND p.id &lt; #{cursor.id}))</if>
         ORDER BY p.create_time DESC, p.id DESC LIMIT #{limit}
+    </select>
+    <select id="listPostsForModerationPage" resultMap="postTableRow">
+        SELECT p.id, p.author_id, p.content, p.create_time FROM post AS p WHERE p.is_deleted = 0
+        <if test="keyword != ''">AND (p.id = #{keyword} OR p.content LIKE CONCAT('%', #{keyword}, '%')
+            OR EXISTS (SELECT 1 FROM campus_user AS u WHERE u.id = p.author_id AND u.user_code = #{keyword}))</if>
+        ORDER BY p.create_time DESC, p.id DESC LIMIT #{limit} OFFSET #{offset}
+    </select>
+    <select id="countPostsForModeration" resultType="long">
+        SELECT COUNT(*) FROM post AS p WHERE p.is_deleted = 0
+        <if test="keyword != ''">AND (p.id = #{keyword} OR p.content LIKE CONCAT('%', #{keyword}, '%')
+            OR EXISTS (SELECT 1 FROM campus_user AS u WHERE u.id = p.author_id AND u.user_code = #{keyword}))</if>
     </select>
 </mapper>

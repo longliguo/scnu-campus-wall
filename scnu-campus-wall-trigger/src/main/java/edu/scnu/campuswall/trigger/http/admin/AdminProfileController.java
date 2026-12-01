@@ -32,4 +32,13 @@ public class AdminProfileController {
         if (request.banned() == null) throw BusinessException.invalid("请指定封禁状态");
         users.setBanned(admin.id(), code, request.banned());
     }
+    @GetMapping("/pages")
+    public edu.scnu.campuswall.api.dto.NumberedPageResponseDTO<UserResponseDTO> listPage(@AuthenticationPrincipal AdminPrincipal admin,
+            @RequestParam(defaultValue = "") String keyword, @RequestParam(defaultValue = "20") int size,
+            @RequestParam(name = "page", defaultValue = "1") int pageNumber) {
+        edu.scnu.campuswall.types.paging.NumberedPageVO<UserModerationEntity> page = users.listUsersPage(admin.id(), keyword, size, pageNumber);
+        return new edu.scnu.campuswall.api.dto.NumberedPageResponseDTO<>(page.items().stream().map((UserModerationEntity item) -> new UserResponseDTO(
+                item.id(), item.userCode(), item.nickname(), item.banned(), item.createdAt())).toList(),
+                page.total());
+    }
 }

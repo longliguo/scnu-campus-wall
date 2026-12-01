@@ -22,7 +22,7 @@ class PersistenceTableShapeTest {
                 {"MediaPO", "media_object"}, {"NotificationPO", "notification"},
                 {"CampusUserPO", "campus_user"}, {"TaskPO", "task"}, {"PostMediaPO", "post_media"},
                 {"PostCategoryPO", "post_category"}, {"PostFavoritePO", "post_favorite"},
-                {"AdminAccountPO", "admin_account"}, {"ReportPO", "post_report"}, {"ReportMediaPO", "report_media"}};
+                {"AdminAccountPO", "admin_account"}, {"ReportPO", "post_report"}, {"ReportMediaPO", "report_media"}, {"FeedbackPO", "feedback"}};
         for (String[] mapping : mappings) {
             Matcher table = Pattern.compile("CREATE TABLE (?:IF NOT EXISTS )?" + mapping[1] + " \\((.*?)\n\\) ENGINE", Pattern.DOTALL).matcher(schema);
             assertTrue(table.find(), mapping[1]);

@@ -59,4 +59,32 @@ public class MysqlReportModerationRepository implements IReportModerationReposit
     public boolean process(String id, String admin, String status, String reason) {
         return reports.updateReportProcessed(id, admin, status, reason) == 1;
     }
+    @Override
+    public edu.scnu.campuswall.types.paging.NumberedPageVO<ReportEntity> listReportsPage(String status, int size, int page) {
+        long total = reports.countReportsForModeration(status);
+        if (total == 0) return new edu.scnu.campuswall.types.paging.NumberedPageVO<>(List.of(), 0);
+        List<ReportPO> rows = reports.listReportsForModerationPage(status, size, edu.scnu.campuswall.types.paging.Pagination.offset(page, size));
+        List<ReportPO> selected = rows.stream().limit(size).toList();
+        if (selected.isEmpty()) return new edu.scnu.campuswall.types.paging.NumberedPageVO<>(List.of(), total);
+        List<ReportMediaPO> relations = reports.listReportMediaByReportIds(selected.stream().map(ReportPO::getId).toList());
+        Map<String, String> codes = new HashMap<>();
+        if (!relations.isEmpty()) {
+            for (MediaPO row : media.listMediaByIds(relations.stream().map(ReportMediaPO::getMediaId).distinct().toList())) {
+                codes.put(row.getId(), row.getMediaCode());
+            }
+        }
+        Map<String, List<String>> images = new HashMap<>();
+        for (ReportMediaPO row : relations) {
+            String code = codes.get(row.getMediaId());
+            if (code != null) images.computeIfAbsent(row.getReportId(), (String ignored) -> new ArrayList<String>()).add(code);
+        }
+        Map<String, String> reporters = new HashMap<>();
+        for (CampusUserPO user : users.listUsersByIds(selected.stream().map(ReportPO::getReporterId).distinct().toList())) {
+            reporters.put(user.getId(), user.getUserCode());
+        }
+        List<ReportEntity> items = selected.stream().map((ReportPO row) -> new ReportEntity(row.getId(), row.getPostId(),
+                reporters.get(row.getReporterId()), row.getReasonType(), row.getReason(), images.getOrDefault(row.getId(), List.of()),
+                row.getStatus(), row.getProcessedBy(), row.getProcessedAt(), row.getProcessingReason(), row.getCreateTime())).toList();
+        return new edu.scnu.campuswall.types.paging.NumberedPageVO<>(items, total);
+    }
 }

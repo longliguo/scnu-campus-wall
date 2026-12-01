@@ -10,12 +10,15 @@
     "test": "node test/admin.browser.mjs"
   },
   "dependencies": {
+    "element-plus": "2.13.0",
     "vue": "3.5.46"
   },
   "devDependencies": {
+    "@types/web-bluetooth": "0.0.21",
     "@vitejs/plugin-vue": "6.0.11",
-    "vite": "8.4.0",
     "typescript": "5.9.3",
+    "vite": "8.4.0",
+    "vue-router": "4.6.4",
     "vue-tsc": "3.3.14"
   }
 }

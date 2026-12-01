@@ -30,4 +30,11 @@ public class ProfileModerationServiceImpl implements IProfileModerationService {
         admins.requireAdmin(admin);
         if (!users.setBanned(userCode, banned)) throw BusinessException.missing("用户不存在");
     }
+    @Override
+    public edu.scnu.campuswall.types.paging.NumberedPageVO<UserModerationEntity> listUsersPage(String admin, String keyword, int size, int page) {
+        admins.requireAdmin(admin);
+        Pagination.offset(page, size);
+        if (keyword != null && keyword.length() > 100) throw BusinessException.invalid("搜索条件最多 100 字");
+        return users.listUsersPage(keyword == null ? "" : keyword.strip(), size, page);
+    }
 }

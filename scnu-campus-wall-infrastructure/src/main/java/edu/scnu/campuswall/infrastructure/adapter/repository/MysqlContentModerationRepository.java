@@ -88,4 +88,38 @@ public class MysqlContentModerationRepository implements IContentModerationRepos
         ModerationContentEntity last = items.get(items.size() - 1);
         return new PageVO<>(items, more, more ? new PagePositionVO(0, 0, last.createdAt(), last.id()) : null);
     }
+    @Override
+    public edu.scnu.campuswall.types.paging.NumberedPageVO<ModerationContentEntity> listPostsPage(String keyword, int size, int page) {
+        long total = posts.countPostsForModeration(keyword);
+        if (total == 0) return new edu.scnu.campuswall.types.paging.NumberedPageVO<>(List.of(), 0);
+        List<PostPO> rows = posts.listPostsForModerationPage(keyword, size, edu.scnu.campuswall.types.paging.Pagination.offset(page, size));
+        List<PostPO> selected = rows.stream().limit(size).toList();
+        if (selected.isEmpty()) return new edu.scnu.campuswall.types.paging.NumberedPageVO<>(List.of(), total);
+        Map<String, String> authors = authors(selected.stream().map(PostPO::getAuthorId).distinct().toList());
+        List<PostMediaPO> relations = posts.listPostMediaByPostIds(selected.stream().map(PostPO::getId).toList());
+        Map<String, String> codes = mediaCodes(relations.stream().map(PostMediaPO::getMediaId).distinct().toList());
+        Map<String, List<String>> images = new HashMap<>();
+        for (PostMediaPO relation : relations) {
+            String code = codes.get(relation.getMediaId());
+            if (code != null) images.computeIfAbsent(relation.getPostId(), (String ignored) -> new ArrayList<String>()).add(code);
+        }
+        List<ModerationContentEntity> items = selected.stream().map((PostPO row) -> new ModerationContentEntity(
+                row.getId(), row.getId(), authors.get(row.getAuthorId()), row.getContent(),
+                images.getOrDefault(row.getId(), List.of()), row.getCreateTime())).toList();
+        return new edu.scnu.campuswall.types.paging.NumberedPageVO<>(items, total);
+    }
+    @Override
+    public edu.scnu.campuswall.types.paging.NumberedPageVO<ModerationContentEntity> listCommentsPage(String keyword, String postId, int size, int page) {
+        long total = comments.countCommentsForModeration(keyword, postId);
+        if (total == 0) return new edu.scnu.campuswall.types.paging.NumberedPageVO<>(List.of(), 0);
+        List<CommentPO> rows = comments.listCommentsForModerationPage(keyword, postId, size, edu.scnu.campuswall.types.paging.Pagination.offset(page, size));
+        List<CommentPO> selected = rows.stream().limit(size).toList();
+        if (selected.isEmpty()) return new edu.scnu.campuswall.types.paging.NumberedPageVO<>(List.of(), total);
+        Map<String, String> authors = authors(selected.stream().map(CommentPO::getAuthorId).distinct().toList());
+        Map<String, String> codes = mediaCodes(selected.stream().map(CommentPO::getMediaId).filter(Objects::nonNull).distinct().toList());
+        List<ModerationContentEntity> items = selected.stream().map((CommentPO row) -> new ModerationContentEntity(
+                row.getId(), row.getPostId(), authors.get(row.getAuthorId()), row.getContent(),
+                codes.containsKey(row.getMediaId()) ? List.of(codes.get(row.getMediaId())) : List.of(), row.getCreateTime())).toList();
+        return new edu.scnu.campuswall.types.paging.NumberedPageVO<>(items, total);
+    }
 }

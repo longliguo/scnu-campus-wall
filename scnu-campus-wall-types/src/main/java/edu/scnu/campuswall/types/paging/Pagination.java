@@ -1,5 +1,6 @@
 package edu.scnu.campuswall.types.paging;
 
+
 import edu.scnu.campuswall.types.exception.BusinessException;
 
 /** 分页参数校验和偏移量计算。 */

@@ -1,19 +1,22 @@
 <script setup lang="ts">
+import { ElMessageBox } from 'element-plus/es/components/message-box/index.mjs'
+import { ElMessage } from 'element-plus/es/components/message/index.mjs'
 import { shallowRef } from 'vue'
 import { request, message, date, type UserItem } from '../api'
 import { usePagedList } from '../usePagedList'
-import LoadMore from '../components/LoadMore.vue'
+import PaginationBar from '../components/PaginationBar.vue'
 const keyword = shallowRef('')
 const applied = shallowRef('')
 const busy = shallowRef('')
-const notice = shallowRef('')
 const actionError = shallowRef('')
-const { items, loading, hasMore, error, refresh, more } = usePagedList<UserItem>('/users', () => ({ keyword: applied.value }))
+const { items, loading, page, total, error, refresh, retry, go } = usePagedList<UserItem>('/users', () => ({ keyword: applied.value }))
 function search() { applied.value = keyword.value.trim(); void refresh() }
 async function toggle(item: UserItem) {
-  if (busy.value || !window.confirm(item.banned ? '确认解封此用户？' : '确认封禁此用户？已有登录会话会立即失效。')) return
-  busy.value = item.userCode; actionError.value = ''; notice.value = ''
-  try { await request('/users/' + encodeURIComponent(item.userCode) + '/ban', 'PUT', { banned: !item.banned }); notice.value = item.banned ? '用户已解封' : '用户已封禁'; await refresh() }
+  if (busy.value) return
+  const confirmed = await ElMessageBox.confirm(item.banned ? '确认解封此用户？' : '确认封禁此用户？已有登录会话会立即失效。', '用户状态', { confirmButtonText: '确认', cancelButtonText: '取消', type: 'warning' }).then(() => true, () => false)
+  if (!confirmed) return
+  busy.value = item.userCode; actionError.value = ''
+  try { await request('/users/' + encodeURIComponent(item.userCode) + '/ban', 'PUT', { banned: !item.banned }); ElMessage.success({ message: item.banned ? '用户已解封' : '用户已封禁', duration: 3000 }); await retry() }
   catch (failure) { actionError.value = message(failure) }
   finally { busy.value = '' }
 }
@@ -21,10 +24,14 @@ async function toggle(item: UserItem) {
 
 <template>
   <section>
-    <form class="filters" @submit.prevent="search"><label for="user-keyword">查找用户</label><input id="user-keyword" v-model="keyword" name="keyword" placeholder="昵称或用户 ID" maxlength="100" /><button class="primary" type="submit">查询</button></form>
-    <p v-if="notice" class="notice" role="status">{{ notice }}</p><p v-if="actionError" class="error" role="alert">{{ actionError }}</p>
-    <div class="panel"><div class="table-scroll"><table><thead><tr><th>用户</th><th>用户 ID</th><th>注册时间</th><th>状态</th><th>操作</th></tr></thead><tbody>
-      <tr v-for="item in items" :key="item.id"><td>{{ item.nickname }}</td><td>{{ item.userCode }}</td><td class="time-cell">{{ date(item.createdAt) }}</td><td><span class="badge" :class="{ banned: item.banned }">{{ item.banned ? '已封禁' : '正常' }}</span></td><td><button :class="{ danger: !item.banned }" :disabled="!!busy" @click="toggle(item)">{{ busy === item.userCode ? '处理中…' : item.banned ? '解封' : '封禁' }}</button></td></tr>
-    </tbody></table></div><LoadMore :loading="loading" :has-more="hasMore" :error="error" :empty="!items.length" @more="more" @retry="items.length ? more() : refresh()" /></div>
+    <form class="filters" @submit.prevent="search"><label for="user-keyword">查找用户</label><el-input id="user-keyword" v-model="keyword" name="keyword" placeholder="昵称或用户 ID" maxlength="100"  /><el-button type="primary" native-type="submit">查询</el-button></form>
+    <p v-if="actionError" class="error" role="alert">{{ actionError }}</p>
+    <div class="panel"><el-table :data="items" row-key="id" empty-text="暂无内容">
+      <el-table-column prop="nickname" label="用户" min-width="180" />
+      <el-table-column prop="userCode" label="用户 ID" min-width="180" />
+      <el-table-column label="注册时间" min-width="180"><template #default="{ row: item }"><span class="time-cell">{{ date(item.createdAt) }}</span></template></el-table-column>
+      <el-table-column label="状态" width="110"><template #default="{ row: item }"><el-tag :type="item.banned ? 'danger' : 'success'">{{ item.banned ? '已封禁' : '正常' }}</el-tag></template></el-table-column>
+      <el-table-column label="操作" width="100"><template #default="{ row: item }"><el-button link :type="item.banned ? 'primary' : 'danger'" :disabled="!!busy" @click="toggle(item as UserItem)">{{ busy === item.userCode ? '处理中…' : item.banned ? '解封' : '封禁' }}</el-button></template></el-table-column>
+    </el-table><PaginationBar :loading="loading" :page="page" :total="total" :error="error" :empty="!items.length" @change="go" @retry="retry" /></div>
   </section>
 </template>

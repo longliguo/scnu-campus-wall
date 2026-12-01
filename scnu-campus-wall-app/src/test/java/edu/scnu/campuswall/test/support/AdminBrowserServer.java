@@ -25,7 +25,8 @@ public final class AdminBrowserServer {
         String password = System.getenv("ADMIN_TEST_PASSWORD");
         if (password == null || password.isBlank()) throw new IllegalStateException("请通过环境变量设置测试密码");
         ConfigurableApplicationContext context = new SpringApplicationBuilder(MemoryTestApplication.class)
-                .run("--server.port=8091", "--server.address=127.0.0.1", "--logging.level.root=WARN");
+                .run("--server.port=" + System.getenv().getOrDefault("ADMIN_TEST_API_PORT", "8091"),
+                        "--server.address=127.0.0.1", "--logging.level.root=WARN");
         IAdminAccountRepository accounts = context.getBean(IAdminAccountRepository.class);
         AdminAccountEntity admin = new AdminAccountEntity("admin-id", "operator", context.getBean(PasswordEncoder.class).encode(password));
         when(accounts.findByUsername("operator")).thenReturn(Optional.of(admin));
@@ -44,6 +45,10 @@ public final class AdminBrowserServer {
         comments.insertComment(CommentEntity.create(reportPost, "student-b", null, null, "浏览器评论一", List.of()));
         comments.insertComment(CommentEntity.create(reportPost, "student-b", null, null, "浏览器评论二", List.of()));
         context.getBean(LocalReportRepository.class).insert(new ReportCommandEntity(reportPost, "student-b", "其他", "浏览器验证举报", List.of()));
+        for (int index = 0; index < 45; index++) {
+            context.getBean(edu.scnu.campuswall.infrastructure.adapter.repository.LocalFeedbackRepository.class)
+                    .insertFeedback("student-a", "浏览器反馈 " + index);
+        }
         System.out.println("管理端浏览器测试服务已就绪（仅虚构数据）");
     }
 }

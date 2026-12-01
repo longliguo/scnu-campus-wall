@@ -55,4 +55,16 @@ public class ContentModerationServiceImpl implements IContentModerationService {
         Pagination.offset(1, size);
         if (keyword != null && keyword.length() > 100) throw BusinessException.invalid("搜索条件最多 100 字");
     }
+    @Override
+    public edu.scnu.campuswall.types.paging.NumberedPageVO<ModerationContentEntity> listPostsPage(String admin, String keyword, int size, int page) {
+        validate(admin, keyword, size);
+        Pagination.offset(page, size);
+        return content.listPostsPage(keyword == null ? "" : keyword.strip(), size, page);
+    }
+    @Override
+    public edu.scnu.campuswall.types.paging.NumberedPageVO<ModerationContentEntity> listCommentsPage(String admin, String keyword, String postId, int size, int page) {
+        validate(admin, keyword, size);
+        Pagination.offset(page, size);
+        return content.listCommentsPage(keyword == null ? "" : keyword.strip(), postId, size, page);
+    }
 }

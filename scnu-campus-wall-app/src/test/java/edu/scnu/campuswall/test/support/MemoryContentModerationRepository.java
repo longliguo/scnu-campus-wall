@@ -40,4 +40,21 @@ public class MemoryContentModerationRepository implements IContentModerationRepo
         posts.remove(id, post.authorId());
         return true;
     }
+    @Override
+    public edu.scnu.campuswall.types.paging.NumberedPageVO<ModerationContentEntity> listPostsPage(String keyword, int size, int page) {
+        return MemoryPagination.numbered(posts.matching(null, "", null)
+                .filter((PostAggregate post) -> post.content().contains(keyword) || post.id().equals(keyword) || post.authorId().equals(keyword))
+                .map((PostAggregate post) -> new ModerationContentEntity(post.id(), post.id(), post.authorId(), post.content(), post.images(), post.createdAt())),
+                page, size, (ModerationContentEntity item) -> new PagePositionVO(0, 0, item.createdAt(), item.id()));
+    }
+
+    @Override
+    public edu.scnu.campuswall.types.paging.NumberedPageVO<ModerationContentEntity> listCommentsPage(String keyword, String postId, int size, int page) {
+        return MemoryPagination.numbered(comments.moderationComments().stream()
+                .filter((CommentEntity comment) -> postId == null || postId.isEmpty() || comment.postId().equals(postId))
+                .filter((CommentEntity comment) -> posts.find(comment.postId()).filter((PostAggregate post) -> !post.removed()).isPresent())
+                .filter((CommentEntity comment) -> comment.content().contains(keyword))
+                .map((CommentEntity comment) -> new ModerationContentEntity(comment.id(), comment.postId(), comment.authorId(), comment.content(), comment.images(), comment.createdAt())),
+                page, size, (ModerationContentEntity item) -> new PagePositionVO(0, 0, item.createdAt(), item.id()));
+    }
 }

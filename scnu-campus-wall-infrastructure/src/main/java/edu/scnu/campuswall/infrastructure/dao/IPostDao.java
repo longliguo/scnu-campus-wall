@@ -31,4 +31,7 @@ public interface IPostDao {
     List<PostCategoryPO> listCategoriesByIds(@Param("ids") List<String> ids);
     List<PostPO> listPostsForModeration(@Param("keyword") String keyword, @Param("limit") int limit,
             @Param("cursor") PagePositionVO cursor);
+    List<PostPO> listPostsForModerationPage(@Param("keyword") String keyword, @Param("limit") int limit,
+            @Param("offset") long offset);
+    long countPostsForModeration(@Param("keyword") String keyword);
 }

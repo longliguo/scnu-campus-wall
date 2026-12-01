@@ -48,4 +48,15 @@
         UPDATE post_report SET status = #{status}, processed_by = #{admin}, processed_at = UTC_TIMESTAMP(6),
             processing_reason = #{reason} WHERE id = #{id} AND is_deleted = 0 AND status = 'pending'
     </update>
+    <select id="listReportsForModerationPage" resultMap="reportRow">
+        SELECT id, post_id, reporter_id, reason_type, reason, is_deleted, status, processed_by,
+               processed_at, processing_reason, create_time, update_time
+        FROM post_report WHERE is_deleted = 0
+        <if test="status != null">AND status = #{status}</if>
+        ORDER BY create_time DESC, id DESC LIMIT #{limit} OFFSET #{offset}
+    </select>
+    <select id="countReportsForModeration" resultType="long">
+        SELECT COUNT(*) FROM post_report WHERE is_deleted = 0
+        <if test="status != null">AND status = #{status}</if>
+    </select>
 </mapper>

@@ -60,4 +60,14 @@ public class LocalProfileRepository implements IProfileRepository, edu.scnu.camp
         if (banned) sessions.entrySet().removeIf((Map.Entry<String, String> entry) -> entry.getValue().equals(code));
         return true;
     }
+    @Override
+    public edu.scnu.campuswall.types.paging.NumberedPageVO<edu.scnu.campuswall.domain.profile.model.entity.UserModerationEntity> listUsersPage(
+            String keyword, int size, int page) {
+        return edu.scnu.campuswall.test.support.MemoryPagination.numbered(profiles.values().stream()
+                .filter((ProfileEntity user) -> user.nickname().contains(keyword) || user.id().contains(keyword))
+                .map((ProfileEntity user) -> new edu.scnu.campuswall.domain.profile.model.entity.UserModerationEntity(
+                        user.id(), user.id(), user.nickname(), user.banned(), java.time.Instant.EPOCH)), page, size,
+                (edu.scnu.campuswall.domain.profile.model.entity.UserModerationEntity user) ->
+                        new edu.scnu.campuswall.types.paging.PagePositionVO(0, 0, user.createdAt(), user.id()));
+    }
 }

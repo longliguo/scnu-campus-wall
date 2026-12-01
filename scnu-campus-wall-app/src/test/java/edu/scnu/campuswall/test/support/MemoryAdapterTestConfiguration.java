@@ -17,6 +17,10 @@ import static org.mockito.Mockito.mock;
 @TestConfiguration(proxyBeanMethods = false)
 public class MemoryAdapterTestConfiguration {
     @Bean
+    edu.scnu.campuswall.infrastructure.adapter.repository.LocalCategoryRepository categories() {
+        return new edu.scnu.campuswall.infrastructure.adapter.repository.LocalCategoryRepository();
+    }
+    @Bean
     MemoryContentModerationRepository contentModeration(LocalPostRepository posts, LocalInteractionRepository comments) {
         return new MemoryContentModerationRepository(posts, comments);
     }

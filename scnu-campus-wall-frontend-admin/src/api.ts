@@ -1,6 +1,8 @@
 export interface Page<T> { items: T[]; hasMore: boolean; nextCursor: string | null }
 export interface ContentItem { id: string; postId: string; authorId: string; content: string; images: string[]; createdAt: string }
 export interface UserItem { id: string; userCode: string; nickname: string; banned: boolean; createdAt: string }
+export interface CategoryItem { id: string; code: string; label: string; sortOrder: number; enabled: boolean }
+export interface FeedbackItem { id: string; userId: string; content: string; status: string; processedBy: string | null; updatedAt: string; processingRemark: string | null; createdAt: string }
 export interface ReportItem { id: string; postId: string; reporterId: string; type: string; reason: string; images: string[]; status: string; processedBy: string | null; processedAt: string | null; processingReason: string | null; createdAt: string }
 
 export class ApiError extends Error {
@@ -13,12 +15,13 @@ async function read<T>(response: Response): Promise<T> {
     if (response.status === 401) window.dispatchEvent(new Event('admin-session-expired'))
     throw new ApiError(response.status, body.message || '请求失败，请重试')
   }
-  return response.status === 204 ? undefined as T : response.json() as Promise<T>
+  const text = await response.text()
+  return text ? JSON.parse(text) as T : undefined as T
 }
 async function initCsrf() {
   csrf = await read<{ headerName: string; token: string }>(await fetch('/api/admin/v1/csrf', { credentials: 'same-origin' }))
 }
-export async function request<T>(path: string, method = 'GET', body?: Record<string, string | boolean>, signal?: AbortSignal): Promise<T> {
+export async function request<T>(path: string, method = 'GET', body?: Record<string, string | boolean | number>, signal?: AbortSignal): Promise<T> {
   const headers: Record<string, string> = {}
   if (method !== 'GET') {
     if (!csrf) await initCsrf()

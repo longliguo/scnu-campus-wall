@@ -110,4 +110,15 @@ public class MysqlProfileRepository implements IProfileRepository, edu.scnu.camp
         if (banned) sessions.deleteSessionsByUserId(row.getId());
         return true;
     }
+    @Override
+    public edu.scnu.campuswall.types.paging.NumberedPageVO<edu.scnu.campuswall.domain.profile.model.entity.UserModerationEntity> listUsersPage(
+            String keyword, int size, int page) {
+        long total = profiles.countUsersForModeration(keyword);
+        if (total == 0) return new edu.scnu.campuswall.types.paging.NumberedPageVO<>(List.of(), 0);
+        List<CampusUserPO> rows = profiles.listUsersForModerationPage(keyword, size, edu.scnu.campuswall.types.paging.Pagination.offset(page, size));
+        List<edu.scnu.campuswall.domain.profile.model.entity.UserModerationEntity> items = rows.stream().limit(size)
+                .map((CampusUserPO row) -> new edu.scnu.campuswall.domain.profile.model.entity.UserModerationEntity(
+                        row.getId(), row.getUserCode(), row.getNickname(), Boolean.TRUE.equals(row.getBanned()), row.getCreateTime())).toList();
+        return new edu.scnu.campuswall.types.paging.NumberedPageVO<>(items, total);
+    }
 }

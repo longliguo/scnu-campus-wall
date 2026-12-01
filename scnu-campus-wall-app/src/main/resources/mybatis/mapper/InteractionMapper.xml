@@ -151,4 +151,20 @@
         <if test="cursor != null">AND (c.create_time &lt; #{cursor.time} OR (c.create_time = #{cursor.time} AND c.id &lt; #{cursor.id}))</if>
         ORDER BY c.create_time DESC, c.id DESC LIMIT #{limit}
     </select>
+    <select id="listCommentsForModerationPage" resultMap="post_commentTableRow">
+        SELECT c.id, c.post_id, c.author_id, c.content, c.media_id, c.create_time
+        FROM post_comment AS c JOIN post AS p ON p.id = c.post_id
+        WHERE c.is_deleted = 0 AND p.is_deleted = 0
+        <if test="postId != null and postId != ''">AND c.post_id = #{postId}</if>
+        <if test="keyword != ''">AND (c.id = #{keyword} OR c.content LIKE CONCAT('%', #{keyword}, '%')
+            OR EXISTS (SELECT 1 FROM campus_user AS u WHERE u.id = c.author_id AND u.user_code = #{keyword}))</if>
+        ORDER BY c.create_time DESC, c.id DESC LIMIT #{limit} OFFSET #{offset}
+    </select>
+    <select id="countCommentsForModeration" resultType="long">
+        SELECT COUNT(*) FROM post_comment AS c JOIN post AS p ON p.id = c.post_id
+        WHERE c.is_deleted = 0 AND p.is_deleted = 0
+        <if test="postId != null and postId != ''">AND c.post_id = #{postId}</if>
+        <if test="keyword != ''">AND (c.id = #{keyword} OR c.content LIKE CONCAT('%', #{keyword}, '%')
+            OR EXISTS (SELECT 1 FROM campus_user AS u WHERE u.id = c.author_id AND u.user_code = #{keyword}))</if>
+    </select>
 </mapper>

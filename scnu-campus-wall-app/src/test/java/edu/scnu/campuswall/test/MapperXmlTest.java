@@ -40,10 +40,30 @@ class MapperXmlTest {
                 sql.getParameterMappings().stream().map(ParameterMapping::getProperty).toList());
     }
 
+    @ParameterizedTest
+    @CsvSource({"Post,Posts", "Interaction,Comments", "Profile,Users", "Report,Reports", "Feedback,Feedback"})
+    void numberedQueriesBindOffsetAndShareCountFilters(String mapper, String object) throws Exception {
+        Configuration configuration = new Configuration();
+        String resource = "mybatis/mapper/" + mapper + "Mapper.xml";
+        try (InputStream input = getClass().getClassLoader().getResourceAsStream(resource)) {
+            new XMLMapperBuilder(input, configuration, resource, configuration.getSqlFragments()).parse();
+        }
+        java.util.Map<String, Object> parameters = java.util.Map.of("keyword", "example", "status", "pending", "postId", "post", "limit", 20, "offset", 40L);
+        String prefix = "edu.scnu.campuswall.infrastructure.dao.I" + mapper + "Dao.";
+        BoundSql page = configuration.getMappedStatement(prefix + "list" + object + "ForModerationPage").getBoundSql(parameters);
+        BoundSql count = configuration.getMappedStatement(prefix + "count" + object + "ForModeration").getBoundSql(parameters);
+        String pageSql = page.getSql().replaceAll("\\s+", " ").strip();
+        String countSql = count.getSql().replaceAll("\\s+", " ").strip();
+        assertTrue(pageSql.endsWith("LIMIT ? OFFSET ?"));
+        assertTrue(countSql.startsWith("SELECT COUNT(*) FROM"));
+        org.junit.jupiter.api.Assertions.assertEquals(pageSql.substring(pageSql.indexOf(" FROM "), pageSql.indexOf(" ORDER BY")), countSql.substring(countSql.indexOf(" FROM ")));
+        assertTrue(page.getParameterMappings().stream().map(ParameterMapping::getProperty).toList().containsAll(java.util.List.of("limit", "offset")));
+    }
+
     @Test
     void allMapperXmlFilesParse() throws Exception {
         Configuration configuration = new Configuration();
-        for (String name : java.util.List.of("Profile", "UserSession", "Post", "Media", "Interaction", "Report", "Feedback", "Notification", "Task", "PostSearchDocument")) {
+        for (String name : java.util.List.of("Profile", "UserSession", "Post", "Media", "Interaction", "Report", "Feedback", "Category", "Notification", "Task", "PostSearchDocument")) {
             String resource = "mybatis/mapper/" + name + "Mapper.xml";
             try (InputStream input = getClass().getClassLoader().getResourceAsStream(resource)) {
                 org.junit.jupiter.api.Assertions.assertNotNull(input, resource);

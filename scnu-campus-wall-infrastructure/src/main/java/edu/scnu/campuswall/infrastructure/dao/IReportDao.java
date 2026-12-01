@@ -16,4 +16,8 @@ public interface IReportDao {
     java.util.List<edu.scnu.campuswall.infrastructure.dao.po.ReportMediaPO> listReportMediaByReportIds(@Param("ids") java.util.List<String> ids);
     int updateReportProcessed(@Param("id") String id, @Param("admin") String admin,
             @Param("status") String status, @Param("reason") String reason);
+    java.util.List<edu.scnu.campuswall.infrastructure.dao.po.ReportPO> listReportsForModerationPage(
+            @Param("status") String status, @Param("limit") int limit,
+            @Param("offset") long offset);
+    long countReportsForModeration(@Param("status") String status);
 }

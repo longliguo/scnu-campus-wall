@@ -24,6 +24,80 @@ import static org.mockito.Mockito.when;
 
 class AdminMvpApiTest {
     @Test
+    void numberedPagesValidateInputAndReturnTotal() throws Exception {
+        try (Client api = new Client()) {
+            for (String path : java.util.List.of("posts", "comments", "users", "reports", "feedback")) {
+                JsonNode page = api.admin("GET", "/" + path + "/pages?page=1&size=1", null, 200);
+                assertTrue(page.has("total"));
+                assertTrue(page.path("items").size() <= 1);
+                api.admin("GET", "/" + path + "/pages?page=0", null, 400);
+                api.admin("GET", "/" + path + "/pages?size=101", null, 400);
+                api.call(api.campus, "GET", "/api/admin/v1/" + path + "/pages", null, null, null, 401);
+            }
+        }
+    }
+
+    @Test
+    void categoriesCanBeCreatedEditedDisabledAndValidateInput() throws Exception {
+        try (Client api = new Client()) {
+            api.admin("POST", "/categories", "{\"code\":\"news\",\"label\":\"校园资讯\",\"sortOrder\":5,\"enabled\":true}", 201);
+            JsonNode first = api.admin("GET", "/categories", null, 200).get(0);
+            assertEquals("news", first.path("code").asText());
+            String id = first.path("id").asText();
+            api.admin("POST", "/categories", "{\"code\":\"news\",\"label\":\"重复\",\"sortOrder\":0,\"enabled\":true}", 400);
+            api.admin("PUT", "/categories/" + id, "{\"label\":\"资讯\",\"sortOrder\":99,\"enabled\":false}", 204);
+            JsonNode changed = api.admin("GET", "/categories", null, 200);
+            JsonNode last = changed.get(changed.size() - 1);
+            assertEquals(id, last.path("id").asText());
+            assertEquals("资讯", last.path("label").asText());
+            assertFalse(last.path("enabled").asBoolean());
+            api.admin("PUT", "/categories/" + id, "{\"label\":\" \",\"sortOrder\":0,\"enabled\":true}", 400);
+            api.admin("PUT", "/categories/" + id, "{\"label\":\"资讯\",\"sortOrder\":-1,\"enabled\":true}", 400);
+            api.admin("POST", "/categories", "{\"code\":\"INVALID!\",\"label\":\"资讯\",\"sortOrder\":0,\"enabled\":true}", 400);
+            api.admin("PUT", "/categories/missing", "{\"label\":\"资讯\",\"sortOrder\":0,\"enabled\":true}", 404);
+            api.call(api.campus, "GET", "/api/admin/v1/categories", null, null, null, 401);
+        }
+    }
+
+    @Test
+    void feedbackPagesAndProcessingAreValidatedAndCannotBeOverwritten() throws Exception {
+        try (Client api = new Client()) {
+            String user = api.campus("POST", "/dev/sessions", null, "{\"account\":\"student-a\"}", 200).path("token").asText();
+            for (int index = 0; index < 3; index++) {
+                api.campus("POST", "/feedback", user, "{\"content\":\"反馈" + index + "\"}", 200);
+            }
+            JsonNode numbered = api.admin("GET", "/feedback/pages?status=pending&size=2&page=2", null, 200);
+            assertEquals(3, numbered.path("total").asInt());
+            assertEquals(1, numbered.path("items").size());
+            JsonNode beyond = api.admin("GET", "/feedback/pages?status=pending&size=2&page=3", null, 200);
+            assertEquals(3, beyond.path("total").asInt());
+            assertEquals(0, beyond.path("items").size());
+            api.admin("GET", "/feedback/pages?status=invalid", null, 400);
+            JsonNode first = api.admin("GET", "/feedback?status=pending&size=2", null, 200);
+            assertEquals(2, first.path("items").size());
+            assertTrue(first.path("hasMore").asBoolean());
+            String cursor = URLEncoder.encode(first.path("nextCursor").asText(), StandardCharsets.UTF_8);
+            JsonNode last = api.admin("GET", "/feedback?status=pending&size=2&cursor=" + cursor, null, 200);
+            assertEquals(1, last.path("items").size());
+            assertFalse(last.path("hasMore").asBoolean());
+            String id = first.path("items").get(0).path("id").asText();
+            api.admin("PUT", "/feedback/" + id, "{\"remark\":\" \"}", 400);
+            api.admin("PUT", "/feedback/" + id, "{\"remark\":\"已核实并修复\"}", 204);
+            api.admin("PUT", "/feedback/" + id, "{\"remark\":\"重复处理\"}", 400);
+            JsonNode processed = api.admin("GET", "/feedback?status=processed", null, 200).path("items").get(0);
+            assertEquals("admin-id", processed.path("processedBy").asText());
+            assertEquals("已核实并修复", processed.path("processingRemark").asText());
+            assertFalse(processed.has("processedAt"));
+            assertFalse(processed.path("updatedAt").isMissingNode());
+            assertTrue(java.time.Instant.parse(processed.path("updatedAt").asText())
+                    .isAfter(java.time.Instant.parse(processed.path("createdAt").asText())));
+            api.admin("GET", "/feedback?status=bad", null, 400);
+            api.admin("GET", "/feedback?size=101", null, 400);
+            api.admin("GET", "/feedback?cursor=bad", null, 400);
+            api.call(api.campus, "GET", "/api/admin/v1/feedback", null, null, null, 401);
+        }
+    }
+    @Test
     void expiredAdminSessionIsRejected() throws Exception {
         try (Client api = new Client()) {
             java.net.CookieManager cookies = (java.net.CookieManager) api.admin.cookieHandler().orElseThrow();

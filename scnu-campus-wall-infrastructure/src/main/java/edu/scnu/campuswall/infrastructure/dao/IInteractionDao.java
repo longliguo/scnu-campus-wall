@@ -54,4 +54,7 @@ public interface IInteractionDao {
     Long countCommentHeatById(@Param("id") String id);
     List<CommentPO> listCommentsForModeration(@Param("keyword") String keyword, @Param("postId") String postId,
             @Param("limit") int limit, @Param("cursor") PagePositionVO cursor);
+    List<CommentPO> listCommentsForModerationPage(@Param("keyword") String keyword, @Param("postId") String postId,
+            @Param("limit") int limit, @Param("offset") long offset);
+    long countCommentsForModeration(@Param("keyword") String keyword, @Param("postId") String postId);
 }

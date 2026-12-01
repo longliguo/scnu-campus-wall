@@ -7,4 +7,5 @@ import edu.scnu.campuswall.types.paging.PageVO;
 public interface IProfileModerationRepository {
     PageVO<UserModerationEntity> listUsers(String keyword, int size, PagePositionVO cursor);
     boolean setBanned(String userCode, boolean banned);
+    edu.scnu.campuswall.types.paging.NumberedPageVO<UserModerationEntity> listUsersPage(String keyword, int size, int page);
 }

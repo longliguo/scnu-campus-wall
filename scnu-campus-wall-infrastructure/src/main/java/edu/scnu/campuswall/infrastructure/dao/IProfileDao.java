@@ -21,4 +21,7 @@ public interface IProfileDao {
     List<CampusUserPO> listUsersForModeration(@Param("keyword") String keyword, @Param("limit") int limit,
             @Param("cursor") edu.scnu.campuswall.types.paging.PagePositionVO cursor);
     int updateUserBanned(@Param("code") String code, @Param("banned") boolean banned);
+    List<CampusUserPO> listUsersForModerationPage(@Param("keyword") String keyword, @Param("limit") int limit,
+            @Param("offset") long offset);
+    long countUsersForModeration(@Param("keyword") String keyword);
 }

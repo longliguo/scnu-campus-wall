@@ -1,5 +1,37 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="edu.scnu.campuswall.infrastructure.dao.IFeedbackDao">
+    <resultMap id="feedbackRow" type="edu.scnu.campuswall.infrastructure.dao.po.FeedbackPO" autoMapping="false">
+        <id property="id" column="id"/>
+        <result property="userId" column="user_id"/>
+        <result property="content" column="content"/>
+        <result property="deleted" column="is_deleted"/>
+        <result property="status" column="status"/>
+        <result property="processedBy" column="processed_by"/>
+        <result property="processingRemark" column="processing_remark"/>
+        <result property="createTime" column="create_time"/>
+        <result property="updateTime" column="update_time"/>
+    </resultMap>
+    <select id="listFeedbackForModeration" resultMap="feedbackRow">
+        SELECT id, user_id, content, is_deleted, status, processed_by, processing_remark, create_time, update_time
+        FROM feedback WHERE is_deleted = 0
+        <if test="status != null">AND status = #{status}</if>
+        <if test="cursor != null">AND (create_time &lt; #{cursor.time} OR (create_time = #{cursor.time} AND id &lt; #{cursor.id}))</if>
+        ORDER BY create_time DESC, id DESC LIMIT #{limit}
+    </select>
+    <update id="updateFeedbackProcessed">
+        UPDATE feedback SET status = 'processed', processed_by = #{admin},
+            processing_remark = #{remark} WHERE id = #{id} AND is_deleted = 0 AND status = 'pending'
+    </update>
     <insert id="insertFeedback">INSERT INTO feedback (user_id, content) VALUES (#{userId}, #{content})</insert>
+    <select id="listFeedbackForModerationPage" resultMap="feedbackRow">
+        SELECT id, user_id, content, is_deleted, status, processed_by, processing_remark, create_time, update_time
+        FROM feedback WHERE is_deleted = 0
+        <if test="status != null">AND status = #{status}</if>
+        ORDER BY create_time DESC, id DESC LIMIT #{limit} OFFSET #{offset}
+    </select>
+    <select id="countFeedbackForModeration" resultType="long">
+        SELECT COUNT(*) FROM feedback WHERE is_deleted = 0
+        <if test="status != null">AND status = #{status}</if>
+    </select>
 </mapper>

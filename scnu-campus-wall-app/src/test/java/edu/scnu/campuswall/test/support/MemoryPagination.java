@@ -28,4 +28,10 @@ public final class MemoryPagination {
         int end = start + Math.min(size, all.size() - start);
         return new PageVO<>(all.subList(start, end), end < all.size());
     }
+    public static <T> edu.scnu.campuswall.types.paging.NumberedPageVO<T> numbered(Stream<T> items, int page, int size,
+                                    Function<T, PagePositionVO> key) {
+        List<T> rows = items.sorted(Comparator.comparing(key).reversed()).toList();
+        return new edu.scnu.campuswall.types.paging.NumberedPageVO<>(
+                rows.stream().skip(Pagination.offset(page, size)).limit(size).toList(), rows.size());
+    }
 }
