@@ -7,7 +7,7 @@ import edu.scnu.campuswall.types.paging.PagePositionVO;
 import edu.scnu.campuswall.types.paging.PageVO;
 import edu.scnu.campuswall.domain.post.adapter.repository.IPostRepository;
 import edu.scnu.campuswall.domain.post.model.aggregate.PostAggregate;
-import edu.scnu.campuswall.domain.post.model.valobj.CategoryEnumVO;
+import edu.scnu.campuswall.domain.post.model.valobj.CategoryVO;
 import edu.scnu.campuswall.infrastructure.dao.IProfileDao;
 import edu.scnu.campuswall.infrastructure.dao.IMediaDao;
 import edu.scnu.campuswall.infrastructure.dao.IPostDao;
@@ -71,7 +71,7 @@ public class MysqlPostRepository implements IPostRepository {
     }
 
     @Override
-    public PageVO<PostAggregate> list(CategoryEnumVO category, String author, int page, int size, PagePositionVO cursor) {
+    public PageVO<PostAggregate> list(CategoryVO category, String author, int page, int size, PagePositionVO cursor) {
         String code = category == null ? null : category.code();
         return page(code, author, false, page, size, cursor);
     }
@@ -92,7 +92,7 @@ public class MysqlPostRepository implements IPostRepository {
     }
 
     @Override
-    public List<PostAggregate> listVisible(List<String> ids, CategoryEnumVO category, String author) {
+    public List<PostAggregate> listVisible(List<String> ids, CategoryVO category, String author) {
         if (ids.isEmpty()) return List.of();
         return assemble(posts.listVisiblePostsByIds(ids, category == null ? null : category.code(), author));
     }
@@ -134,9 +134,9 @@ public class MysqlPostRepository implements IPostRepository {
         for (CampusUserPO user : userIds.listUsersByIds(rows.stream().map(PostPO::getAuthorId).distinct().toList())) {
             authors.put(user.getId(), user.getUserCode());
         }
-        Map<String, CategoryEnumVO> categories = new HashMap<String, CategoryEnumVO>();
+        Map<String, CategoryVO> categories = new HashMap<String, CategoryVO>();
         for (PostCategoryPO category : posts.listCategoriesByIds(rows.stream().map(PostPO::getCategoryId).distinct().toList())) {
-            categories.put(category.getId(), CategoryEnumVO.of(category.getCode()));
+            categories.put(category.getId(), new CategoryVO(category.getCode(), category.getLabel(), category.getPublishable()));
         }
         List<PostPO> validRows = rows.stream().filter((PostPO row) ->
                 authors.containsKey(row.getAuthorId()) && categories.containsKey(row.getCategoryId())).toList();

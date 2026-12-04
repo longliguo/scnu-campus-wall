@@ -24,6 +24,25 @@ import static org.mockito.Mockito.when;
 
 class AdminMvpApiTest {
     @Test
+    void pendingAuditRequiresAdminAndRejectReasonAndCannotBeProcessedTwice() throws Exception {
+        try (Client api = new Client()) {
+            String token = api.campus("POST", "/dev/sessions", null, "{\"account\":\"student-a\"}", 200).path("token").asText();
+            JsonNode draft = api.campus("POST", "/posts", token, "{\"category\":\"life\",\"content\":\"待审拒绝测试\"}", 201);
+            String path = "/audits/" + draft.path("id").asText() + "/decision";
+            assertEquals("WAITING", draft.path("status").asText());
+            api.admin("POST", path, "{\"approved\":true}", 400);
+            api.processAudits();
+            assertEquals(1, api.admin("GET", "/audits/pages", null, 200).path("total").asInt());
+            api.call(api.campus, "GET", "/api/admin/v1/audits/pages", token, null, null, 401);
+            api.admin("POST", path, "{\"approved\":false}", 400);
+            api.admin("POST", path, "{\"approved\":false,\"reason\":\"人工确认违规\"}", 200);
+            api.admin("POST", path, "{\"approved\":true}", 400);
+            assertEquals(0, api.admin("GET", "/audits/pages", null, 200).path("total").asInt());
+            assertEquals("REJECTED", api.campus("GET", "/me/post-records", token, null, 200).path("items").get(0).path("status").asText());
+        }
+    }
+
+    @Test
     void numberedPagesValidateInputAndReturnTotal() throws Exception {
         try (Client api = new Client()) {
             for (String path : java.util.List.of("posts", "comments", "users", "reports", "feedback")) {
@@ -38,33 +57,56 @@ class AdminMvpApiTest {
     }
 
     @Test
-    void categoriesCanBeCreatedEditedDisabledAndValidateInput() throws Exception {
+    void categoriesCanBeCreatedEditedAndValidateInput() throws Exception {
         try (Client api = new Client()) {
-            api.admin("POST", "/categories", "{\"code\":\"news\",\"label\":\"校园资讯\",\"sortOrder\":5,\"enabled\":true}", 201);
+            api.admin("POST", "/categories", "{\"code\":\"news\",\"label\":\"校园资讯\",\"sortOrder\":5,\"publishable\":true}", 201);
             JsonNode first = api.admin("GET", "/categories", null, 200).get(0);
             assertEquals("news", first.path("code").asText());
             String id = first.path("id").asText();
-            api.admin("POST", "/categories", "{\"code\":\"news\",\"label\":\"重复\",\"sortOrder\":0,\"enabled\":true}", 400);
-            api.admin("PUT", "/categories/" + id, "{\"label\":\"资讯\",\"sortOrder\":99,\"enabled\":false}", 204);
+            api.admin("POST", "/categories", "{\"code\":\"news\",\"label\":\"重复\",\"sortOrder\":0,\"publishable\":true}", 400);
+            api.admin("PUT", "/categories/" + id, "{\"label\":\"资讯\",\"sortOrder\":99,\"publishable\":false}", 204);
             JsonNode changed = api.admin("GET", "/categories", null, 200);
             JsonNode last = changed.get(changed.size() - 1);
             assertEquals(id, last.path("id").asText());
             assertEquals("资讯", last.path("label").asText());
-            assertFalse(last.path("enabled").asBoolean());
-            api.admin("PUT", "/categories/" + id, "{\"label\":\" \",\"sortOrder\":0,\"enabled\":true}", 400);
-            api.admin("PUT", "/categories/" + id, "{\"label\":\"资讯\",\"sortOrder\":-1,\"enabled\":true}", 400);
-            api.admin("POST", "/categories", "{\"code\":\"INVALID!\",\"label\":\"资讯\",\"sortOrder\":0,\"enabled\":true}", 400);
-            api.admin("PUT", "/categories/missing", "{\"label\":\"资讯\",\"sortOrder\":0,\"enabled\":true}", 404);
+            assertFalse(last.path("publishable").asBoolean());
+            api.admin("PUT", "/categories/" + id, "{\"label\":\" \",\"sortOrder\":0,\"publishable\":true}", 400);
+            api.admin("PUT", "/categories/" + id, "{\"label\":\"资讯\",\"sortOrder\":-1,\"publishable\":true}", 400);
+            api.admin("POST", "/categories", "{\"code\":\"INVALID!\",\"label\":\"资讯\",\"sortOrder\":0,\"publishable\":true}", 400);
+            api.admin("PUT", "/categories/missing", "{\"label\":\"资讯\",\"sortOrder\":0,\"publishable\":true}", 404);
             api.call(api.campus, "GET", "/api/admin/v1/categories", null, null, null, 401);
+        }
+    }
+
+    @Test
+    void categoryChangesReachCampusAndReadOnlyCategoriesRejectPublishing() throws Exception {
+        try (Client api = new Client()) {
+            api.admin("POST", "/categories", "{\"code\":\"news\",\"label\":\"校园资讯\",\"sortOrder\":1,\"publishable\":true}", 201);
+            JsonNode first = api.campusApproved("GET", "/categories", null, null, 200).get(0);
+            assertEquals("news", first.path("code").asText());
+            assertEquals("校园资讯", first.path("label").asText());
+            String categoryId = api.admin("GET", "/categories", null, 200).get(0).path("id").asText();
+            api.admin("PUT", "/categories/" + categoryId, "{\"label\":\"资讯新名称\",\"sortOrder\":1,\"publishable\":true}", 204);
+            assertEquals("资讯新名称", api.campusApproved("GET", "/categories", null, null, 200).get(0).path("label").asText());
+            assertFalse(first.has("enabled"));
+            String user = api.campusApproved("POST", "/dev/sessions", null, "{\"account\":\"student-a\"}", 200).path("token").asText();
+            JsonNode published = api.campusApproved("POST", "/posts", user, "{\"category\":\"news\",\"content\":\"动态分类测试\"}", 201);
+            assertEquals("资讯新名称", published.path("categoryLabel").asText());
+            api.campusApproved("GET", "/posts?category=news", null, null, 200);
+            api.admin("PUT", "/categories/" + categoryId, "{\"label\":\"资讯新名称\",\"sortOrder\":1,\"publishable\":false}", 204);
+            api.campusApproved("POST", "/posts", user, "{\"category\":\"news\",\"content\":\"修改资格后禁止发布\"}", 400);
+            assertFalse(api.campusApproved("GET", "/categories", null, null, 200).get(0).path("publishable").asBoolean());
+            api.campusApproved("POST", "/posts", user, "{\"category\":\"feature\",\"content\":\"不允许发布\"}", 400);
+            api.campusApproved("POST", "/posts", user, "{\"category\":\"missing\",\"content\":\"不存在分类\"}", 400);
         }
     }
 
     @Test
     void feedbackPagesAndProcessingAreValidatedAndCannotBeOverwritten() throws Exception {
         try (Client api = new Client()) {
-            String user = api.campus("POST", "/dev/sessions", null, "{\"account\":\"student-a\"}", 200).path("token").asText();
+            String user = api.campusApproved("POST", "/dev/sessions", null, "{\"account\":\"student-a\"}", 200).path("token").asText();
             for (int index = 0; index < 3; index++) {
-                api.campus("POST", "/feedback", user, "{\"content\":\"反馈" + index + "\"}", 200);
+                api.campusApproved("POST", "/feedback", user, "{\"content\":\"反馈" + index + "\"}", 200);
             }
             JsonNode numbered = api.admin("GET", "/feedback/pages?status=pending&size=2&page=2", null, 200);
             assertEquals(3, numbered.path("total").asInt());
@@ -116,17 +158,17 @@ class AdminMvpApiTest {
     @Test
     void moderationDeletesOthersContentButCampusUsersCannot() throws Exception {
         try (Client api = new Client()) {
-            String first = api.campus("POST", "/dev/sessions", null, "{\"account\":\"student-a\"}", 200).path("token").asText();
-            String second = api.campus("POST", "/dev/sessions", null, "{\"account\":\"student-b\"}", 200).path("token").asText();
-            String post = api.campus("POST", "/posts", first, "{\"category\":\"life\",\"content\":\"管理端删除验证\"}", 201).path("id").asText();
-            String comment = api.campus("POST", "/posts/" + post + "/comments", second, "{\"content\":\"评论验证\"}", 201).path("id").asText();
-            api.campus("DELETE", "/posts/" + post, second, null, 403);
-            api.campus("DELETE", "/posts/" + post + "/comments/" + comment, first, null, 403);
+            String first = api.campusApproved("POST", "/dev/sessions", null, "{\"account\":\"student-a\"}", 200).path("token").asText();
+            String second = api.campusApproved("POST", "/dev/sessions", null, "{\"account\":\"student-b\"}", 200).path("token").asText();
+            String post = api.campusApproved("POST", "/posts", first, "{\"category\":\"life\",\"content\":\"管理端删除验证\"}", 201).path("id").asText();
+            String comment = api.campusApproved("POST", "/posts/" + post + "/comments", second, "{\"content\":\"评论验证\"}", 201).path("id").asText();
+            api.campusApproved("DELETE", "/posts/" + post, second, null, 403);
+            api.campusApproved("DELETE", "/posts/" + post + "/comments/" + comment, first, null, 403);
             assertEquals(1, api.admin("GET", "/posts?keyword=" + post, null, 200).path("items").size());
             api.admin("DELETE", "/posts/" + post + "/comments/" + comment, null, 204);
             assertEquals(0, api.admin("GET", "/comments?postId=" + post, null, 200).path("items").size());
             api.admin("DELETE", "/posts/" + post, null, 204);
-            api.campus("GET", "/posts/" + post, first, null, 404);
+            api.campusApproved("GET", "/posts/" + post, first, null, 404);
             assertEquals(0, api.admin("GET", "/posts?keyword=" + post, null, 200).path("items").size());
             api.admin("DELETE", "/posts/" + post, null, 404);
         }
@@ -135,9 +177,9 @@ class AdminMvpApiTest {
     @Test
     void reportProcessingValidatesReasonAndCannotBeOverwritten() throws Exception {
         try (Client api = new Client()) {
-            String user = api.campus("POST", "/dev/sessions", null, "{\"account\":\"student-a\"}", 200).path("token").asText();
-            String post = api.campus("POST", "/posts", user, "{\"category\":\"life\",\"content\":\"举报验证\"}", 201).path("id").asText();
-            api.campus("POST", "/reports", user, "{\"postId\":\"" + post + "\",\"type\":\"其他\",\"reason\":\"测试举报\"}", 200);
+            String user = api.campusApproved("POST", "/dev/sessions", null, "{\"account\":\"student-a\"}", 200).path("token").asText();
+            String post = api.campusApproved("POST", "/posts", user, "{\"category\":\"life\",\"content\":\"举报验证\"}", 201).path("id").asText();
+            api.campusApproved("POST", "/reports", user, "{\"postId\":\"" + post + "\",\"type\":\"其他\",\"reason\":\"测试举报\"}", 200);
             JsonNode report = api.admin("GET", "/reports?status=pending", null, 200).path("items").get(0);
             String id = report.path("id").asText();
             api.admin("PUT", "/reports/" + id, "{\"status\":\"accepted\",\"reason\":\" \"}", 400);
@@ -154,14 +196,14 @@ class AdminMvpApiTest {
     @Test
     void banRevokesOldTokensAndUnbanDoesNotReviveThemAndListsValidatePagination() throws Exception {
         try (Client api = new Client()) {
-            String token = api.campus("POST", "/dev/sessions", null, "{\"account\":\"student-a\"}", 200).path("token").asText();
+            String token = api.campusApproved("POST", "/dev/sessions", null, "{\"account\":\"student-a\"}", 200).path("token").asText();
             api.admin("PUT", "/users/student-a/ban", "{}", 400);
             api.admin("PUT", "/users/student-a/ban", "{\"banned\":true}", 204);
-            api.campus("GET", "/me", token, null, 401);
-            api.campus("POST", "/dev/sessions", null, "{\"account\":\"student-a\"}", 403);
+            api.campusApproved("GET", "/me", token, null, 401);
+            api.campusApproved("POST", "/dev/sessions", null, "{\"account\":\"student-a\"}", 403);
             api.admin("PUT", "/users/student-a/ban", "{\"banned\":false}", 204);
-            api.campus("GET", "/me", token, null, 401);
-            api.campus("POST", "/dev/sessions", null, "{\"account\":\"student-a\"}", 200);
+            api.campusApproved("GET", "/me", token, null, 401);
+            api.campusApproved("POST", "/dev/sessions", null, "{\"account\":\"student-a\"}", 200);
             JsonNode first = api.admin("GET", "/users?size=1", null, 200);
             assertTrue(first.path("hasMore").asBoolean());
             String cursor = URLEncoder.encode(first.path("nextCursor").asText(), StandardCharsets.UTF_8);
@@ -204,6 +246,24 @@ class AdminMvpApiTest {
         }
         JsonNode admin(String method, String path, String body, int status) throws Exception {
             return call(admin, method, "/api/admin/v1" + path, null, "application/json", body, status);
+        }
+        JsonNode campusApproved(String method, String path, String token, String body, int status) throws Exception {
+            context.getBean(edu.scnu.campuswall.test.support.MutableAuditClock.class).advanceSeconds(61);
+            JsonNode receipt = campus(method, path, token, body, status);
+            if (!receipt.has("status") || !receipt.has("resourceId")) return receipt;
+            if ("WAITING".equals(receipt.path("status").asText())) processAudits();
+            if ("PENDING".equals(context.getBean(edu.scnu.campuswall.domain.audit.service.IAuditService.class).lock(receipt.path("id").asText()).status())) admin("POST", "/audits/" + receipt.path("id").asText() + "/decision", "{\"approved\":true}", 200);
+            String resource = context.getBean(edu.scnu.campuswall.domain.audit.service.IAuditService.class)
+                    .lock(receipt.path("id").asText()).resourceId();
+            if (path.equals("/posts")) return campus("GET", "/posts/" + resource, token, null, 200);
+            return json.createObjectNode().put("id", resource);
+        }
+        void processAudits() {
+            new edu.scnu.campuswall.domain.audit.service.impl.PostAuditProcessingServiceImpl(
+                    context.getBean(edu.scnu.campuswall.domain.audit.adapter.repository.IAuditProcessingRepository.class),
+                    context.getBean(edu.scnu.campuswall.domain.audit.adapter.repository.IAuditRepository.class),
+                    context.getBean(edu.scnu.campuswall.domain.audit.service.IAuditService.class),
+                    context.getBean(edu.scnu.campuswall.test.support.MutableAuditClock.class)).processPendingPosts();
         }
         JsonNode campus(String method, String path, String token, String body, int status) throws Exception {
             return call(campus, method, "/api/v1" + path, token, "application/json", body, status);

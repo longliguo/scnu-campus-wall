@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { chooseImages as chooseValidatedImages } from '../../api/image-selection'
 import { ref, shallowRef } from 'vue'
 import { onLoad, onUnload } from '@dcloudio/uni-app'
 import { api } from '../../api/community'
@@ -30,7 +31,7 @@ async function load() {
 }
 
 function chooseImages() {
-  uni.chooseImage({ count: 3 - images.value.length, sizeType: ['compressed'], success(result) {
+  chooseValidatedImages({ count: 3 - images.value.length, sizeType: ['compressed'], success(result) {
     const paths = typeof result.tempFilePaths === 'string' ? [result.tempFilePaths] : result.tempFilePaths
     images.value.push(...paths.map(path => ({ path, url: '' })))
   } })

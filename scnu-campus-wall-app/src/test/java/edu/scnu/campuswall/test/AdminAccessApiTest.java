@@ -10,6 +10,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.mockito.Mockito.when;
 import edu.scnu.campuswall.domain.admin.adapter.repository.IAdminAccountRepository;
 import edu.scnu.campuswall.domain.admin.model.entity.AdminAccountEntity;
@@ -58,14 +59,25 @@ class AdminAccessApiTest {
             assertEquals(403, client.send(HttpRequest.newBuilder(URI.create(root + "/users")).GET().build(),
                     HttpResponse.BodyHandlers.ofString()).statusCode());
             session.setAttribute(securityKey, original);
-            for (String path : java.util.List.of("/users", "/posts", "/comments", "/reports", "/me")) {
+            for (String path : java.util.List.of("/users", "/posts", "/comments", "/reports", "/me", "/audits/settings")) {
                 assertEquals(200, client.send(HttpRequest.newBuilder(URI.create(root + path)).GET().build(),
                         HttpResponse.BodyHandlers.ofString()).statusCode(), path);
             }
             assertEquals(403, client.send(HttpRequest.newBuilder(URI.create(root + "/logout"))
                     .POST(HttpRequest.BodyPublishers.noBody()).build(), HttpResponse.BodyHandlers.ofString()).statusCode());
+            assertEquals(403, client.send(HttpRequest.newBuilder(URI.create(root + "/audits/settings"))
+                    .header("Content-Type", "application/json").PUT(HttpRequest.BodyPublishers.ofString("{\"aliyunEnabled\":false,\"bailianEnabled\":true}")).build(),
+                    HttpResponse.BodyHandlers.ofString()).statusCode());
             csrf = json.readTree(client.send(HttpRequest.newBuilder(URI.create(root + "/csrf")).GET().build(),
                     HttpResponse.BodyHandlers.ofString()).body());
+            assertEquals(200, client.send(HttpRequest.newBuilder(URI.create(root + "/audits/settings"))
+                    .header(csrf.path("headerName").asText(), csrf.path("token").asText()).header("Content-Type", "application/json")
+                    .PUT(HttpRequest.BodyPublishers.ofString("{\"aliyunEnabled\":false,\"bailianEnabled\":true}")).build(), HttpResponse.BodyHandlers.ofString()).statusCode());
+            JsonNode settings = json.readTree(client.send(HttpRequest.newBuilder(URI.create(root + "/audits/settings")).GET().build(), HttpResponse.BodyHandlers.ofString()).body());
+            assertFalse(settings.path("aliyunEnabled").asBoolean());assertTrue(settings.path("bailianEnabled").asBoolean());
+            assertEquals(400, client.send(HttpRequest.newBuilder(URI.create(root + "/audits/settings"))
+                    .header(csrf.path("headerName").asText(), csrf.path("token").asText()).header("Content-Type", "application/json")
+                    .PUT(HttpRequest.BodyPublishers.ofString("{}")).build(), HttpResponse.BodyHandlers.ofString()).statusCode());
             assertEquals(204, client.send(HttpRequest.newBuilder(URI.create(root + "/logout"))
                     .header(csrf.path("headerName").asText(), csrf.path("token").asText())
                     .POST(HttpRequest.BodyPublishers.noBody()).build(), HttpResponse.BodyHandlers.ofString()).statusCode());
@@ -98,7 +110,7 @@ class AdminAccessApiTest {
                         .properties("server.port=0", "server.address=127.0.0.1", "spring.main.banner-mode=off").run()) {
             String root = "http://127.0.0.1:" + context.getWebServer().getPort();
             HttpClient client = HttpClient.newHttpClient();
-            for (String path : java.util.List.of("/users", "/posts", "/comments", "/reports", "/me")) {
+            for (String path : java.util.List.of("/users", "/posts", "/comments", "/reports", "/me", "/audits/settings")) {
                 HttpResponse<String> response = client.send(HttpRequest.newBuilder(URI.create(root + "/api/admin/v1" + path))
                         .header("Authorization", "Bearer campus-credential").GET().build(), HttpResponse.BodyHandlers.ofString());
                 assertEquals(401, response.statusCode(), path);

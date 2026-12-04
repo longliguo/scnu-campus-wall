@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="edu.scnu.campuswall.infrastructure.dao.IAuditPolicyDao">
+<resultMap id="settings" type="edu.scnu.campuswall.infrastructure.dao.po.AuditSettingsPO">
+<id column="id" property="id"/><result column="is_aliyun_enabled" property="aliyunEnabled"/>
+<result column="is_bailian_enabled" property="bailianEnabled"/>
+<result column="create_time" property="createTime"/><result column="update_time" property="updateTime"/>
+</resultMap>
+<select id="getAuditSettings" resultMap="settings">SELECT id,is_aliyun_enabled,is_bailian_enabled,create_time,update_time FROM audit_settings WHERE id=1</select>
+<update id="updateAuditSettings">UPDATE audit_settings SET is_aliyun_enabled=#{aliyunEnabled},is_bailian_enabled=#{bailianEnabled},update_time=CURRENT_TIMESTAMP WHERE id=1</update>
+<resultMap id="phrase" type="edu.scnu.campuswall.infrastructure.dao.po.AuditPhrasePO">
+<result column="id" property="id"/>
+<result column="phrase" property="phrase"/>
+<result column="category" property="category"/>
+<result column="is_enabled" property="enabled"/>
+<result column="source" property="source"/>
+<result column="create_time" property="createTime"/>
+<result column="update_time" property="updateTime"/>
+</resultMap>
+<sql id="phraseColumns">`id`,`phrase`,`category`,`is_enabled`,`source`,`create_time`,`update_time`</sql>
+<resultMap id="template" type="edu.scnu.campuswall.infrastructure.dao.po.AuditTemplatePO">
+<result column="id" property="id"/>
+<result column="name" property="name"/>
+<result column="required_parts" property="requiredParts"/>
+<result column="is_enabled" property="enabled"/>
+<result column="source" property="source"/>
+<result column="create_time" property="createTime"/>
+<result column="update_time" property="updateTime"/>
+</resultMap>
+<sql id="templateColumns">`id`,`name`,`required_parts`,`is_enabled`,`source`,`create_time`,`update_time`</sql>
+<resultMap id="conclusion" type="edu.scnu.campuswall.infrastructure.dao.po.AuditConclusionPO">
+<result column="id" property="id"/>
+<result column="scene" property="scene"/>
+<result column="content_hash" property="contentHash"/>
+<result column="policy_version" property="policyVersion"/>
+<result column="status" property="status"/>
+<result column="reason" property="reason"/>
+<result column="source" property="source"/>
+<result column="is_enabled" property="enabled"/>
+<result column="expires_at" property="expiresAt"/>
+<result column="create_time" property="createTime"/>
+<result column="update_time" property="updateTime"/>
+</resultMap>
+<sql id="conclusionColumns">`id`,`scene`,`content_hash`,`policy_version`,`status`,`reason`,`source`,`is_enabled`,`expires_at`,`create_time`,`update_time`</sql>
+<select id="listEnabledPhrases" resultMap="phrase">SELECT <include refid="phraseColumns"/> FROM audit_prohibited_phrase WHERE is_enabled=1 ORDER BY id</select>
+<select id="listEnabledTemplates" resultMap="template">SELECT <include refid="templateColumns"/> FROM audit_advertising_template WHERE is_enabled=1 ORDER BY id</select>
+<select id="getValidConclusion" resultMap="conclusion">SELECT <include refid="conclusionColumns"/> FROM audit_conclusion WHERE scene=#{scene} AND content_hash=#{hash} AND policy_version=#{version} AND is_enabled=1 AND expires_at &gt; #{now} AND status IN ('APPROVED','REJECTED')</select>
+<insert id="insertConclusion">INSERT INTO audit_conclusion (scene,content_hash,policy_version,status,reason,source,is_enabled,expires_at,create_time,update_time)
+VALUES (#{row.scene},#{row.contentHash},#{row.policyVersion},#{row.status},#{row.reason},#{row.source},#{row.enabled},#{row.expiresAt},#{row.createTime},#{row.updateTime})
+ON DUPLICATE KEY UPDATE status=#{row.status},reason=#{row.reason},source=#{row.source},is_enabled=#{row.enabled},expires_at=#{row.expiresAt},update_time=#{row.updateTime}</insert>
+</mapper>

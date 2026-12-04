@@ -1,4 +1,4 @@
 package edu.scnu.campuswall.domain.post.model.entity;
 
-/** 管理端维护的分类配置；代码创建后保持稳定，暂不替换用户端分类枚举。 */
-public record CategoryEntity(String id, String code, String label, int sortOrder, boolean enabled) {}
+/** 分类配置；代码创建后保持稳定，名称、排序和发布资格由数据库维护。 */
+public record CategoryEntity(String id, String code, String label, int sortOrder, boolean publishable) {}

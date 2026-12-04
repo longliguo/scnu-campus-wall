@@ -1,7 +1,7 @@
 package edu.scnu.campuswall.trigger.http.admin;
 
-import edu.scnu.campuswall.api.dto.AdminModerationDTO.ReportResponseDTO;
-import edu.scnu.campuswall.api.dto.AdminModerationDTO.ReportRequestDTO;
+import edu.scnu.campuswall.api.dto.admin.AdminModerationDTO.ReportResponseDTO;
+import edu.scnu.campuswall.api.dto.admin.AdminModerationDTO.ReportRequestDTO;
 import edu.scnu.campuswall.api.dto.PageResponseDTO;
 import edu.scnu.campuswall.domain.post.model.entity.ReportEntity;
 import edu.scnu.campuswall.domain.post.service.IReportModerationService;
@@ -33,11 +33,11 @@ public class AdminReportController {
         reports.process(admin.id(), id, request.status(), request.reason());
     }
     @GetMapping("/pages")
-    public edu.scnu.campuswall.api.dto.NumberedPageResponseDTO<ReportResponseDTO> listPage(@AuthenticationPrincipal AdminPrincipal admin,
+    public edu.scnu.campuswall.api.dto.admin.NumberedPageResponseDTO<ReportResponseDTO> listPage(@AuthenticationPrincipal AdminPrincipal admin,
             @RequestParam(required = false) String status, @RequestParam(defaultValue = "20") int size,
             @RequestParam(name = "page", defaultValue = "1") int pageNumber) {
         edu.scnu.campuswall.types.paging.NumberedPageVO<ReportEntity> page = reports.listReportsPage(admin.id(), status, size, pageNumber);
-        return new edu.scnu.campuswall.api.dto.NumberedPageResponseDTO<>(page.items().stream().map((ReportEntity item) -> new ReportResponseDTO(
+        return new edu.scnu.campuswall.api.dto.admin.NumberedPageResponseDTO<>(page.items().stream().map((ReportEntity item) -> new ReportResponseDTO(
                 item.id(), item.postId(), item.reporterId(), item.type(), item.reason(), MediaHttpMapper.urls(item.images()),
                 item.status(), item.processedBy(), item.processedAt(), item.processingReason(), item.createdAt())).toList(),
                 page.total());

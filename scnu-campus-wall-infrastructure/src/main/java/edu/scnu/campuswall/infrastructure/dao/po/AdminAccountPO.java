@@ -4,7 +4,7 @@ import lombok.Getter;
 import lombok.Setter;
 import java.time.Instant;
 
-/** admin_account 表的完整持久化映射。 */
+/** admin_user 表的完整持久化映射。 */
 @Getter
 @Setter
 public class AdminAccountPO {

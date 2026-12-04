@@ -7,5 +7,4 @@ public interface IPostRemovalService {
     List<String> removeAuthorContent(String user, String cursor);
     void removeComment(String postId, String commentId, String user);
     void removeCategory(String code);
-    List<String> activeCategories();
 }

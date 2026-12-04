@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { chooseImages as chooseValidatedImages } from '../../api/image-selection'
 import { reactive, shallowRef } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import { api } from '../../api/community'
@@ -31,7 +32,7 @@ function useSample() {
 }
 
 function chooseEvidence() {
-  uni.chooseImage({ count: 1, sizeType: ['compressed'], success(result) {
+  chooseValidatedImages({ count: 1, sizeType: ['compressed'], success(result) {
     evidence.value = typeof result.tempFilePaths === 'string' ? result.tempFilePaths : result.tempFilePaths[0] || ''
   } })
 }

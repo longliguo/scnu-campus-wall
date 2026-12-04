@@ -9,6 +9,12 @@ import java.time.Duration;
 @Configuration(proxyBeanMethods = false)
 public class HttpClientConfig {
     @Bean
+    public HttpClient auditHttpClient() {
+        return HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3))
+                .followRedirects(HttpClient.Redirect.NEVER).build();
+    }
+
+    @Bean
     public HttpClient elasticsearchHttpClient() {
         return HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1)
                 .connectTimeout(Duration.ofSeconds(3)).build();

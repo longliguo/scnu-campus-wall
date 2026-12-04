@@ -8,7 +8,7 @@ import edu.scnu.campuswall.domain.post.adapter.port.IPostSearchPort;
 import edu.scnu.campuswall.domain.post.adapter.repository.IPostRepository;
 import edu.scnu.campuswall.domain.post.model.aggregate.PostAggregate;
 import edu.scnu.campuswall.domain.post.model.entity.PostSearchHitEntity;
-import edu.scnu.campuswall.domain.post.model.valobj.CategoryEnumVO;
+import edu.scnu.campuswall.domain.post.model.valobj.CategoryVO;
 import edu.scnu.campuswall.domain.post.service.IPostQueryService;
 import edu.scnu.campuswall.domain.post.exception.SearchUnavailableException;
 import org.springframework.stereotype.Service;
@@ -34,7 +34,7 @@ public class PostQueryServiceImpl implements IPostQueryService {
     }
 
     @Override
-    public PageVO<PostAggregate> list(CategoryEnumVO category, String keyword, String author,
+    public PageVO<PostAggregate> list(CategoryVO category, String keyword, String author,
                                       int page, int size, PagePositionVO cursor) {
         long offset = Pagination.offset(page, size);
         if (keyword == null || keyword.isEmpty()) {

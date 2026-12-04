@@ -11,20 +11,20 @@ class SessionProfileApiTest {
     @Test
     void isolatesProfilesAndSimulatesVerification() throws Exception {
         try (ApiClient api = new ApiClient(true)) {
-            api.call("GET", "/me", "invalid", null, 401);
+            api.approvedCall("GET", "/me", "invalid", null, 401);
             String first = api.login("student-a");
             String second = api.login("student-b");
             assertNotEquals(first, second);
-            JsonNode before = api.call("GET", "/me", second, null, 200);
-            api.call("PATCH", "/me", first, "{\"nickname\":\"南海同学\"}", 200);
-            assertEquals("南海同学", api.call("GET", "/me", first, null, 200).path("nickname").asText());
-            assertEquals(before, api.call("GET", "/me", second, null, 200));
-            api.call("POST", "/me/verification", first, "{\"role\":\"student\",\"sample\":\"real\"}", 400);
-            api.call("POST", "/me/verification", first, "{\"role\":\"student\",\"sample\":\"demo\"}", 400);
-            api.call("POST", "/me/verification", first,
+            JsonNode before = api.approvedCall("GET", "/me", second, null, 200);
+            api.approvedCall("PATCH", "/me", first, "{\"nickname\":\"南海同学\"}", 200);
+            assertEquals("南海同学", api.approvedCall("GET", "/me", first, null, 200).path("nickname").asText());
+            assertEquals(before, api.approvedCall("GET", "/me", second, null, 200));
+            api.approvedCall("POST", "/me/verification", first, "{\"role\":\"student\",\"sample\":\"real\"}", 400);
+            api.approvedCall("POST", "/me/verification", first, "{\"role\":\"student\",\"sample\":\"demo\"}", 400);
+            api.approvedCall("POST", "/me/verification", first,
                     "{\"role\":\"student\",\"sample\":\"demo\",\"accepted\":null}", 400);
-            assertEquals("unverified", api.call("GET", "/me", first, null, 200).path("verification").asText());
-            assertEquals("verified", api.call("POST", "/me/verification", first,
+            assertEquals("unverified", api.approvedCall("GET", "/me", first, null, 200).path("verification").asText());
+            assertEquals("verified", api.approvedCall("POST", "/me/verification", first,
                     "{\"role\":\"student\",\"sample\":\"demo\",\"accepted\":true}", 200)
                     .path("verification").asText());
         }

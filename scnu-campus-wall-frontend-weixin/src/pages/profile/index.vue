@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { chooseImages as chooseValidatedImages } from '../../api/image-selection'
 import { computed, shallowRef } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import { api } from '../../api/community'
@@ -29,7 +30,7 @@ async function load() {
 }
 
 function choose() {
-  uni.chooseImage({ count: 1, sizeType: ['compressed'], success(result) {
+  chooseValidatedImages({ count: 1, sizeType: ['compressed'], success(result) {
     selected.value = typeof result.tempFilePaths === 'string' ? result.tempFilePaths : result.tempFilePaths[0] || ''
   } })
 }
@@ -42,7 +43,9 @@ async function save() {
       avatar.value = await upload(selected.value)
       selected.value = ''
     }
-    await api.edit(nickname.value, avatar.value)
+    const result = await api.edit(nickname.value, avatar.value)
+    if (result.status === 'REJECTED') { uni.showToast({ title: result.reason || '资料未通过审核', icon: 'none' }); return }
+    if (result.status === 'WAITING' || result.status === 'PENDING') { uni.showToast({ title: '资料已提交，等待审核后生效', icon: 'none' }); uni.redirectTo({ url: '/pages/mine/index' }); return }
     uni.navigateBack()
   } catch (error) { showError(error) }
   finally { saving.value = false }

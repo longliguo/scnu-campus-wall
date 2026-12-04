@@ -1,4 +1,4 @@
-export interface Category { code: string; label: string }
+export interface Category { code: string; label: string; publishable: boolean }
 export interface Profile {
   id: string
   nickname: string
@@ -13,6 +13,8 @@ export interface Reaction {
   favorited: boolean
 }
 export interface Post extends Reaction {
+  auditStatus?: AuditReceipt['status']
+  auditReason?: string
   id: string
   authorId: string
   author: string
@@ -67,3 +69,4 @@ export interface PublishInput {
   contactType: string
   contactAccount: string
 }
+export interface AuditReceipt { id: string; status: 'WAITING' | 'PROCESSING' | 'PENDING' | 'APPROVED' | 'REJECTED' | 'ERROR'; reason: string; resourceId: string | null }

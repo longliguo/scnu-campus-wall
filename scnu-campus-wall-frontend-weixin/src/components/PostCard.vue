@@ -4,14 +4,19 @@ import type { Post } from '../api/types'
 import { relativeTime } from '../ui'
 import Avatar from './Avatar.vue'
 import WallIcon from './WallIcon.vue'
+import AuditImage from './AuditImage.vue'
 
-defineProps<{ post: Post; removable?: boolean; removing?: boolean }>()
-defineEmits<{ open: [id: string]; remove: [id: string] }>()
+defineProps<{ post: Post; removable?: boolean; removing?: boolean; showAudit?: boolean }>()
+defineEmits<{ open: [id: string]; remove: [id: string]; audit: [] }>()
+const auditLabels = { WAITING: '待审核', PROCESSING: '审核中', PENDING: '待人工审核', APPROVED: '审核已通过', REJECTED: '审核未通过，查看原因', ERROR: '审核异常，查看原因' }
 </script>
 
 <template>
   <view class="post-card" @tap="$emit('open', post.id)">
     <Avatar :name="post.author" :path="post.avatar" />
+    <button v-if="showAudit && post.auditStatus" class="audit-status" :aria-label="auditLabels[post.auditStatus]" @tap.stop="$emit('audit')">
+      <WallIcon :name="post.auditStatus === 'APPROVED' ? 'audit-approved' : ['WAITING', 'PROCESSING', 'PENDING'].includes(post.auditStatus) ? 'audit-pending' : 'audit-rejected'" />
+    </button>
     <view class="post-main">
       <view class="row between">
         <view class="post-byline">
@@ -26,7 +31,12 @@ defineEmits<{ open: [id: string]; remove: [id: string] }>()
       <text class="body-copy post-preview">{{ post.content }}</text>
       <text v-if="post.content.length > 105" class="expand">展开全文</text>
       <view v-if="post.images.length" class="grid" :class="{ multiple: post.images.length > 1 }">
-        <image v-for="(path, index) in post.images" :key="path + index" :src="imageUrl(path)" mode="aspectFill" lazy-load />
+        <template v-if="post.auditStatus && post.auditStatus !== 'APPROVED'">
+          <AuditImage v-for="(path, index) in post.images" :key="path + index" :path="path" />
+        </template>
+        <template v-else>
+          <image v-for="(path, index) in post.images" :key="path + index" :src="imageUrl(path)" mode="aspectFill" lazy-load />
+        </template>
       </view>
       <view class="row between metadata">
         <text class="wall-tag"># {{ post.categoryLabel }}</text>
@@ -40,7 +50,7 @@ defineEmits<{ open: [id: string]; remove: [id: string] }>()
 </template>
 
 <style scoped>
-.post-card { display: flex; align-items: flex-start; gap: 12rpx; background: #fff; border-radius: 16rpx; padding: 20rpx; margin-bottom: 16rpx; }
+.post-card { position: relative; display: flex; align-items: flex-start; gap: 12rpx; background: #fff; border-radius: 16rpx; padding: 20rpx; margin-bottom: 16rpx; }
 .post-main, .post-byline { min-width: 0; flex: 1; }
 .post-author { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #333; font-size: 25rpx; line-height: 1.45; }
 .author-line { display: flex; align-items: center; gap: 6rpx; min-width: 0; }
@@ -55,7 +65,12 @@ defineEmits<{ open: [id: string]; remove: [id: string] }>()
 .grid image { width: 100%; height: 145rpx; border-radius: 8rpx; background: #f1f1f1; }
 .grid.multiple { width: 80%; }
 .grid.multiple image { height: auto; aspect-ratio: 1 / 1; }
-.counts { gap: 24rpx; color: #888; font-size: 25rpx; }
+.metadata > .wall-tag { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.counts { flex: none; gap: 24rpx; color: #888; font-size: 25rpx; }
 .counts .row { gap: 5rpx; }
 .counts .wall-icon { width: 29rpx; height: 29rpx; }
+.audit-status { position: absolute; left: 10rpx; bottom: 0; width: 88rpx; height: 88rpx; padding: 0; background: transparent; display: flex; align-items: center; justify-content: center; }
+.audit-status .wall-icon { width: 30rpx; height: 30rpx; }
+.grid :deep(.audit-image) { width: 100%; height: 145rpx; border-radius: 8rpx; }
+.grid.multiple :deep(.audit-image) { height: auto; aspect-ratio: 1 / 1; }
 </style>

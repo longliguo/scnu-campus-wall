@@ -49,7 +49,7 @@ async function refresh() {
     const result = await api.mine()
     if (token !== session.value) return
     profile.value = result
-    const requests = [api.activity('posts', 1), api.notices('like', 1), api.notices('comment', 1), api.activity('favorites', 1)]
+    const requests = [api.ownPosts(1), api.notices('like', 1), api.notices('comment', 1), api.activity('favorites', 1)]
     const pages = await Promise.allSettled(requests)
     if (token === session.value) {
       counts.value = pages.map(page => page.status === 'fulfilled'

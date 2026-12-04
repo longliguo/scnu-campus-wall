@@ -9,9 +9,9 @@
         <result property="updateTime" column="update_time"/>
     </resultMap>
     <select id="getAdminAccountByUsername" resultMap="adminAccountRow">
-        SELECT id, username, password_hash, create_time, update_time FROM admin_account WHERE username = #{username}
+        SELECT id, username, password_hash, create_time, update_time FROM admin_user WHERE username = #{username}
     </select>
     <select id="getAdminAccountById" resultMap="adminAccountRow">
-        SELECT id, username, create_time, update_time FROM admin_account WHERE id = #{id}
+        SELECT id, username, create_time, update_time FROM admin_user WHERE id = #{id}
     </select>
 </mapper>

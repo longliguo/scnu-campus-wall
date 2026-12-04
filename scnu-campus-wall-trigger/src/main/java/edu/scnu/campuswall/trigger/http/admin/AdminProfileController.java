@@ -1,7 +1,7 @@
 package edu.scnu.campuswall.trigger.http.admin;
 
-import edu.scnu.campuswall.api.dto.AdminModerationDTO.UserResponseDTO;
-import edu.scnu.campuswall.api.dto.AdminModerationDTO.BanRequestDTO;
+import edu.scnu.campuswall.api.dto.admin.AdminModerationDTO.UserResponseDTO;
+import edu.scnu.campuswall.api.dto.admin.AdminModerationDTO.BanRequestDTO;
 import edu.scnu.campuswall.api.dto.PageResponseDTO;
 import edu.scnu.campuswall.domain.profile.service.IProfileModerationService;
 import edu.scnu.campuswall.domain.profile.model.entity.UserModerationEntity;
@@ -33,11 +33,11 @@ public class AdminProfileController {
         users.setBanned(admin.id(), code, request.banned());
     }
     @GetMapping("/pages")
-    public edu.scnu.campuswall.api.dto.NumberedPageResponseDTO<UserResponseDTO> listPage(@AuthenticationPrincipal AdminPrincipal admin,
+    public edu.scnu.campuswall.api.dto.admin.NumberedPageResponseDTO<UserResponseDTO> listPage(@AuthenticationPrincipal AdminPrincipal admin,
             @RequestParam(defaultValue = "") String keyword, @RequestParam(defaultValue = "20") int size,
             @RequestParam(name = "page", defaultValue = "1") int pageNumber) {
         edu.scnu.campuswall.types.paging.NumberedPageVO<UserModerationEntity> page = users.listUsersPage(admin.id(), keyword, size, pageNumber);
-        return new edu.scnu.campuswall.api.dto.NumberedPageResponseDTO<>(page.items().stream().map((UserModerationEntity item) -> new UserResponseDTO(
+        return new edu.scnu.campuswall.api.dto.admin.NumberedPageResponseDTO<>(page.items().stream().map((UserModerationEntity item) -> new UserResponseDTO(
                 item.id(), item.userCode(), item.nickname(), item.banned(), item.createdAt())).toList(),
                 page.total());
     }

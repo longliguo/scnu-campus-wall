@@ -130,7 +130,7 @@ class PostSearchQueryTest {
                         new edu.scnu.campuswall.infrastructure.adapter.repository.LocalInteractionRepository());
         for (int index = 0; index < 45; index++) {
             repository.insert(new PostAggregate(String.format("p%02d", index), "u1",
-                    edu.scnu.campuswall.domain.post.model.valobj.CategoryEnumVO.LIFE,
+                    new edu.scnu.campuswall.domain.post.model.valobj.CategoryVO("life", "分享生活", true),
                     index % 2 == 0 ? "校园测试" : "无关内容", List.of(), "", "", false, 0,
                     TIME.plusSeconds(index), 0, false));
         }
@@ -156,6 +156,8 @@ class PostSearchQueryTest {
         edu.scnu.campuswall.infrastructure.dao.po.PostCategoryPO category = new edu.scnu.campuswall.infrastructure.dao.po.PostCategoryPO();
         category.setId("category-id");
         category.setCode("life");
+        category.setLabel("分享生活");
+        category.setPublishable(true);
         when(posts.listCategoriesByIds(List.of("category-id"))).thenReturn(List.of(category));
         return new MysqlPostRepository(users, mock(IMediaDao.class), posts, mock(ITaskDao.class));
     }

@@ -1,8 +1,8 @@
 package edu.scnu.campuswall.test;
 
 import edu.scnu.campuswall.cases.community.IContentRemovalCase;
-import edu.scnu.campuswall.trigger.http.BearerTokenHttpResolver;
-import edu.scnu.campuswall.trigger.http.ContentRemovalController;
+import edu.scnu.campuswall.trigger.http.user.BearerTokenHttpResolver;
+import edu.scnu.campuswall.trigger.http.user.ContentRemovalController;
 import edu.scnu.campuswall.trigger.http.GlobalHttpExceptionHandler;
 import edu.scnu.campuswall.types.exception.BusinessException;
 import org.junit.jupiter.api.Test;

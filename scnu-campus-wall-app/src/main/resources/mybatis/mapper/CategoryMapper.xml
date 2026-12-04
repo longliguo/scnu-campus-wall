@@ -7,21 +7,20 @@
         <result property="label" column="label"/>
         <result property="sortOrder" column="sort_order"/>
         <result property="publishable" column="is_publishable"/>
-        <result property="enabled" column="is_enabled"/>
         <result property="deleted" column="is_deleted"/>
         <result property="createTime" column="create_time"/>
         <result property="updateTime" column="update_time"/>
     </resultMap>
     <select id="listCategories" resultMap="categoryRow">
-        SELECT id, code, label, sort_order, is_publishable, is_enabled, is_deleted, create_time, update_time
+        SELECT id, code, label, sort_order, is_publishable, is_deleted, create_time, update_time
         FROM post_category WHERE is_deleted = 0 ORDER BY sort_order ASC, code ASC
     </select>
     <insert id="insertCategory">
-        INSERT INTO post_category (id, code, label, sort_order, is_enabled)
-        VALUES (#{row.id}, #{row.code}, #{row.label}, #{row.sortOrder}, #{row.enabled})
+        INSERT INTO post_category (id, code, label, sort_order, is_publishable)
+        VALUES (#{row.id}, #{row.code}, #{row.label}, #{row.sortOrder}, #{row.publishable})
     </insert>
     <update id="updateCategory">
-        UPDATE post_category SET label = #{label}, sort_order = #{sortOrder}, is_enabled = #{enabled}
+        UPDATE post_category SET label = #{label}, sort_order = #{sortOrder}, is_publishable = #{publishable}
         WHERE id = #{id} AND is_deleted = 0
     </update>
 </mapper>

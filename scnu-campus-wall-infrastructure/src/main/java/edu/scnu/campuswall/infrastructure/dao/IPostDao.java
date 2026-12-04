@@ -13,6 +13,7 @@ import edu.scnu.campuswall.infrastructure.dao.po.PostFavoritePO;
 /** 帖子及其媒体关系读写；关联查询返回帖子列表所需数据。 */
 @Mapper
 public interface IPostDao {
+    List<PostCategoryPO> listCategoriesByCodes(@Param("codes") List<String> codes);
     String getCategoryIdByCode(@Param("code") String code);
     int insertPost(@Param("row") PostPO row);
     int insertPostMedia(@Param("row") PostMediaPO row);

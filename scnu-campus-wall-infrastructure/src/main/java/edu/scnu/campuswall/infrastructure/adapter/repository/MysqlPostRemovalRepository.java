@@ -77,6 +77,4 @@ public class MysqlPostRemovalRepository implements IPostRemovalRepository {
     public long countActivePosts(String category) { return removal.countActivePostsByCategory(category); }
     @Override
     public void removeCategory(String code) { removal.updateCategoryDeleted(code); }
-    @Override
-    public List<String> activeCategories() { return removal.listActiveCategoryCodes(); }
 }

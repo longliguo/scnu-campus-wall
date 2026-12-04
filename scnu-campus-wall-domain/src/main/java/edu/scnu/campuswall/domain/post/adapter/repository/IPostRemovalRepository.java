@@ -10,5 +10,4 @@ public interface IPostRemovalRepository {
     boolean lockCategory(String code);
     long countActivePosts(String category);
     void removeCategory(String code);
-    List<String> activeCategories();
 }

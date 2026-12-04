@@ -77,3 +77,14 @@ export function message(error: unknown) {
 export function showError(error: unknown) {
   uni.showToast({ title: message(error), icon: 'none' })
 }
+
+/** 待审核图片通过认证下载，不能把会话令牌放进图片 URL。 */
+export function downloadAuditImage(path: string): Promise<string> {
+  if (!/^\/api\/v1\/media\/[0-9a-f-]{36}$/.test(path)) return Promise.reject(new Error('图片地址无效'))
+  return new Promise((resolve, reject) => {
+    uni.downloadFile({ url: imageUrl(path), header: session.value ? { Authorization: `Bearer ${session.value}` } : {},
+      success(result) { result.statusCode === 200 ? resolve(result.tempFilePath) : reject(new Error('图片加载失败')) },
+      fail() { reject(new Error('图片加载失败')) },
+    })
+  })
+}

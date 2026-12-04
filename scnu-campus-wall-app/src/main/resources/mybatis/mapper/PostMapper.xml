@@ -43,7 +43,7 @@
 
     <select id="listPosts" resultMap="postTableRow">
         SELECT <include refid="columns"/> FROM post p
-        WHERE p.is_deleted = 0
+        WHERE p.is_deleted = 0 AND NOT EXISTS (SELECT 1 FROM content_audit AS a WHERE a.scene='POST' AND a.resource_id=p.id AND a.status != 'APPROVED')
         <if test="author != null">AND p.author_id = (SELECT u.id FROM campus_user AS u WHERE u.user_code = #{author})</if>
         <if test="category != null">AND p.category_id = (SELECT c.id FROM post_category AS c WHERE c.code = #{category})</if>
         <if test="cursor != null">
@@ -62,7 +62,7 @@
     <select id="listVisiblePostsByIds" resultMap="postTableRow">
         SELECT <include refid="columns"/>
         FROM post AS p
-        WHERE p.is_deleted = 0 AND p.id IN
+        WHERE p.is_deleted = 0 AND NOT EXISTS (SELECT 1 FROM content_audit AS a WHERE a.scene='POST' AND a.resource_id=p.id AND a.status != 'APPROVED') AND p.id IN
         <foreach collection="postIds" item="id" open="(" separator="," close=")">#{id}</foreach>
         <if test="category != null">AND p.category_id = (SELECT c.id FROM post_category AS c WHERE c.code = #{category})</if>
         <if test="author != null">AND p.author_id = (SELECT u.id FROM campus_user AS u WHERE u.user_code = #{author})</if>
@@ -71,7 +71,7 @@
     <select id="listFavoritePostsByUserId" resultMap="post_favoriteTableRow">
         SELECT f.id, f.user_id, f.post_id, f.create_time, f.update_time
         FROM post_favorite f JOIN post p ON p.id = f.post_id
-        WHERE f.user_id = #{userId} AND p.is_deleted = 0
+        WHERE f.user_id = #{userId} AND p.is_deleted = 0 AND NOT EXISTS (SELECT 1 FROM content_audit AS a WHERE a.scene='POST' AND a.resource_id=p.id AND a.status != 'APPROVED')
         <if test="cursor != null">AND (f.create_time &lt; #{cursor.time} OR (f.create_time = #{cursor.time} AND f.id &lt; #{cursor.id}))</if>
         ORDER BY f.create_time DESC, f.id DESC
         <choose>
@@ -95,7 +95,6 @@
         <id property="id" column="id"/>
         <result property="code" column="code"/>
         <result property="label" column="label"/>
-        <result property="enabled" column="is_enabled"/>
         <result property="deleted" column="is_deleted"/>
         <result property="sortOrder" column="sort_order"/>
         <result property="publishable" column="is_publishable"/>
@@ -110,7 +109,7 @@
         <result property="updateTime" column="update_time"/>
     </resultMap>
     <select id="listCategoriesByIds" resultMap="post_categoryTableRow">
-        SELECT c.id, c.code, c.label, c.sort_order, c.is_publishable, c.is_enabled, c.is_deleted, c.create_time, c.update_time
+        SELECT c.id, c.code, c.label, c.sort_order, c.is_publishable, c.is_deleted, c.create_time, c.update_time
         FROM post_category AS c WHERE c.id IN
         <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
     </select>
@@ -132,4 +131,9 @@
         <if test="keyword != ''">AND (p.id = #{keyword} OR p.content LIKE CONCAT('%', #{keyword}, '%')
             OR EXISTS (SELECT 1 FROM campus_user AS u WHERE u.id = p.author_id AND u.user_code = #{keyword}))</if>
     </select>
+<select id="listCategoriesByCodes" resultMap="post_categoryTableRow">
+SELECT c.id,c.code,c.label,c.sort_order,c.is_publishable,c.is_deleted,c.create_time,c.update_time
+FROM post_category c WHERE c.code IN
+<foreach collection="codes" item="code" open="(" separator="," close=")">#{code}</foreach>
+</select>
 </mapper>

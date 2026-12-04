@@ -23,7 +23,7 @@ import static org.junit.jupiter.api.Assertions.*;
 class DaoMappingContractTest {
     private static final String DAO_PACKAGE = "edu.scnu.campuswall.infrastructure.dao.";
     private static final Set<String> DAO_NAMES = Set.of("IProfileDao", "IUserSessionDao", "IPostDao", "IMediaDao",
-            "IInteractionDao", "IReportDao", "IFeedbackDao", "ICategoryDao", "INotificationDao", "ITaskDao", "IPostSearchDocumentDao", "IPostRemovalDao", "IAdminAccountDao");
+            "IInteractionDao", "IReportDao", "IFeedbackDao", "ICategoryDao", "INotificationDao", "ITaskDao", "IPostSearchDocumentDao", "IPostRemovalDao", "IAdminAccountDao", "IAuditDao", "IAuditPolicyDao");
 
     @Test
     void daoReturnsOnlyTableObjectsOrScalars() throws Exception {

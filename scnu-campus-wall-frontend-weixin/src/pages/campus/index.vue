@@ -111,7 +111,6 @@ onReachBottom(() => { void load(false) })
         <button class="filter" :class="{ current: !category }" @tap="filter('')">全部</button>
         <button v-for="item in categories" :key="item.code" class="filter"
           :class="{ current: category === item.code }" @tap="filter(item.code)">{{ item.label }}</button>
-        <button class="filter" :class="{ current: category === 'feature' }" @tap="filter('feature')">校花校草</button>
       </view>
     </scroll-view>
     <view class="feed">

@@ -1,7 +1,7 @@
 export interface Page<T> { items: T[]; hasMore: boolean; nextCursor: string | null }
 export interface ContentItem { id: string; postId: string; authorId: string; content: string; images: string[]; createdAt: string }
 export interface UserItem { id: string; userCode: string; nickname: string; banned: boolean; createdAt: string }
-export interface CategoryItem { id: string; code: string; label: string; sortOrder: number; enabled: boolean }
+export interface CategoryItem { id: string; code: string; label: string; sortOrder: number; publishable: boolean }
 export interface FeedbackItem { id: string; userId: string; content: string; status: string; processedBy: string | null; updatedAt: string; processingRemark: string | null; createdAt: string }
 export interface ReportItem { id: string; postId: string; reporterId: string; type: string; reason: string; images: string[]; status: string; processedBy: string | null; processedAt: string | null; processingReason: string | null; createdAt: string }
 

@@ -8,6 +8,7 @@ import java.util.Optional;
 
 /** Post 领域能力契约。 */
 public interface IPostService {
+    PostAggregate submit(PostAggregate post);
     PostAggregate publish(String user, String category, String body, List<String> images,
                                  String contactType, String contactAccount);
     PageVO<PostAggregate> list(String category, String keyword, String author, int page, int size, PagePositionVO cursor);

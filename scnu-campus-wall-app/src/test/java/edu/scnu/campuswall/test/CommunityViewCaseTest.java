@@ -48,7 +48,7 @@ class CommunityViewCaseTest {
         IProfileService profiles = mock(IProfileService.class);
         INotificationService notices = mock(INotificationService.class);
         CommunityViewCaseImpl views = new CommunityViewCaseImpl(posts, interactions, profiles, notices);
-        PostAggregate post = PostAggregate.publish("a", "life", "正文", List.of(), "", "");
+        PostAggregate post = PostAggregate.publish("a", new edu.scnu.campuswall.domain.post.model.valobj.CategoryVO("life", "分享生活", true), "正文", List.of(), "", "");
         CommentEntity root = new CommentEntity("root", post.id(), "a", null, null, "根", List.of(), Instant.EPOCH);
         CommentEntity reply = new CommentEntity("reply", post.id(), "b", "root", "outside", "回复", List.of(), Instant.EPOCH);
         CommentEntity outside = new CommentEntity("outside", post.id(), "a", "root", "root", "旧回复", List.of(), Instant.EPOCH);

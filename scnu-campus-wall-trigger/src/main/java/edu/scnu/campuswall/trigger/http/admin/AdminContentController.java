@@ -1,6 +1,6 @@
 package edu.scnu.campuswall.trigger.http.admin;
 
-import edu.scnu.campuswall.api.dto.AdminModerationDTO.ContentResponseDTO;
+import edu.scnu.campuswall.api.dto.admin.AdminModerationDTO.ContentResponseDTO;
 import edu.scnu.campuswall.api.dto.PageResponseDTO;
 import edu.scnu.campuswall.cases.community.IAdminContentRemovalCase;
 import edu.scnu.campuswall.domain.post.model.entity.ModerationContentEntity;
@@ -48,19 +48,19 @@ public class AdminContentController {
                 new ContentResponseDTO(item.id(), item.postId(), item.authorId(), item.content(),
                         MediaHttpMapper.urls(item.images()), item.createdAt())).toList(), page.hasMore(), PageCursorHttpMapper.encode(page.nextCursor()));
     }
-    private edu.scnu.campuswall.api.dto.NumberedPageResponseDTO<ContentResponseDTO> numberedPage(edu.scnu.campuswall.types.paging.NumberedPageVO<ModerationContentEntity> page) {
-        return new edu.scnu.campuswall.api.dto.NumberedPageResponseDTO<>(page.items().stream().map((ModerationContentEntity item) ->
+    private edu.scnu.campuswall.api.dto.admin.NumberedPageResponseDTO<ContentResponseDTO> numberedPage(edu.scnu.campuswall.types.paging.NumberedPageVO<ModerationContentEntity> page) {
+        return new edu.scnu.campuswall.api.dto.admin.NumberedPageResponseDTO<>(page.items().stream().map((ModerationContentEntity item) ->
                 new ContentResponseDTO(item.id(), item.postId(), item.authorId(), item.content(),
                         MediaHttpMapper.urls(item.images()), item.createdAt())).toList(), page.total());
     }
     @GetMapping("/posts/pages")
-    public edu.scnu.campuswall.api.dto.NumberedPageResponseDTO<ContentResponseDTO> postsPage(@AuthenticationPrincipal AdminPrincipal admin,
+    public edu.scnu.campuswall.api.dto.admin.NumberedPageResponseDTO<ContentResponseDTO> postsPage(@AuthenticationPrincipal AdminPrincipal admin,
             @RequestParam(defaultValue = "") String keyword, @RequestParam(defaultValue = "20") int size,
             @RequestParam(name = "page", defaultValue = "1") int pageNumber) {
         return numberedPage(content.listPostsPage(admin.id(), keyword, size, pageNumber));
     }
     @GetMapping("/comments/pages")
-    public edu.scnu.campuswall.api.dto.NumberedPageResponseDTO<ContentResponseDTO> commentsPage(@AuthenticationPrincipal AdminPrincipal admin,
+    public edu.scnu.campuswall.api.dto.admin.NumberedPageResponseDTO<ContentResponseDTO> commentsPage(@AuthenticationPrincipal AdminPrincipal admin,
             @RequestParam(defaultValue = "") String keyword, @RequestParam(required = false) String postId,
             @RequestParam(defaultValue = "20") int size, @RequestParam(name = "page", defaultValue = "1") int pageNumber) {
         return numberedPage(content.listCommentsPage(admin.id(), keyword, postId, size, pageNumber));

@@ -18,6 +18,7 @@ hs_err_pid*.log
 replay_pid*.log
 
 # Mini program
+/.vite/
 /scnu-campus-wall-frontend-weixin/.vite/
 /scnu-campus-wall-frontend-weixin/node_modules/
 /scnu-campus-wall-frontend-weixin/dist/

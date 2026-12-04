@@ -10,5 +10,5 @@ public interface ICategoryDao {
     List<PostCategoryPO> listCategories();
     int insertCategory(@Param("row") PostCategoryPO row);
     int updateCategory(@Param("id") String id, @Param("label") String label,
-                       @Param("sortOrder") int sortOrder, @Param("enabled") boolean enabled);
+                       @Param("sortOrder") int sortOrder, @Param("publishable") boolean publishable);
 }

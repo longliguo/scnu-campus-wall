@@ -1,13 +1,13 @@
 package edu.scnu.campuswall.domain.post.model.aggregate;
 
 import edu.scnu.campuswall.types.exception.BusinessException;
-import edu.scnu.campuswall.domain.post.model.valobj.CategoryEnumVO;
+import edu.scnu.campuswall.domain.post.model.valobj.CategoryVO;
 
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
-public record PostAggregate(String id, String authorId, CategoryEnumVO category, String content,
+public record PostAggregate(String id, String authorId, CategoryVO category, String content,
                             List<String> images, String contactType, String contactAccount,
                             boolean pinned, long pinOrder, Instant createdAt, long views, boolean removed) {
     private static final int MAX_CONTENT_LENGTH = 2000;
@@ -20,14 +20,14 @@ public record PostAggregate(String id, String authorId, CategoryEnumVO category,
     /**
      * 发布入口校验新帖规则；持久化恢复仍使用完整构造方法。
      */
-    public static PostAggregate publish(String user, String category, String body, List<String> images,
+    public static PostAggregate publish(String user, CategoryVO category, String body, List<String> images,
                                         String contactType, String contactAccount) {
         String content = body == null ? "" : body.strip();
         if (content.isBlank() || content.length() > MAX_CONTENT_LENGTH) {
             throw BusinessException.invalid("正文应为 1 至 2000 个字符");
         }
-        CategoryEnumVO selected = CategoryEnumVO.of(category);
-        if (!selected.publishable()) throw BusinessException.invalid("该专题只展示活动内容");
+        CategoryVO selected = category;
+        if (!selected.publishable()) throw BusinessException.invalid("该分类不允许用户发布");
         List<String> attachments = images == null ? List.of() : images;
         if (attachments.stream().anyMatch((String id) -> id == null || id.isBlank())) {
             throw BusinessException.invalid("图片必须先上传");

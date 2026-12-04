@@ -1,0 +1,39 @@
+{
+  "sources": [
+    {
+      "repository": "https://github.com/konsheng/Sensitive-lexicon",
+      "archive_sha256": "4864eec44751669b136420e88d1a524b557c1a3ffd797d7477520ffe19685096",
+      "commit": "68a595fb24d31bd9f882c081b4252443a69ac57b",
+      "license": "MIT"
+    },
+    {
+      "repository": "https://github.com/fwwdn/sensitive-stop-words",
+      "archive_sha256": "b7a809e2fcf57c3407e7f118ad440f2faa7a5c12ac70a4cba07886a21ba32fba",
+      "commit": "a7d06bb1c321e669943b6841570d9da6dad8ce2b",
+      "license": "Apache-2.0"
+    }
+  ],
+  "review": {
+    "candidate_count": 62375,
+    "reviewed_count": 62375,
+    "method": "Explicit item-by-item semantic selection with a second review of accepted entries; no regex/keyword classifier",
+    "excluded_count": 58309
+  },
+  "containment_deduplication": {
+    "review_accepted_count": 4066,
+    "containment_removed_count": 1063,
+    "method": "Retain original shorter phrases; remove longer phrases containing any accepted phrase as a contiguous substring. Original review excluded_count remains semantic exclusions only."
+  },
+  "unique_rules": 3003,
+  "actions": {
+    "REJECT": 3003
+  },
+  "categories": {
+    "ILLEGAL_TRADE": 818,
+    "SEXUAL": 1123,
+    "ABUSE": 732,
+    "EXTREMISM": 2,
+    "ILLEGAL_SERVICE": 268,
+    "GAMBLING_PROMOTION": 60
+  }
+}

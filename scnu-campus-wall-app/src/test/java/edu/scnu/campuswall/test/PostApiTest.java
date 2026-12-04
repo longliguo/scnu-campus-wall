@@ -15,11 +15,11 @@ class PostApiTest {
         try (ApiClient api = new ApiClient(true)) {
             String first = api.login("student-a");
             String second = api.login("student-b");
-            assertEquals(6, api.call("GET", "/categories", null, null, 200).size());
-            api.call("GET", "/posts?size=101", null, null, 400);
-            api.call("POST", "/posts", first, "{\"category\":\"life\",\"content\":\"  \"}", 400);
-            api.call("POST", "/posts", first, "{\"category\":\"unknown\",\"content\":\"正文\"}", 400);
-            api.call("POST", "/posts", first,
+            assertEquals(7, api.approvedCall("GET", "/categories", null, null, 200).size());
+            api.approvedCall("GET", "/posts?size=101", null, null, 400);
+            api.approvedCall("POST", "/posts", first, "{\"category\":\"life\",\"content\":\"  \"}", 400);
+            api.approvedCall("POST", "/posts", first, "{\"category\":\"unknown\",\"content\":\"正文\"}", 400);
+            api.approvedCall("POST", "/posts", first,
                     "{\"category\":\"life\",\"content\":\"正文\",\"images\":[null]}", 400);
             byte[] broken = multipart("image/png", "wrong".getBytes(StandardCharsets.UTF_8));
             api.call("POST", "/media", first, "multipart/form-data; boundary=campus", broken, 400);
@@ -28,25 +28,25 @@ class PostApiTest {
             String image = api.call("POST", "/media", first, "multipart/form-data; boundary=campus",
                     multipart("image/png", png), 200).path("url").asText();
             String payload = "{\"category\":\"life\",\"content\":\"联调蓝花楹\",\"images\":[\"" + image + "\"]}";
-            api.call("POST", "/posts", second, payload, 403);
-            String id = api.call("POST", "/posts", first, payload, 201).path("id").asText();
-            assertEquals(image, api.call("GET", "/posts/" + id + "/report-target", first, null, 200)
+            api.approvedCall("POST", "/posts", second, payload, 403);
+            String id = api.approvedCall("POST", "/posts", first, payload, 201).path("id").asText();
+            assertEquals(image, api.approvedCall("GET", "/posts/" + id + "/report-target", first, null, 200)
                     .path("images").get(0).asText());
-            api.call("PATCH", "/me", second, "{\"avatar\":\"" + image + "\"}", 403);
-            assertEquals(image, api.call("PATCH", "/me", first, "{\"avatar\":\"" + image + "\"}", 200)
+            api.approvedCall("PATCH", "/me", second, "{\"avatar\":\"" + image + "\"}", 403);
+            assertEquals(image, api.approvedCall("PATCH", "/me", first, "{\"avatar\":\"" + image + "\"}", 200)
                     .path("avatar").asText());
             assertEquals(4, java.util.UUID.fromString(id).version());
-            api.call("GET", "/posts/1", null, null, 404);
-            api.call("GET", "/posts?q=t", null, null, 400);
-            api.call("GET", "/posts?q=%E6%88%91", null, null, 400);
-            JsonNode page = api.call("GET", "/posts?category=life&q=%E8%93%9D%E8%8A%B1%E6%A5%B9", null, null, 200);
+            api.approvedCall("GET", "/posts/1", null, null, 404);
+            api.approvedCall("GET", "/posts?q=t", null, null, 400);
+            api.approvedCall("GET", "/posts?q=%E6%88%91", null, null, 400);
+            JsonNode page = api.approvedCall("GET", "/posts?category=life&q=%E8%93%9D%E8%8A%B1%E6%A5%B9", null, null, 200);
             assertEquals(id, page.path("items").get(0).path("id").asText());
             assertFalse(page.path("hasMore").asBoolean());
-            assertEquals(1, api.call("GET", "/me/posts", first, null, 200).path("items").size());
-            assertEquals(0, api.call("GET", "/me/posts", second, null, 200).path("items").size());
-            assertEquals(1, api.call("GET", "/posts/" + id, null, null, 200).path("views").asInt());
-            assertTrue(api.call("GET", "/posts/hot", null, null, 200).path("items").size() > 0);
-            assertTrue(api.call("GET", "/posts", null, null, 200).path("items").get(0).path("pinned").asBoolean());
+            assertEquals(1, api.approvedCall("GET", "/me/posts", first, null, 200).path("items").size());
+            assertEquals(0, api.approvedCall("GET", "/me/posts", second, null, 200).path("items").size());
+            assertEquals(1, api.approvedCall("GET", "/posts/" + id, null, null, 200).path("views").asInt());
+            assertTrue(api.approvedCall("GET", "/posts/hot", null, null, 200).path("items").size() > 0);
+            assertTrue(api.approvedCall("GET", "/posts", null, null, 200).path("items").get(0).path("pinned").asBoolean());
         }
     }
 

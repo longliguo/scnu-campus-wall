@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { chooseImages as chooseValidatedImages } from '../api/image-selection'
 import { shallowRef } from 'vue'
 import { api } from '../api/community'
 import { showError, upload } from '../api/client'
@@ -13,7 +14,7 @@ const uploading = shallowRef(false)
 let imageVersion = 0
 
 function chooseImage() {
-  uni.chooseImage({ count: 1, sizeType: ['compressed'], async success(result) {
+  chooseValidatedImages({ count: 1, sizeType: ['compressed'], async success(result) {
     image.value = typeof result.tempFilePaths === 'string' ? result.tempFilePaths : result.tempFilePaths[0] || ''
     uploaded.value = ''
     if (!image.value) return
@@ -50,7 +51,9 @@ async function send() {
   saving.value = true
   try {
     if (image.value && !uploaded.value) uploaded.value = await upload(image.value)
-    await api.comment(props.postId, body, props.quote?.id, uploaded.value ? [uploaded.value] : [])
+    const result = await api.comment(props.postId, body, props.quote?.id, uploaded.value ? [uploaded.value] : [])
+    if (result.status === 'REJECTED') { uni.showToast({ title: result.reason || '评论未通过审核', icon: 'none' }); return }
+    if (result.status === 'WAITING' || result.status === 'PENDING') { uni.showToast({ title: '评论已提交，等待审核', icon: 'none' }); emit('close'); return }
     emit('sent')
   } catch (error) { showError(error) }
   finally { saving.value = false }

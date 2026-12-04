@@ -31,6 +31,5 @@
           AND p.category_id = (SELECT c.id FROM post_category AS c WHERE c.code = #{code})
     </select>
     <update id="updateCategoryDeleted">UPDATE post_category SET is_deleted = 1 WHERE code = #{code} AND is_deleted = 0</update>
-    <select id="listActiveCategoryCodes" resultType="string">SELECT code FROM post_category WHERE is_deleted = 0 AND is_publishable = 1 ORDER BY sort_order, id</select>
     <update id="updateReportsDeletedByPost">UPDATE post_report SET is_deleted = 1 WHERE post_id = #{postId} AND is_deleted = 0</update>
 </mapper>

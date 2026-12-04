@@ -24,5 +24,4 @@ public interface IPostRemovalDao {
     String getCategoryIdForUpdate(@Param("code") String code);
     long countActivePostsByCategory(@Param("code") String code);
     int updateCategoryDeleted(@Param("code") String code);
-    List<String> listActiveCategoryCodes();
 }

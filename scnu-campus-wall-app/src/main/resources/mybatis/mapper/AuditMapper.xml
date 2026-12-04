@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="edu.scnu.campuswall.infrastructure.dao.IAuditDao">
+<resultMap id="audit" type="edu.scnu.campuswall.infrastructure.dao.po.AuditPO">
+<result column="id" property="id"/>
+<result column="scene" property="scene"/>
+<result column="author_id" property="authorId"/>
+<result column="text" property="text"/>
+<result column="images_json" property="imagesJson"/>
+<result column="payload" property="payload"/>
+<result column="status" property="status"/>
+<result column="source" property="source"/>
+<result column="reason" property="reason"/>
+<result column="resource_id" property="resourceId"/>
+<result column="rule_version" property="ruleVersion"/>
+<result column="content_hash" property="contentHash"/>
+<result column="create_time" property="createTime"/>
+<result column="update_time" property="updateTime"/>
+<result column="attempt_count" property="attemptCount"/>
+<result column="next_attempt_time" property="nextAttemptTime"/>
+<result column="claim_token" property="claimToken"/>
+</resultMap>
+<sql id="columns">`id`, `scene`, `author_id`, `text`, `images_json`, `payload`, `status`, `source`, `reason`, `resource_id`, `rule_version`, `content_hash`, `create_time`, `update_time`</sql>
+<insert id="insertAudit">INSERT INTO content_audit (<include refid="columns"/>) VALUES (#{row.id}, #{row.scene}, #{row.authorId}, #{row.text}, #{row.imagesJson}, #{row.payload}, #{row.status}, #{row.source}, #{row.reason}, #{row.resourceId}, #{row.ruleVersion}, #{row.contentHash}, #{row.createTime}, #{row.updateTime})</insert>
+<update id="updateAuditDecision">UPDATE content_audit SET status=#{status}, source='MANUAL', reason=#{reason}, resource_id=#{resourceId}, update_time=#{now} WHERE id=#{id} AND status='PENDING' AND #{status} IN ('APPROVED','REJECTED')</update>
+<select id="getAuditForUpdate" resultMap="audit">SELECT <include refid="columns"/> FROM content_audit WHERE id=#{id} FOR UPDATE</select>
+<select id="listAuditByAuthorAndStatus" resultMap="audit">SELECT <include refid="columns"/> FROM content_audit <where>scene IN ('POST','COMMENT','PROFILE') <if test="authorId != null">AND author_id=#{authorId}</if> <if test="status != null">AND status=#{status}</if></where> ORDER BY create_time DESC,id DESC LIMIT #{limit} OFFSET #{offset}</select>
+<select id="countAuditByAuthorAndStatus" resultType="long">SELECT count(*) FROM content_audit <where>scene IN ('POST','COMMENT','PROFILE') <if test="authorId != null">AND author_id=#{authorId}</if> <if test="status != null">AND status=#{status}</if></where></select>
+<select id="countRecentAuditByAuthor" resultType="long">SELECT count(*) FROM content_audit WHERE scene IN ('POST','COMMENT','PROFILE') AND author_id=#{authorId} AND create_time &gt;= #{since}</select>
+<select id="countRecentDuplicateAudit" resultType="long">SELECT count(*) FROM content_audit WHERE author_id=#{authorId} AND scene=#{scene} AND content_hash=#{hash} AND create_time &gt;= #{since}</select>
+<select id="getMediaPublicReference" resultType="boolean">
+SELECT EXISTS (SELECT 1 FROM media_object AS m WHERE m.media_code=#{mediaCode} AND (
+EXISTS (SELECT 1 FROM post_media AS pm JOIN post AS p ON p.id=pm.post_id WHERE pm.media_id=m.id AND p.is_deleted=0 AND NOT EXISTS (SELECT 1 FROM content_audit AS a WHERE a.scene='POST' AND a.resource_id=p.id AND a.status != 'APPROVED'))
+OR EXISTS (SELECT 1 FROM post_comment AS c JOIN post AS p ON p.id=c.post_id WHERE c.media_id=m.id AND c.is_deleted=0 AND p.is_deleted=0 AND NOT EXISTS (SELECT 1 FROM content_audit AS a WHERE a.scene='POST' AND a.resource_id=p.id AND a.status != 'APPROVED'))
+OR EXISTS (SELECT 1 FROM campus_user AS u WHERE u.avatar_media_id=m.id AND u.is_deleted=0)))
+</select>
+<select id="listOwnPostKeys" resultType="string">
+SELECT entry_key FROM (
+ SELECT CONCAT('post:',p.id) entry_key,p.create_time FROM post p
+ WHERE p.is_deleted=0 AND NOT EXISTS (SELECT 1 FROM content_audit AS a WHERE a.scene='POST' AND a.resource_id=p.id AND a.status != 'APPROVED') AND p.author_id=(SELECT id FROM campus_user WHERE user_code=#{author})
+ UNION ALL
+ SELECT CONCAT('audit:',a.id) entry_key,a.create_time FROM content_audit a
+ WHERE a.author_id=#{author} AND a.scene='POST' AND a.status != 'APPROVED'
+ AND (a.resource_id IS NULL OR EXISTS (SELECT 1 FROM post AS p WHERE p.id=a.resource_id AND p.is_deleted=0))
+) records ORDER BY create_time DESC,entry_key DESC LIMIT #{limit} OFFSET #{offset}
+</select>
+<select id="listAuditsByIds" resultMap="audit">SELECT <include refid="columns"/> FROM content_audit WHERE id IN
+<foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach></select>
+<select id="getPostPublicReference" resultType="boolean">
+SELECT NOT EXISTS (SELECT 1 FROM content_audit AS a WHERE a.scene='POST' AND a.resource_id=#{postId} AND a.status != 'APPROVED')
+</select>
+<select id="listDuePostAudits" resultType="string">
+SELECT id FROM content_audit WHERE scene IN ('POST','COMMENT','PROFILE') AND status='WAITING' AND next_attempt_time &lt;= #{now}
+ORDER BY next_attempt_time,id LIMIT #{limit}
+</select>
+<update id="updateAuditClaim">
+UPDATE content_audit SET status='PROCESSING',claim_token=#{token},attempt_count=attempt_count+1,
+next_attempt_time=#{deadline},update_time=#{now}
+WHERE id=#{id} AND scene IN ('POST','COMMENT','PROFILE') AND status='WAITING' AND next_attempt_time &lt;= #{now}
+</update>
+<update id="updateAuditProcessingResult">
+UPDATE content_audit SET status=#{status},source=#{source},reason=#{reason},claim_token=NULL,update_time=#{now}
+WHERE id=#{id} AND status='PROCESSING' AND claim_token=#{token} AND next_attempt_time &gt; #{now}
+AND #{status} IN ('PENDING','APPROVED','REJECTED')
+</update>
+<update id="updateAuditFailure">
+UPDATE content_audit SET status=CASE WHEN attempt_count &gt;= 3 THEN 'ERROR' ELSE 'WAITING' END,
+reason='审核执行异常',claim_token=NULL,next_attempt_time=#{retryAt},update_time=#{now}
+WHERE id=#{id} AND status='PROCESSING' AND claim_token=#{token}
+</update>
+<update id="updateExpiredAuditClaims">
+UPDATE content_audit SET status=CASE WHEN attempt_count &gt;= 3 THEN 'ERROR' ELSE 'WAITING' END,
+reason='审核处理超时',claim_token=NULL,next_attempt_time=#{now},update_time=#{now}
+WHERE scene IN ('POST','COMMENT','PROFILE') AND status='PROCESSING' AND next_attempt_time &lt;= #{now}
+ORDER BY next_attempt_time,id LIMIT #{limit}
+</update>
+</mapper>

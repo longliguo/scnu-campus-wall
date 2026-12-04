@@ -16,6 +16,38 @@ import static org.mockito.Mockito.mock;
 /** 仅测试显式导入，不参与正式应用扫描和打包。 */
 @TestConfiguration(proxyBeanMethods = false)
 public class MemoryAdapterTestConfiguration {
+ @Bean edu.scnu.campuswall.domain.audit.adapter.port.IAuditConfigurationPort auditConfiguration() {
+  return mock(edu.scnu.campuswall.domain.audit.adapter.port.IAuditConfigurationPort.class);
+ }
+
+    @Bean
+    edu.scnu.campuswall.domain.audit.adapter.port.ISemanticAuditPort semanticAudit() {
+        return (edu.scnu.campuswall.domain.audit.model.entity.AuditEntity audit) -> edu.scnu.campuswall.domain.audit.model.valobj.AuditResultVO.next();
+    }
+    @Bean
+    edu.scnu.campuswall.domain.audit.adapter.port.IContentSafetyPort contentSafety() {
+        return (edu.scnu.campuswall.domain.audit.model.entity.AuditEntity audit) -> edu.scnu.campuswall.domain.audit.model.valobj.AuditResultVO.next();
+    }
+
+    @Bean
+    MemoryAuditPolicyRepository auditPolicy() { return new MemoryAuditPolicyRepository(); }
+    @Bean
+    MutableAuditClock auditClock() { return new MutableAuditClock(); }
+    @Bean
+    @org.springframework.context.annotation.Primary
+    edu.scnu.campuswall.domain.audit.service.IAuditService testAuditService(MemoryAuditRepository audits, MemoryAuditPolicyRepository policy, MutableAuditClock clock) {
+        return edu.scnu.campuswall.test.TestAuditServices.create(audits, policy, clock);
+    }
+
+    @Bean
+    MemoryAuditRepository audits(LocalPostRepository posts, LocalInteractionRepository comments) {
+        MemoryAuditRepository repository = new MemoryAuditRepository((String id) -> posts.matching(null, "", null)
+                .anyMatch((edu.scnu.campuswall.domain.post.model.aggregate.PostAggregate post) -> post.images().contains(id))
+                || comments.moderationComments().stream().anyMatch((edu.scnu.campuswall.domain.post.model.entity.CommentEntity comment) ->
+                        comment.images().contains(id) && posts.find(comment.postId()).filter((edu.scnu.campuswall.domain.post.model.aggregate.PostAggregate post) -> !post.removed()).isPresent()));
+        posts.setVisibility(repository::isPublicPost);
+        return repository;
+    }
     @Bean
     edu.scnu.campuswall.infrastructure.adapter.repository.LocalCategoryRepository categories() {
         return new edu.scnu.campuswall.infrastructure.adapter.repository.LocalCategoryRepository();
@@ -60,11 +92,14 @@ public class MemoryAdapterTestConfiguration {
     edu.scnu.campuswall.domain.post.adapter.repository.IPostRemovalRepository postRemoval(LocalInteractionRepository comments) {
         edu.scnu.campuswall.domain.post.adapter.repository.IPostRemovalRepository repository =
                 mock(edu.scnu.campuswall.domain.post.adapter.repository.IPostRemovalRepository.class);
-        org.mockito.Mockito.when(repository.activeCategories()).thenReturn(java.util.List.of("used", "help", "life", "talk", "social", "group"));
         org.mockito.Mockito.doAnswer((org.mockito.invocation.InvocationOnMock invocation) -> {
             comments.removeModerationComment(invocation.getArgument(1, String.class));
             return null;
         }).when(repository).removeCommentTree(org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.anyString());
         return repository;
+    }
+    @Bean
+    edu.scnu.campuswall.domain.post.adapter.repository.IOwnPostRepository ownPosts(LocalPostRepository posts, MemoryAuditRepository audits) {
+        return new MemoryOwnPostRepository(posts, audits);
     }
 }

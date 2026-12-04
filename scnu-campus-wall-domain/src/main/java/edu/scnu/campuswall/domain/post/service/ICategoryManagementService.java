@@ -5,6 +5,6 @@ import java.util.List;
 
 public interface ICategoryManagementService {
     List<CategoryEntity> list(String admin);
-    void create(String admin, String code, String label, Integer sortOrder, Boolean enabled);
-    void update(String admin, String id, String label, Integer sortOrder, Boolean enabled);
+    void create(String admin, String code, String label, Integer sortOrder, Boolean publishable);
+    void update(String admin, String id, String label, Integer sortOrder, Boolean publishable);
 }

@@ -48,9 +48,12 @@ public final class MediaHttpMapper {
                 ImageReader reader = readers.next();
                 try {
                     reader.setInput(input, true, true);
-                    return new MediaUploadCommandEntity(bytes,
+                    MediaUploadCommandEntity command = new MediaUploadCommandEntity(bytes,
                             "image/" + reader.getFormatName().toLowerCase(Locale.ROOT),
                             reader.getWidth(0), reader.getHeight(0));
+                    command.validate();
+                    reader.read(0);
+                    return command;
                 } finally {
                     reader.dispose();
                 }

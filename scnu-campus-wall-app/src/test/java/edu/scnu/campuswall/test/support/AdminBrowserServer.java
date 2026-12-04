@@ -5,7 +5,7 @@ import edu.scnu.campuswall.domain.admin.model.entity.AdminAccountEntity;
 import edu.scnu.campuswall.domain.post.model.aggregate.PostAggregate;
 import edu.scnu.campuswall.domain.post.model.entity.CommentEntity;
 import edu.scnu.campuswall.domain.post.model.entity.ReportCommandEntity;
-import edu.scnu.campuswall.domain.post.model.valobj.CategoryEnumVO;
+import edu.scnu.campuswall.domain.post.model.valobj.CategoryVO;
 import edu.scnu.campuswall.infrastructure.adapter.repository.LocalPostRepository;
 import edu.scnu.campuswall.infrastructure.adapter.repository.LocalInteractionRepository;
 import edu.scnu.campuswall.infrastructure.adapter.repository.LocalReportRepository;
@@ -36,7 +36,7 @@ public final class AdminBrowserServer {
         Instant now = Instant.now();
         for (int index = 0; index < 45; index++) {
             String id = UUID.randomUUID().toString();
-            posts.insert(new PostAggregate(id, "student-a", CategoryEnumVO.LIFE,
+            posts.insert(new PostAggregate(id, "student-a", new CategoryVO("life", "分享生活", true),
                     index == 0 ? "<img src=x onerror=\"window.__adminXss=true\">" : "浏览器验证帖子 " + index,
                     List.of(), "", "", false, 0, now.minusSeconds(index), 0, false));
             if (index == 1) reportPost = id;

@@ -17,7 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 final class ApiClient implements AutoCloseable {
     private final ServletWebServerApplicationContext context;
     private final HttpClient client = HttpClient.newHttpClient();
-    private final ObjectMapper json = new ObjectMapper();
+    private final ObjectMapper json = new ObjectMapper().findAndRegisterModules();
 
     ApiClient(boolean dev) {
         context = (ServletWebServerApplicationContext) new SpringApplicationBuilder(dev ? MemoryTestApplication.class : Application.class)
@@ -40,6 +40,52 @@ final class ApiClient implements AutoCloseable {
         HttpResponse<String> response = client.send(request.build(), HttpResponse.BodyHandlers.ofString());
         assertEquals(status, response.statusCode(), response.body());
         return response.body().isBlank() ? json.nullNode() : json.readTree(response.body());
+    }
+
+    /** 旧社区流程用明确的审核通过前置步骤构造已公开内容；审核行为测试使用原始 call。 */
+    JsonNode approvedCall(String method, String path, String token, String body, int status) throws Exception {
+        context.getBean(edu.scnu.campuswall.test.support.MutableAuditClock.class).advanceSeconds(61);
+        JsonNode receipt = call(method, path, token, body, status);
+        if (!receipt.has("status") || !receipt.has("resourceId")) return receipt;
+        String id = receipt.path("id").asText();
+        if ("WAITING".equals(receipt.path("status").asText())) processAudits();
+        edu.scnu.campuswall.domain.admin.adapter.repository.IAdminAccountRepository accounts =
+                context.getBean(edu.scnu.campuswall.domain.admin.adapter.repository.IAdminAccountRepository.class);
+        org.mockito.Mockito.when(accounts.findById("audit-test-admin")).thenReturn(java.util.Optional.of(
+                new edu.scnu.campuswall.domain.admin.model.entity.AdminAccountEntity("audit-test-admin", "reviewer", "unused")));
+        if ("PENDING".equals(context.getBean(edu.scnu.campuswall.domain.audit.service.IAuditService.class).lock(id).status()))
+            context.getBean(edu.scnu.campuswall.cases.audit.IContentAuditCase.class).review("audit-test-admin", id, true, "测试确认通过");
+        edu.scnu.campuswall.domain.audit.model.entity.AuditEntity audit = context.getBean(edu.scnu.campuswall.domain.audit.service.IAuditService.class).lock(id);
+        String user = audit.authorId();
+        if (path.equals("/me")) return call("GET", "/me", token, null, 200);
+        if (path.equals("/posts")) {
+            edu.scnu.campuswall.domain.post.model.aggregate.PostAggregate post = context.getBean(edu.scnu.campuswall.domain.post.service.IPostService.class).get(audit.resourceId());
+            return json.valueToTree(context.getBean(edu.scnu.campuswall.trigger.http.user.mapper.PostResponseMapper.class)
+                    .dto(context.getBean(edu.scnu.campuswall.cases.community.IPostViewCase.class).detail(post, user, true)));
+        }
+        String postId = path.split("/")[2];
+        return json.valueToTree(edu.scnu.campuswall.trigger.http.user.mapper.CommunityResponseMapper.comment(
+                context.getBean(edu.scnu.campuswall.cases.community.ICommunityViewCase.class).comment(
+                        context.getBean(edu.scnu.campuswall.domain.post.service.IInteractionService.class).requireComment(postId, audit.resourceId()), user)));
+    }
+
+    void rejectAudit(String id, String reason) {
+        processAudits();
+        edu.scnu.campuswall.domain.admin.adapter.repository.IAdminAccountRepository accounts =
+                context.getBean(edu.scnu.campuswall.domain.admin.adapter.repository.IAdminAccountRepository.class);
+        org.mockito.Mockito.when(accounts.findById("audit-test-admin")).thenReturn(java.util.Optional.of(
+                new edu.scnu.campuswall.domain.admin.model.entity.AdminAccountEntity("audit-test-admin", "reviewer", "unused")));
+        context.getBean(edu.scnu.campuswall.cases.audit.IContentAuditCase.class).review("audit-test-admin", id, false, reason);
+    }
+
+    void elapseSeconds(long seconds) { context.getBean(edu.scnu.campuswall.test.support.MutableAuditClock.class).advanceSeconds(seconds); }
+
+    void processAudits() {
+        new edu.scnu.campuswall.domain.audit.service.impl.PostAuditProcessingServiceImpl(
+                context.getBean(edu.scnu.campuswall.domain.audit.adapter.repository.IAuditProcessingRepository.class),
+                context.getBean(edu.scnu.campuswall.domain.audit.adapter.repository.IAuditRepository.class),
+                context.getBean(edu.scnu.campuswall.domain.audit.service.IAuditService.class),
+                context.getBean(edu.scnu.campuswall.test.support.MutableAuditClock.class)).processPendingPosts();
     }
 
     String login(String account) throws Exception {

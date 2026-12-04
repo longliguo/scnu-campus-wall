@@ -63,7 +63,7 @@ class MapperXmlTest {
     @Test
     void allMapperXmlFilesParse() throws Exception {
         Configuration configuration = new Configuration();
-        for (String name : java.util.List.of("Profile", "UserSession", "Post", "Media", "Interaction", "Report", "Feedback", "Category", "Notification", "Task", "PostSearchDocument")) {
+        for (String name : java.util.List.of("Profile", "UserSession", "Post", "Media", "Interaction", "Report", "Feedback", "Category", "Notification", "Task", "PostSearchDocument", "Audit", "AuditPolicy")) {
             String resource = "mybatis/mapper/" + name + "Mapper.xml";
             try (InputStream input = getClass().getClassLoader().getResourceAsStream(resource)) {
                 org.junit.jupiter.api.Assertions.assertNotNull(input, resource);

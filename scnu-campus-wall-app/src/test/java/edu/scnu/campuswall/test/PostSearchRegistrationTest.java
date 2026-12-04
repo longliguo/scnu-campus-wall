@@ -45,6 +45,8 @@ class PostSearchRegistrationTest {
         edu.scnu.campuswall.infrastructure.dao.po.PostCategoryPO category = new edu.scnu.campuswall.infrastructure.dao.po.PostCategoryPO();
         category.setId("category-id");
         category.setCode("life");
+        category.setLabel("分享生活");
+        category.setPublishable(true);
         when(posts.listCategoriesByIds(List.of("category-id"))).thenReturn(List.of(category));
         when(posts.getPostById(eq("p1"), anyBoolean())).thenReturn(row);
         when(posts.listPostMediaByPostIds(List.of("p1"))).thenReturn(List.of());

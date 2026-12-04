@@ -47,6 +47,7 @@ class PoAssemblyRepositoryTest {
         assertEquals(List.of("p1", "p2"), page.items().stream().map(PostAggregate::id).toList());
         assertEquals("author-code", page.items().get(0).authorId());
         assertEquals("life", page.items().get(0).category().code());
+        assertEquals("数据库中的分类新名称", page.items().get(0).category().label());
         assertEquals(List.of("media-code"), page.items().get(0).images());
         assertTrue(page.hasMore());
         assertEquals("f2", page.nextCursor().id());
@@ -235,6 +236,8 @@ class PoAssemblyRepositoryTest {
         PostCategoryPO row = new PostCategoryPO();
         row.setId("category-id");
         row.setCode("life");
+        row.setLabel("数据库中的分类新名称");
+        row.setPublishable(true);
         return row;
     }
 

@@ -86,7 +86,7 @@ class TriggerBoundaryTest {
         assertNotNull(new GlobalHttpExceptionHandler().unexpected(error).getBody());
     }
     @Test void contactRequiresAuthenticatedDetail() throws Exception {
-        PostAggregate post = PostAggregate.publish("a", "life", "正文", List.of(), "qq", "12345");
+        PostAggregate post = PostAggregate.publish("a", new edu.scnu.campuswall.domain.post.model.valobj.CategoryVO("life", "分享生活", true), "正文", List.of(), "qq", "12345");
         assertEquals("", post.visibleContactAccount(null, true));
         assertEquals("", post.visibleContactAccount("a", false));
         assertEquals("12345", post.visibleContactAccount("a", true));

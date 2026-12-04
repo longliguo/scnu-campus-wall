@@ -9,6 +9,8 @@ mybatis:
 logging:
   level:
     edu.scnu.campuswall.infrastructure.dao: DEBUG
+    # 每三秒轮询待处理任务，空轮询不输出 SQL。
+    edu.scnu.campuswall.infrastructure.dao.ITaskDao.listPendingTasks: WARN
 spring:
   config:
     import: "optional:file:./.env[.properties]"

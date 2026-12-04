@@ -16,7 +16,7 @@ public class MysqlCategoryRepository implements ICategoryRepository {
     @Override
     public List<CategoryEntity> listCategories() {
         return categories.listCategories().stream().map((PostCategoryPO row) ->
-                new CategoryEntity(row.getId(), row.getCode(), row.getLabel(), row.getSortOrder(), row.getEnabled())).toList();
+                new CategoryEntity(row.getId(), row.getCode(), row.getLabel(), row.getSortOrder(), row.getPublishable())).toList();
     }
 
     @Override
@@ -26,7 +26,7 @@ public class MysqlCategoryRepository implements ICategoryRepository {
         row.setCode(category.code());
         row.setLabel(category.label());
         row.setSortOrder(category.sortOrder());
-        row.setEnabled(category.enabled());
+        row.setPublishable(category.publishable());
         try {
             return categories.insertCategory(row) == 1;
         } catch (DuplicateKeyException error) {
@@ -35,7 +35,7 @@ public class MysqlCategoryRepository implements ICategoryRepository {
     }
 
     @Override
-    public boolean updateCategory(String id, String label, int sortOrder, boolean enabled) {
-        return categories.updateCategory(id, label, sortOrder, enabled) == 1;
+    public boolean updateCategory(String id, String label, int sortOrder, boolean publishable) {
+        return categories.updateCategory(id, label, sortOrder, publishable) == 1;
     }
 }

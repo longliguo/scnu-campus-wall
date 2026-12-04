@@ -34,7 +34,7 @@ async function select(key: string) {
   show.value = true
   if (categories.value.length) return
   loading.value = true
-  try { categories.value = await api.categories() }
+  try { categories.value = (await api.categories()).filter(item => item.publishable) }
   catch (error) { show.value = false; showError(error) }
   finally { loading.value = false }
 }

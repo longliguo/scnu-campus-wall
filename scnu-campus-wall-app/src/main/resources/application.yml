@@ -15,6 +15,7 @@ server:
 
 logging:
   level:
+    edu.scnu.campuswall.infrastructure.dao.IAuditDao: "OFF"
     edu.scnu.campuswall.infrastructure.dao.IAdminAccountDao: "OFF"
     edu.scnu.campuswall.infrastructure.dao.IProfileDao.listUsersForModeration: "OFF"
     edu.scnu.campuswall.infrastructure.dao.IProfileDao.listUsersForModerationPage: "OFF"
@@ -28,3 +29,15 @@ logging:
     edu.scnu.campuswall.infrastructure.dao.IReportDao.listReportsForModeration: "OFF"
     edu.scnu.campuswall.infrastructure.dao.IReportDao.updateReportProcessed: "OFF"
     edu.scnu.campuswall.infrastructure.dao.IFeedbackDao: "OFF"
+
+# 第三方审核未配置或调用失败时转人工，不自动通过。
+campus:
+  audit:
+    qwen:
+      endpoint: ${QWEN_AUDIT_ENDPOINT:https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions}
+      api-key: ${QWEN_AUDIT_API_KEY:}
+      model: ${QWEN_AUDIT_MODEL:}
+    aliyun:
+      access-key-id: ${ALIYUN_AUDIT_ACCESS_KEY_ID:}
+      access-key-secret: ${ALIYUN_AUDIT_ACCESS_KEY_SECRET:}
+      region: ${ALIYUN_AUDIT_REGION:cn-shanghai}

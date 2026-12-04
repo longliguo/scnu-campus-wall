@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { chooseImages as chooseValidatedImages } from '../../api/image-selection'
 import { computed, ref, shallowRef } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
 import { api } from '../../api/community'
@@ -25,7 +26,7 @@ const draftType = shallowRef('qq')
 const draftAccount = shallowRef('')
 
 async function loadCategories() {
-  try { categories.value = await api.categories() }
+  try { categories.value = (await api.categories()).filter(item => item.publishable) }
   catch (error) { showError(error) }
 }
 
@@ -63,7 +64,7 @@ function saveContact() {
 }
 
 function chooseImages() {
-  uni.chooseImage({
+  chooseValidatedImages({
     count: 9 - images.value.length,
     sizeType: ['compressed'],
     success(result) {
@@ -102,9 +103,11 @@ async function publish() {
       category: category.value, content: content.value, images: images.value.map(item => item.url),
       contactType: contactType.value, contactAccount: contactAccount.value,
     })
+    if (post.status === 'REJECTED') { uni.showToast({ title: post.reason || '内容未通过审核', icon: 'none' }); return }
+    if (post.status !== 'APPROVED') { uni.showToast({ title: '已提交，等待审核', icon: 'none' }); uni.redirectTo({ url: '/pages/activity/index?kind=posts' }); return }
     uni.setStorageSync('campus-wall-category', category.value)
     uni.setStorageSync('campus-wall-feed-dirty', true)
-    uni.redirectTo({ url: `/pages/post/index?id=${post.id}` })
+    uni.redirectTo({ url: `/pages/post/index?id=${post.resourceId}` })
   } catch (error) { showError(error) }
   finally { saving.value = false }
 }

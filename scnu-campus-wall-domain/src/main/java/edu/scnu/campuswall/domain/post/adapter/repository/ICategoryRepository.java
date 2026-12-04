@@ -6,5 +6,5 @@ import java.util.List;
 public interface ICategoryRepository {
     List<CategoryEntity> listCategories();
     boolean insertCategory(CategoryEntity category);
-    boolean updateCategory(String id, String label, int sortOrder, boolean enabled);
+    boolean updateCategory(String id, String label, int sortOrder, boolean publishable);
 }

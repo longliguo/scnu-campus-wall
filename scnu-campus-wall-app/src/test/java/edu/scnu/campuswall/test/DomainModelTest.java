@@ -4,7 +4,7 @@ import edu.scnu.campuswall.types.exception.BusinessException;
 import edu.scnu.campuswall.types.paging.PageVO;
 import edu.scnu.campuswall.domain.post.model.aggregate.PostAggregate;
 import edu.scnu.campuswall.domain.post.model.entity.CommentEntity;
-import edu.scnu.campuswall.domain.post.model.valobj.CategoryEnumVO;
+import edu.scnu.campuswall.domain.post.model.valobj.CategoryVO;
 import edu.scnu.campuswall.domain.post.model.valobj.CommentThreadVO;
 import edu.scnu.campuswall.domain.profile.model.entity.ProfileEntity;
 import org.junit.jupiter.api.Test;
@@ -19,21 +19,21 @@ class DomainModelTest {
     @Test
     void publicationFactoryChecksPostRulesAndCopiesImages() {
         ArrayList<String> images = new ArrayList<String>(List.of("media"));
-        PostAggregate post = PostAggregate.publish("user", "life", "  正文  ", images, " qq ", " 12345 ");
+        PostAggregate post = PostAggregate.publish("user", new edu.scnu.campuswall.domain.post.model.valobj.CategoryVO("life", "分享生活", true), "  正文  ", images, " qq ", " 12345 ");
         images.clear();
         assertEquals("正文", post.content());
         assertEquals("qq", post.contactType());
         assertEquals("12345", post.contactAccount());
         assertEquals(List.of("media"), post.images());
         assertEquals(4, java.util.UUID.fromString(post.id()).version());
-        assertThrows(BusinessException.class, () -> PostAggregate.publish("user", "life", " ", null, null, null));
-        assertThrows(BusinessException.class, () -> PostAggregate.publish("user", "life", "字".repeat(2001), null, null, null));
-        assertThrows(BusinessException.class, () -> PostAggregate.publish("user", "feature", "正文", null, null, null));
-        assertThrows(BusinessException.class, () -> PostAggregate.publish("user", "life", "正文", java.util.Collections.nCopies(10, "media"), null, null));
-        assertThrows(BusinessException.class, () -> PostAggregate.publish("user", "life", "正文", null, "qq", "123"));
-        assertThrows(BusinessException.class, () -> PostAggregate.publish("user", "life", "正文", null, "", "12345"));
-        assertThrows(BusinessException.class, () -> PostAggregate.publish("user", "life", "正文", null, "other", "12345"));
-        assertEquals(2000, PostAggregate.publish("user", "life", "字".repeat(2000), null, null, null).content().length());
+        assertThrows(BusinessException.class, () -> PostAggregate.publish("user", new edu.scnu.campuswall.domain.post.model.valobj.CategoryVO("life", "分享生活", true), " ", null, null, null));
+        assertThrows(BusinessException.class, () -> PostAggregate.publish("user", new edu.scnu.campuswall.domain.post.model.valobj.CategoryVO("life", "分享生活", true), "字".repeat(2001), null, null, null));
+        assertThrows(BusinessException.class, () -> PostAggregate.publish("user", new CategoryVO("feature", "校花校草", false), "正文", null, null, null));
+        assertThrows(BusinessException.class, () -> PostAggregate.publish("user", new edu.scnu.campuswall.domain.post.model.valobj.CategoryVO("life", "分享生活", true), "正文", java.util.Collections.nCopies(10, "media"), null, null));
+        assertThrows(BusinessException.class, () -> PostAggregate.publish("user", new edu.scnu.campuswall.domain.post.model.valobj.CategoryVO("life", "分享生活", true), "正文", null, "qq", "123"));
+        assertThrows(BusinessException.class, () -> PostAggregate.publish("user", new edu.scnu.campuswall.domain.post.model.valobj.CategoryVO("life", "分享生活", true), "正文", null, "", "12345"));
+        assertThrows(BusinessException.class, () -> PostAggregate.publish("user", new edu.scnu.campuswall.domain.post.model.valobj.CategoryVO("life", "分享生活", true), "正文", null, "other", "12345"));
+        assertEquals(2000, PostAggregate.publish("user", new edu.scnu.campuswall.domain.post.model.valobj.CategoryVO("life", "分享生活", true), "字".repeat(2000), null, null, null).content().length());
     }
 
     @Test
@@ -109,12 +109,12 @@ class DomainModelTest {
     @Test
     void restoringHistoricalPostDoesNotApplyNewPublicationEligibility() {
         PostAggregate history = restoredPost();
-        assertEquals(CategoryEnumVO.FEATURE, history.category());
+        assertEquals(new CategoryVO("feature", "校花校草", false), history.category());
         assertEquals("", history.content());
     }
 
     private static PostAggregate restoredPost() {
-        return new PostAggregate("post", "user", CategoryEnumVO.FEATURE, "", List.of(),
+        return new PostAggregate("post", "user", new CategoryVO("feature", "校花校草", false), "", List.of(),
                 "", "", false, 0, Instant.EPOCH, 0, false);
     }
 
@@ -122,7 +122,7 @@ class DomainModelTest {
     void rejectsMissingMediaIdentifiersAsBusinessErrors() {
         List<String> invalid = java.util.Arrays.asList((String) null);
         assertThrows(edu.scnu.campuswall.types.exception.BusinessException.class,
-                () -> PostAggregate.publish("user", "life", "正文", invalid, "", ""));
+                () -> PostAggregate.publish("user", new edu.scnu.campuswall.domain.post.model.valobj.CategoryVO("life", "分享生活", true), "正文", invalid, "", ""));
         assertThrows(edu.scnu.campuswall.types.exception.BusinessException.class,
                 () -> CommentEntity.create("post", "user", null, null, "正文", invalid));
         assertThrows(edu.scnu.campuswall.types.exception.BusinessException.class,

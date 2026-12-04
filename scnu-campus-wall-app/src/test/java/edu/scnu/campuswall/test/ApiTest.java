@@ -1,13 +1,13 @@
 package edu.scnu.campuswall.test;
 
-import edu.scnu.campuswall.api.dto.PostDTO.PostCategoryResponseDTO;
+import edu.scnu.campuswall.api.dto.user.PostDTO.PostCategoryResponseDTO;
 import edu.scnu.campuswall.Application;
 import edu.scnu.campuswall.test.support.MemoryTestApplication;
 import edu.scnu.campuswall.domain.post.service.IPostQueryService;
 import edu.scnu.campuswall.domain.post.service.impl.PostQueryServiceImpl;
-import edu.scnu.campuswall.trigger.http.InteractionController;
-import edu.scnu.campuswall.trigger.http.PostController;
-import edu.scnu.campuswall.trigger.http.ProfileController;
+import edu.scnu.campuswall.trigger.http.user.InteractionController;
+import edu.scnu.campuswall.trigger.http.user.PostController;
+import edu.scnu.campuswall.trigger.http.user.ProfileController;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.boot.WebApplicationType;
@@ -68,7 +68,7 @@ class ApiTest {
             PostCategoryResponseDTO[] categories = RestClient.create().get()
                     .uri("http://127.0.0.1:" + port + "/api/v1/categories")
                     .retrieve().body(PostCategoryResponseDTO[].class);
-            assertEquals(6, categories.length);
+            assertEquals(7, categories.length);
         }
     }
 }

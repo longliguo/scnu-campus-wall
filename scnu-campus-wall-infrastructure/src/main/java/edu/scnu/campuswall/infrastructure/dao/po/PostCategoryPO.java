@@ -13,7 +13,6 @@ public class PostCategoryPO {
     private String label;
     private Integer sortOrder;
     private Boolean publishable;
-    private Boolean enabled;
     private Boolean deleted;
     private Instant createTime;
     private Instant updateTime;

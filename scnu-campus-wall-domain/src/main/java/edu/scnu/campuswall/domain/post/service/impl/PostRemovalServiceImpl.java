@@ -40,6 +40,4 @@ public class PostRemovalServiceImpl implements IPostRemovalService {
         repository.removeCategory(code);
     }
 
-    @Override
-    public List<String> activeCategories() { return repository.activeCategories(); }
 }
