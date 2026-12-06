@@ -21,7 +21,7 @@ import static org.mockito.Mockito.when;
 /** 仅测试类路径可运行；浏览器验证不访问真实数据库或真实用户数据。 */
 public final class AdminBrowserServer {
     private AdminBrowserServer() {}
-    public static void main(String[] args) {
+    public static void main(String[] args) throws Exception {
         String password = System.getenv("ADMIN_TEST_PASSWORD");
         if (password == null || password.isBlank()) throw new IllegalStateException("请通过环境变量设置测试密码");
         ConfigurableApplicationContext context = new SpringApplicationBuilder(MemoryTestApplication.class)
@@ -50,5 +50,15 @@ public final class AdminBrowserServer {
                     .insertFeedback("student-a", "浏览器反馈 " + index);
         }
         System.out.println("管理端浏览器测试服务已就绪（仅虚构数据）");
+        if ("true".equals(System.getenv("ADMIN_RUN_BROWSER_SUITE"))) {
+            try {
+                int port = ((org.springframework.boot.web.servlet.context.ServletWebServerApplicationContext) context)
+                        .getWebServer().getPort();
+                AdminBrowserRunner.run(port, "operator", password,
+                        List.of("test/admin.browser.mjs", "test/audit.browser.mjs", "test/lists.browser.mjs"));
+            } finally {
+                context.close();
+            }
+        }
     }
 }

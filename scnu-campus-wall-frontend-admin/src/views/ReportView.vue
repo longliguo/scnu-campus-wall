@@ -28,7 +28,7 @@ async function process(result: string, reason: string) {
 
     <div class="panel"><el-table :data="items" row-key="id" empty-text="暂无内容">
       <el-table-column label="举报内容" min-width="320"><template #default="{ row: item }"><strong>{{ item.type }}</strong><p class="excerpt">{{ item.reason }}</p></template></el-table-column>
-      <el-table-column prop="reporterId" label="举报用户" min-width="140" />
+      <el-table-column prop="reporterId" label="举报用户" min-width="140" show-overflow-tooltip />
       <el-table-column label="时间" min-width="180"><template #default="{ row: item }"><span class="time-cell">{{ date(item.createdAt) }}</span></template></el-table-column>
       <el-table-column label="状态" width="110"><template #default="{ row: item }"><el-tag :type="item.status === 'pending' ? 'warning' : item.status === 'accepted' ? 'success' : 'info'" effect="light">{{ item.status === 'pending' ? '待处理' : item.status === 'accepted' ? '成立' : '驳回' }}</el-tag></template></el-table-column>
       <el-table-column label="操作" width="100"><template #default="{ row: item }"><el-button link type="primary" @click="open(item as ReportItem)">{{ item.status === 'pending' ? '处理' : '详情' }}</el-button></template></el-table-column>

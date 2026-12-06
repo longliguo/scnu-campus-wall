@@ -51,7 +51,7 @@ class ElasticsearchPostClientTest {
         try (Fixture fixture = new Fixture(200, 401, "{}", new AtomicReference<>(), calls)) {
             List<PostSearchBulkResponseDTO> results = fixture.gateway.bulk(List.of(request(1L)));
             assertFalse(results.get(0).success());
-            assertEquals("ES 认证失败", results.get(0).errorReason());
+            assertEquals("ES 认证失败", results.get(0).errorReason(), "requests=" + calls.get() + ", errors=" + fixture.trace);
             assertEquals(1, calls.get());
         }
     }
@@ -90,7 +90,7 @@ class ElasticsearchPostClientTest {
         try (Fixture fixture = new Fixture(404, 200, "", new AtomicReference<>(), calls, 503, "")) {
             PostSearchBulkResponseDTO result = fixture.gateway.bulk(List.of(request(1L))).get(0);
             assertFalse(result.success());
-            assertEquals("ES 请求失败（HTTP 503）", result.errorReason());
+            assertEquals("ES 请求失败（HTTP 503）", result.errorReason(), "creations=" + fixture.creations.get() + ", errors=" + fixture.trace);
             assertEquals(1, fixture.creations.get());
             assertEquals(0, calls.get());
         }
@@ -129,6 +129,9 @@ class ElasticsearchPostClientTest {
         private final ElasticsearchPostClient gateway;
         private final AtomicInteger creations = new AtomicInteger();
         private final AtomicReference<String> indexDefinition = new AtomicReference<>();
+        private final java.util.Queue<String> trace = new java.util.concurrent.ConcurrentLinkedQueue<String>();
+        private final AtomicInteger receivedRequests = new AtomicInteger();
+        private final java.util.concurrent.Semaphore handledRequests = new java.util.concurrent.Semaphore(0);
 
         Fixture(int headStatus, int status, String response, AtomicReference<String> body,
                 AtomicInteger calls) throws IOException {
@@ -139,7 +142,10 @@ class ElasticsearchPostClientTest {
                 AtomicInteger calls, int createStatus, String createResponse) throws IOException {
             server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
             server.createContext("/", (HttpExchange exchange) -> {
+                receivedRequests.incrementAndGet();
                 try {
+                    // 此替身不验证连接复用；显式关闭，避免HEAD后自动结束的交换被客户端继续复用。
+                    exchange.getResponseHeaders().set("Connection", "close");
                     if ("HEAD".equals(exchange.getRequestMethod())) {
                         exchange.sendResponseHeaders(headStatus, -1);
                         return;
@@ -155,21 +161,36 @@ class ElasticsearchPostClientTest {
                     }
                     byte[] bytes = (creating ? createResponse : response).getBytes(StandardCharsets.UTF_8);
                     exchange.sendResponseHeaders(creating ? createStatus : status, bytes.length == 0 ? -1 : bytes.length);
-                    try (OutputStream output = exchange.getResponseBody()) {
-                        output.write(bytes);
+                    // -1 响应会自动关闭交换，空响应不能再写入已关闭的流。
+                    if (bytes.length > 0) {
+                        try (OutputStream output = exchange.getResponseBody()) {
+                            output.write(bytes);
+                        }
                     }
+                } catch (IOException failure) {
+                    trace.add(failure.getClass().getSimpleName() + ": " + failure.getMessage());
+                    throw failure;
                 } finally {
                     exchange.close();
+                    handledRequests.release();
                 }
             });
             server.start();
-            gateway = new ElasticsearchPostClient(java.net.http.HttpClient.newHttpClient(), URI.create("http://127.0.0.1:" + server.getAddress().getPort()),
+            // JDK HttpServer 只提供 HTTP/1.1，测试客户端无需尝试 h2c 升级。
+            gateway = new ElasticsearchPostClient(java.net.http.HttpClient.newBuilder()
+                    .version(java.net.http.HttpClient.Version.HTTP_1_1).build(), URI.create("http://127.0.0.1:" + server.getAddress().getPort()),
                     "fixture", UUID.randomUUID().toString(), "campus-posts");
         }
 
         @Override
-        public void close() {
-            server.stop(0);
+        public void close() throws InterruptedException {
+            try {
+                assertTrue(handledRequests.tryAcquire(receivedRequests.get(), 2, java.util.concurrent.TimeUnit.SECONDS),
+                        "测试服务须处理完请求再关闭");
+                assertTrue(trace.isEmpty(), "测试服务异常：" + trace);
+            } finally {
+                server.stop(0);
+            }
         }
     }
 }

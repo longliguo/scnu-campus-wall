@@ -68,6 +68,20 @@ class AdminAccessApiTest {
             assertEquals(403, client.send(HttpRequest.newBuilder(URI.create(root + "/audits/settings"))
                     .header("Content-Type", "application/json").PUT(HttpRequest.BodyPublishers.ofString("{\"aliyunEnabled\":false,\"bailianEnabled\":true}")).build(),
                     HttpResponse.BodyHandlers.ofString()).statusCode());
+            for (String route : java.util.List.of("POST /login", "POST /logout", "POST /audits/missing/decision",
+                    "DELETE /posts/missing", "DELETE /posts/missing/comments/missing", "PUT /users/missing/ban",
+                    "POST /categories", "PUT /categories/missing", "PUT /reports/missing", "PUT /feedback/missing",
+                    "PUT /audits/settings")) {
+                String[] operation = route.split(" ", 2);
+                for (String token : java.util.List.of("", "forged-token", csrf.path("token").asText())) {
+                    HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(root + operation[1]))
+                            .header("Content-Type", "application/json")
+                            .method(operation[0], HttpRequest.BodyPublishers.ofString("{}"));
+                    if (!token.isEmpty()) request.header(csrf.path("headerName").asText(), token);
+                    assertEquals(403, client.send(request.build(), HttpResponse.BodyHandlers.ofString()).statusCode(),
+                            "管理写接口缺失、伪造或登录前CSRF均须拒绝：" + route);
+                }
+            }
             csrf = json.readTree(client.send(HttpRequest.newBuilder(URI.create(root + "/csrf")).GET().build(),
                     HttpResponse.BodyHandlers.ofString()).body());
             assertEquals(200, client.send(HttpRequest.newBuilder(URI.create(root + "/audits/settings"))
@@ -96,9 +110,11 @@ class AdminAccessApiTest {
             JsonNode csrf = new ObjectMapper().readTree(client.send(HttpRequest.newBuilder(URI.create(root + "/csrf")).GET().build(), HttpResponse.BodyHandlers.ofString()).body());
             for (int attempt = 0; attempt < 6; attempt++) {
                 HttpResponse<String> result = client.send(HttpRequest.newBuilder(URI.create(root + "/login"))
+                        .header("X-Forwarded-For", "203.0.113." + (attempt + 1))
+                        .header("Forwarded", "for=203.0.113." + (attempt + 1))
                         .header(csrf.path("headerName").asText(), csrf.path("token").asText())
                         .header("Content-Type", "application/x-www-form-urlencoded")
-                        .POST(HttpRequest.BodyPublishers.ofString("username=unknown&password=incorrect")).build(), HttpResponse.BodyHandlers.ofString());
+                        .POST(HttpRequest.BodyPublishers.ofString("username=unknown-" + attempt + "&password=incorrect")).build(), HttpResponse.BodyHandlers.ofString());
                 assertEquals(attempt < 5 ? 401 : 429, result.statusCode());
             }
         }

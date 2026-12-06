@@ -1,13 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="edu.scnu.campuswall.infrastructure.dao.IAuditPolicyDao">
-<resultMap id="settings" type="edu.scnu.campuswall.infrastructure.dao.po.AuditSettingsPO">
-<id column="id" property="id"/><result column="is_aliyun_enabled" property="aliyunEnabled"/>
-<result column="is_bailian_enabled" property="bailianEnabled"/>
-<result column="create_time" property="createTime"/><result column="update_time" property="updateTime"/>
-</resultMap>
-<select id="getAuditSettings" resultMap="settings">SELECT id,is_aliyun_enabled,is_bailian_enabled,create_time,update_time FROM audit_settings WHERE id=1</select>
-<update id="updateAuditSettings">UPDATE audit_settings SET is_aliyun_enabled=#{aliyunEnabled},is_bailian_enabled=#{bailianEnabled},update_time=CURRENT_TIMESTAMP WHERE id=1</update>
 <resultMap id="phrase" type="edu.scnu.campuswall.infrastructure.dao.po.AuditPhrasePO">
 <result column="id" property="id"/>
 <result column="phrase" property="phrase"/>

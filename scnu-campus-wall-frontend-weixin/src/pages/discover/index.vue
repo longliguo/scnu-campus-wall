@@ -34,6 +34,10 @@ async function loadHot() {
 
 function search(value = query.value) {
   const keyword = value.trim()
+  if (keyword.length > 60) {
+    uni.showToast({ title: '搜索条件最多 60 个字符', icon: 'none' })
+    return
+  }
   if (keyword && Array.from(keyword).length < 2) {
     uni.showToast({ title: '请输入至少 2 个字符', icon: 'none' })
     return

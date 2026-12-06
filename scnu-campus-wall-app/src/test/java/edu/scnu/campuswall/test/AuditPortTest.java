@@ -17,7 +17,7 @@ import static org.mockito.Mockito.*;
 
 class AuditPortTest {
     @Test
-    void safetyChecksAllImagesAndDoesNotTreatPassAsApproval() {
+    void safetyApprovesOnlyAfterAllImagesPass() {
         AliyunContentSafetyClient client = mock(AliyunContentSafetyClient.class);
         IMediaService media = mock(IMediaService.class);
         byte[] first = new byte[16];
@@ -34,7 +34,7 @@ class AuditPortTest {
         verify(client).checkImage(first);
         verify(client).checkImage(second);
         when(client.checkImage(second)).thenReturn(new AliyunModerationResultDTO("Pass", List.of()));
-        assertEquals(AuditDecisionEnumVO.CONTINUE, port.check(audit("[\"first\",\"second\"]")).decision());
+        assertEquals(AuditDecisionEnumVO.APPROVED, port.check(audit("[\"first\",\"second\"]")).decision());
     }
 
     @Test
@@ -48,23 +48,47 @@ class AuditPortTest {
     }
 
     @Test
-    void semanticFailureIsManualAndPassOnlyContinues() {
+    void semanticFailureIsManualAndPassApproves() {
         QwenAuditClient client = mock(QwenAuditClient.class);
-        QwenSemanticAuditPort port = new QwenSemanticAuditPort(client);
-        when(client.check("POST", "text")).thenReturn("UNAVAILABLE");
+        QwenSemanticAuditPort port = new QwenSemanticAuditPort(client, mock(IMediaService.class));
+        when(client.check("POST", "text", List.of())).thenReturn("UNAVAILABLE");
         assertEquals(AuditDecisionEnumVO.REVIEW, port.check(audit("[]")).decision());
-        when(client.check("POST", "text")).thenReturn("PASS");
-        assertEquals(AuditDecisionEnumVO.CONTINUE, port.check(audit("[]")).decision());
+        when(client.check("POST", "text", List.of())).thenReturn("PASS");
+        assertEquals(AuditDecisionEnumVO.APPROVED, port.check(audit("[]")).decision());
     }
 
     @Test
     void uncertainSemanticResultContinuesButExplicitBlockStillRejects() {
         QwenAuditClient client = mock(QwenAuditClient.class);
-        QwenSemanticAuditPort port = new QwenSemanticAuditPort(client);
-        when(client.check("POST", "text")).thenReturn("REVIEW");
+        QwenSemanticAuditPort port = new QwenSemanticAuditPort(client, mock(IMediaService.class));
+        when(client.check("POST", "text", List.of())).thenReturn("REVIEW");
         assertEquals(AuditDecisionEnumVO.CONTINUE, port.check(audit("[]")).decision());
-        when(client.check("POST", "text")).thenReturn("BLOCK");
+        when(client.check("POST", "text", List.of())).thenReturn("BLOCK");
         assertEquals(AuditDecisionEnumVO.REJECTED, port.check(audit("[]")).decision());
+    }
+
+    @Test
+    void semanticReceivesEveryImageWithItsActualContentAndType() {
+        QwenAuditClient client = mock(QwenAuditClient.class);
+        IMediaService media = mock(IMediaService.class);
+        when(media.get("first")).thenReturn(new MediaEntity("first", "user", "image/png", new byte[] {1}));
+        when(media.get("second")).thenReturn(new MediaEntity("second", "user", "image/jpeg", new byte[] {2}));
+        when(client.check("POST", "text", List.of("data:image/png;base64,AQ==", "data:image/jpeg;base64,Ag==")))
+                .thenReturn("PASS");
+        assertEquals(AuditDecisionEnumVO.APPROVED, new QwenSemanticAuditPort(client, media)
+                .check(audit("[\"first\",\"second\"]")).decision());
+        verify(media).requireOwner("first", "user");
+        verify(media).requireOwner("second", "user");
+    }
+
+    @Test
+    void oversizedImageNeverCausesPartialSemanticApproval() {
+        QwenAuditClient client = mock(QwenAuditClient.class);
+        IMediaService media = mock(IMediaService.class);
+        when(media.get("large")).thenReturn(new MediaEntity("large", "user", "image/png", new byte[10 * 1024 * 1024 + 1]));
+        assertEquals(AuditDecisionEnumVO.REVIEW, new QwenSemanticAuditPort(client, media)
+                .check(audit("[\"large\"]")).decision());
+        verifyNoInteractions(client);
     }
 
     private static AuditEntity audit(String images) {

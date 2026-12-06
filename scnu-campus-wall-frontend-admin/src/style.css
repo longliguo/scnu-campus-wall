@@ -4,6 +4,8 @@
   background: #f3f3f3;
   font-synthesis: none;
   line-height: 1.6;
+  /* 列表变长时保持可用宽度，避免滚动条出现触发表格反复布局。 */
+  scrollbar-gutter: stable;
   --el-color-primary: #174fb6;
   --el-color-primary-light-3: #5d84cc;
   --el-color-primary-light-5: #8ba7db;
@@ -64,7 +66,8 @@ select { height: 38px; border: 1px solid #e3e5ea; border-radius: 7px; padding: 0
 .el-table__empty-block { display: none; }
 .time-cell, .record-id { font-variant-numeric: tabular-nums; font-size: 12px; }
 .record-id { display: block; margin-top: 5px; color: #858b95; }
-.excerpt { margin: 0; white-space: pre-wrap; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+/* 两行摘要保持相同行高，避免响应式换行触发表格的连续布局通知。 */
+.excerpt { margin: 0; white-space: pre-wrap; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.6; min-height: 3.2em; }
 .el-tag { border: none; font-size: 11px; }
 .list-footer { border-top: 1px solid #eceef2; padding: 16px 20px; text-align: center; font-size: 12px; color: #767b85; }
 .list-footer p { margin: 0; }

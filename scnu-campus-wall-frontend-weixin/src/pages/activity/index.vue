@@ -53,7 +53,7 @@ function confirmRemove(id: string) {
 
 <template>
   <view class="wall-page activity">
-    <PostCard v-for="post in items" :key="post.id" :post="post" :removable="kind === 'posts' && post.auditStatus === 'APPROVED'" :show-audit="kind === 'posts'" :removing="!!removing"
+    <PostCard v-for="post in items" :key="post.id" :post="post" :removable="kind === 'posts'" :show-audit="kind === 'posts'" :removing="!!removing"
       @open="open" @remove="confirmRemove" @audit="showAudit(post)" />
     <ListState paginated v-if="loading || error" :loading="loading" :error="error" :empty="!items.length" label="" @retry="retry" />
     <WallEmpty v-else-if="!items.length" :label="kind === 'posts' ? '还没有发布帖子~' : '您暂时还没有收藏帖子哦~'" />

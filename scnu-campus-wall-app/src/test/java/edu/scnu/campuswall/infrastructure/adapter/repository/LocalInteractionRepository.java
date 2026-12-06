@@ -81,6 +81,11 @@ public class LocalInteractionRepository implements IInteractionRepository {
     }
 
     @Override
+    public synchronized Optional<CommentEntity> lockComment(String id) {
+        return findComment(id);
+    }
+
+    @Override
     public synchronized boolean setCommentLike(String commentId, String user, boolean active) {
         return set(commentLikes.computeIfAbsent(commentId, (String id) -> new HashSet<>()), user, active);
     }

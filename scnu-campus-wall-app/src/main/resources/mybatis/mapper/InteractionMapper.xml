@@ -53,6 +53,11 @@
         <include refid="commentFrom"/>
         WHERE c.is_deleted = 0 AND c.id = #{id}
     </select>
+    <select id="getCommentByIdForUpdate" resultMap="post_commentTableRow">
+        <include refid="commentColumns"/>
+        <include refid="commentFrom"/>
+        WHERE c.is_deleted = 0 AND c.id = #{id} FOR UPDATE
+    </select>
     <sql id="commentHeat">((SELECT COUNT(*) FROM post_comment AS r WHERE r.is_deleted = 0 AND r.post_id = c.post_id AND r.root_comment_id = c.id) + (SELECT COUNT(*) FROM comment_like AS l WHERE l.comment_id = c.id))</sql>
     <select id="listRootCommentsByPostId" resultMap="post_commentTableRow">
         <include refid="commentColumns"/>
@@ -146,8 +151,8 @@
         FROM post_comment AS c JOIN post AS p ON p.id = c.post_id
         WHERE c.is_deleted = 0 AND p.is_deleted = 0
         <if test="postId != null and postId != ''">AND c.post_id = #{postId}</if>
-        <if test="keyword != ''">AND (c.id = #{keyword} OR c.content LIKE CONCAT('%', #{keyword}, '%')
-            OR EXISTS (SELECT 1 FROM campus_user AS u WHERE u.id = c.author_id AND u.user_code = #{keyword}))</if>
+        <if test="keyword != ''">AND (c.id = CAST(#{keyword} AS BINARY) OR c.content LIKE CONCAT('%', #{keyword}, '%')
+            OR EXISTS (SELECT 1 FROM campus_user AS u WHERE u.id = c.author_id AND u.user_code = CAST(#{keyword} AS BINARY)))</if>
         <if test="cursor != null">AND (c.create_time &lt; #{cursor.time} OR (c.create_time = #{cursor.time} AND c.id &lt; #{cursor.id}))</if>
         ORDER BY c.create_time DESC, c.id DESC LIMIT #{limit}
     </select>
@@ -156,15 +161,15 @@
         FROM post_comment AS c JOIN post AS p ON p.id = c.post_id
         WHERE c.is_deleted = 0 AND p.is_deleted = 0
         <if test="postId != null and postId != ''">AND c.post_id = #{postId}</if>
-        <if test="keyword != ''">AND (c.id = #{keyword} OR c.content LIKE CONCAT('%', #{keyword}, '%')
-            OR EXISTS (SELECT 1 FROM campus_user AS u WHERE u.id = c.author_id AND u.user_code = #{keyword}))</if>
+        <if test="keyword != ''">AND (c.id = CAST(#{keyword} AS BINARY) OR c.content LIKE CONCAT('%', #{keyword}, '%')
+            OR EXISTS (SELECT 1 FROM campus_user AS u WHERE u.id = c.author_id AND u.user_code = CAST(#{keyword} AS BINARY)))</if>
         ORDER BY c.create_time DESC, c.id DESC LIMIT #{limit} OFFSET #{offset}
     </select>
     <select id="countCommentsForModeration" resultType="long">
         SELECT COUNT(*) FROM post_comment AS c JOIN post AS p ON p.id = c.post_id
         WHERE c.is_deleted = 0 AND p.is_deleted = 0
         <if test="postId != null and postId != ''">AND c.post_id = #{postId}</if>
-        <if test="keyword != ''">AND (c.id = #{keyword} OR c.content LIKE CONCAT('%', #{keyword}, '%')
-            OR EXISTS (SELECT 1 FROM campus_user AS u WHERE u.id = c.author_id AND u.user_code = #{keyword}))</if>
+        <if test="keyword != ''">AND (c.id = CAST(#{keyword} AS BINARY) OR c.content LIKE CONCAT('%', #{keyword}, '%')
+            OR EXISTS (SELECT 1 FROM campus_user AS u WHERE u.id = c.author_id AND u.user_code = CAST(#{keyword} AS BINARY)))</if>
     </select>
 </mapper>

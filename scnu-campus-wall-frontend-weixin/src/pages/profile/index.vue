@@ -45,7 +45,7 @@ async function save() {
     }
     const result = await api.edit(nickname.value, avatar.value)
     if (result.status === 'REJECTED') { uni.showToast({ title: result.reason || '资料未通过审核', icon: 'none' }); return }
-    if (result.status === 'WAITING' || result.status === 'PENDING') { uni.showToast({ title: '资料已提交，等待审核后生效', icon: 'none' }); uni.redirectTo({ url: '/pages/mine/index' }); return }
+    if (result.status === 'WAITING' || result.status === 'PROCESSING' || result.status === 'PENDING' || result.status === 'ERROR') { uni.showToast({ title: '资料已提交，等待审核后生效', icon: 'none' }); uni.redirectTo({ url: '/pages/mine/index' }); return }
     uni.navigateBack()
   } catch (error) { showError(error) }
   finally { saving.value = false }

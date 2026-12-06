@@ -1,5 +1,6 @@
 package edu.scnu.campuswall.cases.audit.impl;
 
+import edu.scnu.campuswall.domain.audit.service.IAuditCompletionService;
 import com.alibaba.fastjson.JSON;
 import edu.scnu.campuswall.cases.audit.IContentAuditCase;
 import edu.scnu.campuswall.cases.community.IInteractionCase;
@@ -19,14 +20,15 @@ import edu.scnu.campuswall.types.exception.BusinessException;
 import edu.scnu.campuswall.types.paging.NumberedPageVO;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
+import java.time.Instant;
 import java.util.ArrayList;
 import org.apache.commons.codec.digest.DigestUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** 帖子提交即落库；评论与资料仍在人工审批通过后写入业务表。 */
+/** 帖子提交即落库；评论与资料在机器或人工审批通过后写入业务表。 */
 @Service
-public class ContentAuditCaseImpl implements IContentAuditCase {
+public class ContentAuditCaseImpl implements IContentAuditCase, IAuditCompletionService {
     private final IAuditService audits;
     private final IPostService posts;
     private final ICategoryService categories;
@@ -56,7 +58,7 @@ public class ContentAuditCaseImpl implements IContentAuditCase {
     public AuditEntity submit(String user, String scene, String text, List<String> images, String category,
             String contactType, String contactAccount, String postId, String parentId) {
         profileLocks.lockUsers(List.of(user));
-        ProfileEntity profile = profiles.get(user);
+        ProfileEntity profile = profiles.lock(user);
         profile.requireActive();
         List<String> attachments = images == null ? List.of() : List.copyOf(images);
         String body = text == null ? "" : text.strip();
@@ -98,7 +100,7 @@ public class ContentAuditCaseImpl implements IContentAuditCase {
         admins.requireAdmin(admin);
         AuditEntity draft = audits.lock(id);
         if (!"PENDING".equals(draft.status())) throw BusinessException.invalid("该记录已处理，请刷新列表");
-        if (reason != null && reason.length() > 500) throw BusinessException.invalid("审核原因最多500字");
+        if (reason != null && reason.length() > 200) throw BusinessException.invalid("审核原因最多200字");
         if (!approved && (reason == null || reason.isBlank())) throw BusinessException.invalid("请填写拒绝原因");
         String resource = "POST".equals(draft.scene()) && draft.resourceId() != null
                 ? draft.resourceId() : approved ? publish(draft) : null;
@@ -106,9 +108,22 @@ public class ContentAuditCaseImpl implements IContentAuditCase {
         audits.rememberDecision(draft, approved ? "APPROVED" : "REJECTED", reason);
     }
 
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public void complete(AuditEntity result, String token, Instant now) {
+        // 先以领取令牌争取结果写入权；同事务内发布失败会一并回滚。
+        if (!audits.completeProcessing(result, token, now)) return;
+        if ("APPROVED".equals(result.status()) && !"POST".equals(result.scene())) {
+            audits.bindPublishedResource(result.id(), publish(result));
+        }
+    }
+
     private String publish(AuditEntity draft) {
         profileLocks.lockUsers(List.of(draft.authorId()));
-        profiles.get(draft.authorId()).requireActive();
+        ProfileEntity author = profiles.lock(draft.authorId());
+        if ("PROFILE".equals(draft.scene())) audits.requireCurrentProfileApproval(draft);
+        // 帖子允许批准封禁前的投稿，旧版仅存稿件的路径也遵循此规则。
+        if (!"POST".equals(draft.scene())) author.requireActive();
         List<String> images = JSON.parseArray(draft.imagesJson(), String.class);
         for (String image : images) media.requireOwner(image, draft.authorId());
         List<String> parameters = JSON.parseArray(draft.payload(), String.class);

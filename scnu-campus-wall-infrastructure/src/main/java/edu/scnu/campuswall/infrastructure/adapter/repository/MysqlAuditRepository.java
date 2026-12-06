@@ -10,11 +10,23 @@ import java.util.List;
 
 @Repository
 public class MysqlAuditRepository implements IAuditRepository, edu.scnu.campuswall.domain.audit.adapter.repository.IAuditProcessingRepository {
+    @Override
+    public boolean existsNewerApprovedProfile(String author, Instant submittedAt) {
+        return dao.getNewerApprovedProfileId(author, submittedAt) != null;
+    }
     private final IAuditDao dao;
     private final edu.scnu.campuswall.infrastructure.dao.ITaskDao tasks;
     public MysqlAuditRepository(IAuditDao dao, edu.scnu.campuswall.infrastructure.dao.ITaskDao tasks) { this.dao = dao; this.tasks = tasks; }
     @Override
     public boolean isPublicPost(String postId) { return dao.getPostPublicReference(postId); }
+    @Override
+    public AuditEntity findRecentAutomaticApproval(String scene, String hash, int version, Instant since) {
+        return toEntity(dao.getRecentAutomaticApproval(scene, hash, version, since));
+    }
+    @Override
+    public boolean removeOwnPostDraft(String id, String author, Instant now) {
+        return dao.updateOwnPostDraftDeleted(id, author, now) > 0;
+    }
     @Override
     public boolean isPublicMedia(String mediaCode) { return dao.getMediaPublicReference(mediaCode); }
     @Override
@@ -60,8 +72,16 @@ public class MysqlAuditRepository implements IAuditRepository, edu.scnu.campuswa
     @org.springframework.transaction.annotation.Transactional
     public boolean complete(AuditEntity result, String token, Instant now) {
         boolean updated = dao.updateAuditProcessingResult(result.id(), token, result.status(), result.reason(), result.source(), now) > 0;
-        if (updated && "APPROVED".equals(result.status())) tasks.insertTask("post_search_sync", result.resourceId());
+        if (updated && "APPROVED".equals(result.status()) && "POST".equals(result.scene())) tasks.insertTask("post_search_sync", result.resourceId());
         return updated;
+    }
+    @Override
+    public boolean completeProcessing(AuditEntity result, String token, Instant now) {
+        return complete(result, token, now);
+    }
+    @Override
+    public boolean bindPublishedResource(String id, String resourceId) {
+        return dao.updateApprovedAuditResource(id, resourceId) == 1;
     }
     @Override
     public void fail(String id, String token, Instant now, Instant retryAt) { dao.updateAuditFailure(id, token, now, retryAt); }

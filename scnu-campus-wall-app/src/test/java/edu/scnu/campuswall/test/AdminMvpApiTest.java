@@ -24,6 +24,40 @@ import static org.mockito.Mockito.when;
 
 class AdminMvpApiTest {
     @Test
+    void vendorJsonKeepsStrictTypesAndExistingMediaTypeSupport() throws Exception {
+        try (Client api = new Client()) {
+            api.call(api.admin, "PUT", "/api/admin/v1/audits/settings", null, "application/vnd.campus+json",
+                    "{\"aliyunEnabled\":false,\"bailianEnabled\":false}", 200);
+            api.call(api.admin, "PUT", "/api/admin/v1/audits/settings", null, "application/vnd.campus+json",
+                    "{\"aliyunEnabled\":\"true\",\"bailianEnabled\":false}", 400);
+        }
+    }
+
+    @Test
+    void adminJsonDoesNotCoerceIncorrectScalarTypes() throws Exception {
+        try (Client api = new Client()) {
+            JsonNode before = api.admin("GET", "/audits/settings", null, 200);
+            for (String value : java.util.List.of("\"true\"", "1", "0.5")) {
+                api.admin("PUT", "/audits/settings", "{\"aliyunEnabled\":" + value + ",\"bailianEnabled\":false}", 400);
+            }
+            for (String sort : java.util.List.of("\"1\"", "1.5")) {
+                api.admin("POST", "/categories", "{\"code\":\"typed\",\"label\":\"分类\",\"sortOrder\":" + sort + ",\"publishable\":true}", 400);
+            }
+            api.admin("PUT", "/users/student-a/ban", "{\"banned\":\"true\"}", 400);
+            api.admin("POST", "/categories", "{\"code\":\"typed\",\"label\":\"分类\",\"sortOrder\":1,\"publishable\":\"true\"}", 400);
+            assertEquals(before, api.admin("GET", "/audits/settings", null, 200));
+            api.admin("POST", "/categories", "{\"code\":\"typed\",\"label\":123,\"sortOrder\":1,\"publishable\":true}", 400);
+            String token = api.campus("POST", "/dev/sessions", null, "{\"account\":\"student-a\"}", 200).path("token").asText();
+            JsonNode draft = api.campus("POST", "/posts", token, "{\"category\":\"life\",\"content\":\"类型校验待审帖子\"}", 201);
+            api.processAudits();
+            String decision = "/audits/" + draft.path("id").asText() + "/decision";
+            api.admin("POST", decision, "{\"approved\":\"false\",\"reason\":\"拒绝\"}", 400);
+            api.admin("POST", decision, "{\"approved\":false,\"reason\":123}", 400);
+            assertEquals(1, api.admin("GET", "/audits/pages?status=PENDING", null, 200).path("total").asInt());
+        }
+    }
+
+    @Test
     void pendingAuditRequiresAdminAndRejectReasonAndCannotBeProcessedTwice() throws Exception {
         try (Client api = new Client()) {
             String token = api.campus("POST", "/dev/sessions", null, "{\"account\":\"student-a\"}", 200).path("token").asText();
@@ -140,6 +174,70 @@ class AdminMvpApiTest {
         }
     }
     @Test
+    void pendingImagesRequireAdminSessionAndCannotBeCachedOrReusedAfterLogout() throws Exception {
+        try (Client api = new Client()) {
+            String ownerToken = api.campus("POST", "/dev/sessions", null, "{\"account\":\"student-a\"}", 200).path("token").asText();
+            String otherToken = api.campus("POST", "/dev/sessions", null, "{\"account\":\"student-b\"}", 200).path("token").asText();
+            String owner = api.campus("GET", "/me", ownerToken, null, 200).path("id").asText();
+            byte[] png = java.util.Base64.getDecoder().decode(
+                    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/X7sAAAAASUVORK5CYII=");
+            String image = api.context.getBean(edu.scnu.campuswall.domain.post.service.IMediaService.class)
+                    .upload(owner, new edu.scnu.campuswall.domain.post.model.entity.MediaUploadCommandEntity(png, "image/png", 1, 1));
+            api.campus("PUT", "/me", ownerToken, "{\"nickname\":\"待审头像\",\"avatar\":\"/api/v1/media/" + image + "\"}", 200);
+            api.processAudits();
+            String imagePath = api.admin("GET", "/audits/pages?status=PENDING", null, 200)
+                    .path("items").get(0).path("images").get(0).asText();
+            assertEquals("/api/admin/v1/audits/media/" + image, imagePath);
+            HttpResponse<byte[]> response = api.admin.send(HttpRequest.newBuilder(URI.create(api.root + imagePath))
+                    .GET().build(), HttpResponse.BodyHandlers.ofByteArray());
+            assertEquals(200, response.statusCode());
+            assertArrayEquals(png, response.body());
+            assertEquals("image/png", response.headers().firstValue("Content-Type").orElseThrow());
+            assertEquals("nosniff", response.headers().firstValue("X-Content-Type-Options").orElseThrow());
+            assertTrue(response.headers().firstValue("Cache-Control").orElseThrow().contains("no-store"));
+            assertTrue(response.headers().firstValue("Cache-Control").orElseThrow().contains("private"));
+            for (String token : java.util.List.of("", otherToken)) {
+                HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(api.root + imagePath)).GET();
+                if (!token.isEmpty()) request.header("Authorization", "Bearer " + token);
+                assertEquals(401, api.campus.send(request.build(), HttpResponse.BodyHandlers.discarding()).statusCode());
+            }
+            api.campus("GET", "/media/" + image, null, null, 401);
+            api.campus("GET", "/media/" + image, otherToken, null, 403);
+            api.admin("POST", "/logout", null, 204);
+            assertEquals(401, api.admin.send(HttpRequest.newBuilder(URI.create(api.root + imagePath)).GET().build(),
+                    HttpResponse.BodyHandlers.discarding()).statusCode());
+        }
+    }
+    @Test
+    void restartWithChangedCredentialsRejectsOldSessionAndPassword() throws Exception {
+        String oldPassword = UUID.randomUUID().toString();
+        String newPassword = UUID.randomUUID().toString();
+        HttpClient oldBrowser;
+        try (Client before = new Client(oldPassword)) {
+            before.admin("GET", "/me", null, 200);
+            oldBrowser = before.admin;
+        }
+        try (Client after = new Client(newPassword)) {
+            assertEquals(401, oldBrowser.send(HttpRequest.newBuilder(URI.create(after.root + "/api/admin/v1/me"))
+                    .GET().build(), HttpResponse.BodyHandlers.ofString()).statusCode());
+            JsonNode csrf = after.json.readTree(oldBrowser.send(HttpRequest.newBuilder(
+                    URI.create(after.root + "/api/admin/v1/csrf")).GET().build(),
+                    HttpResponse.BodyHandlers.ofString()).body());
+            for (String password : java.util.List.of(oldPassword, newPassword)) {
+                int expected = password.equals(oldPassword) ? 401 : 204;
+                HttpResponse<String> response = oldBrowser.send(HttpRequest.newBuilder(
+                        URI.create(after.root + "/api/admin/v1/login"))
+                        .header(csrf.path("headerName").asText(), csrf.path("token").asText())
+                        .header("Content-Type", "application/x-www-form-urlencoded")
+                        .POST(HttpRequest.BodyPublishers.ofString("username=operator&password=" + password)).build(),
+                        HttpResponse.BodyHandlers.ofString());
+                assertEquals(expected, response.statusCode(), "重启更换凭据后的认证结果");
+            }
+            assertEquals(200, oldBrowser.send(HttpRequest.newBuilder(URI.create(after.root + "/api/admin/v1/me"))
+                    .GET().build(), HttpResponse.BodyHandlers.ofString()).statusCode());
+        }
+    }
+    @Test
     void expiredAdminSessionIsRejected() throws Exception {
         try (Client api = new Client()) {
             java.net.CookieManager cookies = (java.net.CookieManager) api.admin.cookieHandler().orElseThrow();
@@ -225,10 +323,12 @@ class AdminMvpApiTest {
         private String csrfHeader;
         private String csrfToken;
         Client() throws Exception {
+            this(UUID.randomUUID().toString());
+        }
+        Client(String password) throws Exception {
             context = (ServletWebServerApplicationContext) new SpringApplicationBuilder(MemoryTestApplication.class)
                     .properties("server.port=0", "server.address=127.0.0.1", "spring.main.banner-mode=off").run();
             root = "http://127.0.0.1:" + context.getWebServer().getPort();
-            String password = UUID.randomUUID().toString();
             IAdminAccountRepository accounts = context.getBean(IAdminAccountRepository.class);
             AdminAccountEntity account = new AdminAccountEntity("admin-id", "operator", context.getBean(PasswordEncoder.class).encode(password));
             when(accounts.findByUsername("operator")).thenReturn(Optional.of(account));
@@ -263,7 +363,8 @@ class AdminMvpApiTest {
                     context.getBean(edu.scnu.campuswall.domain.audit.adapter.repository.IAuditProcessingRepository.class),
                     context.getBean(edu.scnu.campuswall.domain.audit.adapter.repository.IAuditRepository.class),
                     context.getBean(edu.scnu.campuswall.domain.audit.service.IAuditService.class),
-                    context.getBean(edu.scnu.campuswall.test.support.MutableAuditClock.class)).processPendingPosts();
+                    context.getBean(edu.scnu.campuswall.test.support.MutableAuditClock.class),
+                    context.getBean(edu.scnu.campuswall.domain.audit.service.IAuditCompletionService.class)).processPendingPosts();
         }
         JsonNode campus(String method, String path, String token, String body, int status) throws Exception {
             return call(campus, method, "/api/v1" + path, token, "application/json", body, status);

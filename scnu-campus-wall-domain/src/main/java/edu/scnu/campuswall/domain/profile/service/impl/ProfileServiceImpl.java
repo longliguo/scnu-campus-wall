@@ -30,6 +30,11 @@ public class ProfileServiceImpl implements IProfileService {
     }
 
     @Override
+    public ProfileEntity lock(String id) {
+        return profiles.lock(id).orElseThrow(ProfileServiceImpl::unauthenticated);
+    }
+
+    @Override
     public ProfileEntity update(String id, String nickname, String avatar) {
         if (avatar != null && !avatar.isEmpty()) media.requireOwner(avatar, id);
         return profiles.update(id, (ProfileEntity old) -> old.withDetails(nickname == null ? old.nickname() : nickname,

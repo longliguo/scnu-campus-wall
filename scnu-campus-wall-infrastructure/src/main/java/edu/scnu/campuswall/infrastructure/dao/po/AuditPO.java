@@ -25,4 +25,5 @@ public class AuditPO {
     private Integer attemptCount;
     private Instant nextAttemptTime;
     private String claimToken;
+    private Boolean deleted;
 }

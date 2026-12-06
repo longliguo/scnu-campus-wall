@@ -74,6 +74,8 @@ try {
   let failPage = false
   let firstEmpty = false
   let detailRequests = 0
+  let feedRequests = 0
+  const deleted = new Set()
   await send('Fetch.enable', { patterns: [{ urlPattern: '*/api/v1/*' }] })
   socket.addEventListener('message', async event => {
     const packet = JSON.parse(event.data)
@@ -82,6 +84,11 @@ try {
     const url = new URL(request.url)
     let body = { items: [], hasMore: false }
     let responseCode = 200
+    if (url.pathname.endsWith('/posts') && request.method === 'GET') { feedRequests++; body = {items:[],hasMore:false} }
+    if (url.pathname.endsWith('/categories')) body = []
+    if (/\/posts\/post-/.test(url.pathname) && request.method === 'DELETE') {
+      deleted.add(url.pathname.split('/').pop()); body = {}
+    }
     if (url.pathname.endsWith('/me/post-records')) {
       const page = Number(url.searchParams.get('page') || '1')
       if (failPage && page === 2) { failPage = false; responseCode = 503 }
@@ -92,9 +99,9 @@ try {
           contactType:'',contactAccount:'',pinned:false,createdAt:'2026-12-03T00:00:00Z',views:0,likes:0,comments:0,liked:false,favorited:false},
         status:statuses[i%6], reason:i%3===2?'请勿发布广告。'.repeat(60):''
       }))
-      body = {items:firstEmpty?[]:rows.slice((page-1)*20,page*20),hasMore:!firstEmpty && page===1}
+      body = {items:firstEmpty?[]:rows.filter(row => !deleted.has(row.post.id)).slice((page-1)*20,page*20),hasMore:!firstEmpty && page===1}
     }
-    if (/\/posts\/post-/.test(url.pathname)) detailRequests++
+    if (/\/posts\/post-/.test(url.pathname) && request.method === 'GET') detailRequests++
     await send('Fetch.fulfillRequest',{requestId,responseCode,responseHeaders:[{name:'Content-Type',value:'application/json'}],body:Buffer.from(JSON.stringify(body)).toString('base64')})
   })
   const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:5183'
@@ -106,6 +113,7 @@ try {
   assert.equal(await evaluate(`document.querySelector('.activity-tabs')`),null)
   assert.equal(await evaluate(`Array.from(document.querySelectorAll('.audit-status')).every(el => !el.textContent.trim())`),true)
   assert.equal(await evaluate(`document.querySelectorAll('.counts').length`),20)
+  assert.equal(await evaluate(`document.querySelectorAll('.post-remove').length`),20, '所有审核状态均可删除本人帖子')
   assert.equal(await evaluate(`document.documentElement.scrollWidth <= window.innerWidth`),true)
   assert.ok(await evaluate(`(() => { const card = document.querySelectorAll('.post-card')[2]; return card.querySelector('.wall-tag').getBoundingClientRect().right <= card.querySelector('.counts').getBoundingClientRect().left })()`), '长分类不得挤占互动计数')
   const cardShot = await send('Page.captureScreenshot', {format:'png'})
@@ -133,7 +141,27 @@ try {
   await click('重试')
   await wait(`document.querySelectorAll('.post-card').length===21`, '末页追加')
   assert.equal(await evaluate(`document.querySelectorAll('.audit-status').length`),21)
+  for (const id of ['post-1','post-2','post-3','post-4','post-5','post-0']) {
+    await tap(`Array.from(document.querySelectorAll('.post-card')).find(card => card.querySelector('.post-preview')?.textContent === '测试帖子 '+${JSON.stringify(id.split('-')[1])}).querySelector('.post-remove')`)
+    await wait(`document.querySelector('.uni-modal') !== null`, '删除确认')
+    await clickElement(`Array.from(document.querySelectorAll('.uni-modal__btn')).find(button => button.textContent.trim() === '删除')`)
+    await wait(`!Array.from(document.querySelectorAll('.post-preview')).some(content => content.textContent === '测试帖子 '+${JSON.stringify(id.split('-')[1])})`, '删除后列表更新')
+    assert.ok(deleted.has(id), '各状态均提交正确的删除请求')
+  }
+  await navigate('/pages/campus/index')
+  await wait(`document.querySelector('.campus') !== null`, '校园页')
+  await wait(`document.querySelector('.feed-empty') !== null`, '校园首页加载')
+  const initialFeeds = feedRequests
+  await wait("!Array.from(document.querySelectorAll('.uni-mask')).some(el => el.getBoundingClientRect().width > 0)", '删除提示遮罩退出，导航可交互')
+  await click('我的')
+  await wait(`document.querySelector('.mine') !== null`, '切换到我的')
+  await click('校园')
+  await wait(`document.querySelector('.campus') !== null`, '返回校园')
+  await wait(`document.querySelector('.feed-empty') !== null`, '重新加载校园')
+  assert.ok(feedRequests > initialFeeds, '从其他 tab 返回必须请求最新帖子')
   firstEmpty = true
+  await navigate('/pages/activity/index?kind=posts')
+  await wait("document.body.textContent.includes('还没有发布帖子')", '进入空帖子列表后再刷新')
   await send('Page.reload')
   await wait(`document.body.textContent.includes('还没有发布帖子')`, '空列表')
   await navigate('/pages/activity/index?kind=favorites')
@@ -141,6 +169,6 @@ try {
   await wait(`document.body.textContent.includes('您暂时还没有收藏帖子')`, '收藏原样保留')
   assert.equal(await evaluate(`document.querySelectorAll('.audit-status').length`),0)
   assert.equal(runtimeErrors,0)
-  console.log('PASS：375px移动端审核图标、六种状态弹层、原因、事件隔离、分页错误恢复、末页和空态；运行时错误0（模拟接口）')
+  console.log('PASS：跨 tab 返回刷新、六种状态删除及列表更新；375px移动端审核图标、六种状态弹层、原因、事件隔离、分页错误恢复、末页和空态；运行时错误0（模拟接口）')
   await send('Browser.close',{},null)
 } finally {socket?.close();chrome.kill()}

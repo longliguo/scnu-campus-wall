@@ -74,6 +74,7 @@ class InteractionTransactionTest {
                 "评论", List.of(), Instant.EPOCH);
         when(interactions.like("post", "actor", true)).thenReturn(true);
         when(interactions.requireComment("post", "comment")).thenReturn(comment);
+        when(interactions.lockComment("post", "comment")).thenReturn(comment);
         when(interactions.likeComment("comment", "actor", true)).thenReturn(true);
         when(interactions.comment("post", "actor", null, "评论", List.of()))
                 .thenReturn(new IInteractionService.AddedComment(comment, null));

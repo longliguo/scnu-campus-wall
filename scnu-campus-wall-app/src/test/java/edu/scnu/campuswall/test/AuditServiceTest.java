@@ -20,7 +20,7 @@ class AuditServiceTest {
         policy.saveConclusion(new AuditConclusionVO("POST", "hash", 1, "REJECTED", "old", "MANUAL", now.plusSeconds(60)), now);
         AuditServiceImpl service = TestAuditServices.create(new MemoryAudits(), policy);
         AuditEntity result = evaluateDraft(service, "user", "POST", "text", "[]", "{}", "hash");
-        assertEquals(2, result.ruleVersion());
+        assertEquals(3, result.ruleVersion());
         assertEquals("PENDING", result.status());
         assertNull(result.source());
     }
@@ -43,7 +43,7 @@ class AuditServiceTest {
         MemoryAudits repository = new MemoryAudits();
         MemoryAuditPolicyRepository policy = new MemoryAuditPolicyRepository();
         policy.rules = List.of(new AuditRuleVO(List.of("bad"), "REJECT"),new AuditRuleVO(List.of("maybe"), "REVIEW"));
-        policy.saveConclusion(new AuditConclusionVO("POST","hash",2,"APPROVED","","MANUAL",Instant.now().plusSeconds(60)),Instant.now());
+        policy.saveConclusion(new AuditConclusionVO("POST","hash",3,"APPROVED","","MANUAL",Instant.now().plusSeconds(60)),Instant.now());
         AuditServiceImpl service = edu.scnu.campuswall.test.TestAuditServices.create(repository, policy);
         assertEquals("REJECTED",evaluateDraft(service, "user","POST","bad","[]","{}","hash").status());
         assertEquals("PENDING",evaluateDraft(service, "user","POST","maybe","[]","{}","hash").status());
@@ -53,7 +53,7 @@ class AuditServiceTest {
     @Test
     void expiredConclusionCannotApprove() {
         MemoryAuditPolicyRepository policy = new MemoryAuditPolicyRepository();
-        policy.saveConclusion(new AuditConclusionVO("POST","hash",2,"APPROVED","","MANUAL",Instant.EPOCH),Instant.EPOCH);
+        policy.saveConclusion(new AuditConclusionVO("POST","hash",3,"APPROVED","","MANUAL",Instant.EPOCH),Instant.EPOCH);
         assertEquals("PENDING",evaluateDraft(edu.scnu.campuswall.test.TestAuditServices.create(new MemoryAudits(),policy), "user","POST","text","[]","{}","hash").status());
     }
 
@@ -71,9 +71,9 @@ class AuditServiceTest {
         MemoryAudits repository = new MemoryAudits();
         Instant now = Instant.now();
         MemoryAuditPolicyRepository policy = new MemoryAuditPolicyRepository();
-        policy.saveConclusion(new AuditConclusionVO("POST","same",2,"APPROVED","","MANUAL",now.plusSeconds(60)),now);
+        policy.saveConclusion(new AuditConclusionVO("POST","same",3,"APPROVED","","MANUAL",now.plusSeconds(60)),now);
         AuditServiceImpl service = edu.scnu.campuswall.test.TestAuditServices.create(repository, policy);
-        assertEquals("PENDING", evaluateDraft(service, "user", "POST", "正文", "[]", "{}", "same").status());
+        assertEquals("APPROVED", evaluateDraft(service, "user", "POST", "正文", "[]", "{}", "same").status());
         assertEquals("PENDING", evaluateDraft(service, "user", "POST", "正文", "[new-image]", "{}", "new").status());
         assertTrue(repository.rows.stream().allMatch((AuditEntity saved) -> "WAITING".equals(saved.status()) && saved.resourceId() == null));
     }
@@ -101,7 +101,7 @@ class AuditServiceTest {
     @Test
     void rejectedConclusionIsReusableButDifferentSceneAndHashAreNot() {
         MemoryAuditPolicyRepository policy = new MemoryAuditPolicyRepository();
-        policy.saveConclusion(new AuditConclusionVO("POST","hash",2,"REJECTED","manual reason","MANUAL",Instant.now().plusSeconds(60)),Instant.now());
+        policy.saveConclusion(new AuditConclusionVO("POST","hash",3,"REJECTED","manual reason","MANUAL",Instant.now().plusSeconds(60)),Instant.now());
         AuditServiceImpl service = edu.scnu.campuswall.test.TestAuditServices.create(new MemoryAudits(),policy);
         assertEquals("REJECTED",evaluateDraft(service, "user","POST","text","[]","{}","hash").status());
         assertEquals("PENDING",evaluateDraft(service, "user","COMMENT","text","[]","{}","hash").status());
@@ -129,6 +129,15 @@ class AuditServiceTest {
     }
 
     private static final class MemoryAudits implements IAuditRepository {
+        @Override public boolean completeProcessing(AuditEntity result, String token, Instant now) { return false; }
+        @Override public boolean bindPublishedResource(String id, String resourceId) { return false; }
+        @Override public boolean existsNewerApprovedProfile(String author, Instant submittedAt) {
+            return rows.stream().anyMatch((AuditEntity row) -> "PROFILE".equals(row.scene())
+                    && author.equals(row.authorId()) && "APPROVED".equals(row.status())
+                    && row.createTime().isAfter(submittedAt));
+        }
+        @Override public AuditEntity findRecentAutomaticApproval(String scene, String hash, int version, Instant since) { return null; }
+        @Override public boolean removeOwnPostDraft(String id, String author, Instant now) { return false; }
         private final List<AuditEntity> rows = new ArrayList<>();
         private long recent;
         private boolean duplicate;

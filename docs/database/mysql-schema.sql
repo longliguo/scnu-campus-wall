@@ -273,6 +273,7 @@ CREATE TABLE IF NOT EXISTS content_audit (
  content_hash varchar(64) NOT NULL COMMENT '内容摘要',
  create_time datetime(3) NOT NULL COMMENT '提交时间',
  update_time datetime(3) NOT NULL COMMENT '更新时间',
+ is_deleted tinyint(1) NOT NULL DEFAULT 0 COMMENT '旧版未落库帖子稿件是否已删除',
  PRIMARY KEY (id),
  KEY idx_audit_scan (scene,status,next_attempt_time,id),
  KEY idx_audit_resource (scene,resource_id,status),
@@ -338,13 +339,17 @@ CREATE TABLE IF NOT EXISTS audit_conclusion (
     UNIQUE KEY uk_audit_conclusion_scene_hash_policy (scene, content_hash, policy_version)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='高成本审核的可复用最终结论，不保存规则命中和待定结果';
 
-CREATE TABLE IF NOT EXISTS audit_settings (
- id BIGINT UNSIGNED NOT NULL COMMENT '固定配置记录ID',
- is_aliyun_enabled TINYINT UNSIGNED NOT NULL DEFAULT 0 COMMENT '是否启用阿里内容审核',
- is_bailian_enabled TINYINT UNSIGNED NOT NULL DEFAULT 0 COMMENT '是否启用百炼模型审核',
- create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
- update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
- PRIMARY KEY (id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='内容审核开关';
-INSERT INTO audit_settings (id,is_aliyun_enabled,is_bailian_enabled) VALUES (1,0,0)
-ON DUPLICATE KEY UPDATE id=id;
+CREATE TABLE IF NOT EXISTS system_config (
+    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '配置ID',
+    config_key VARCHAR(100) NOT NULL COMMENT '配置键，由服务端定义',
+    config_value VARCHAR(1000) NOT NULL COMMENT '配置值，由对应业务校验',
+    description VARCHAR(255) NOT NULL DEFAULT '' COMMENT '配置说明',
+    create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    update_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (id),
+    UNIQUE KEY uk_system_config_key (config_key)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='系统运行配置，不存储服务密钥';
+INSERT INTO system_config (config_key,config_value,description) VALUES
+ ('audit.aliyun.enabled','false','是否启用阿里内容审核'),
+ ('audit.bailian.enabled','false','是否启用百炼模型审核')
+ON DUPLICATE KEY UPDATE config_key=VALUES(config_key);

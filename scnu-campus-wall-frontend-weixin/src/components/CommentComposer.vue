@@ -53,7 +53,7 @@ async function send() {
     if (image.value && !uploaded.value) uploaded.value = await upload(image.value)
     const result = await api.comment(props.postId, body, props.quote?.id, uploaded.value ? [uploaded.value] : [])
     if (result.status === 'REJECTED') { uni.showToast({ title: result.reason || '评论未通过审核', icon: 'none' }); return }
-    if (result.status === 'WAITING' || result.status === 'PENDING') { uni.showToast({ title: '评论已提交，等待审核', icon: 'none' }); emit('close'); return }
+    if (result.status === 'WAITING' || result.status === 'PROCESSING' || result.status === 'PENDING' || result.status === 'ERROR') { uni.showToast({ title: '评论已提交，等待审核', icon: 'none' }); emit('close'); return }
     emit('sent')
   } catch (error) { showError(error) }
   finally { saving.value = false }

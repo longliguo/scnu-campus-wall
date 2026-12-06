@@ -10,15 +10,29 @@ import java.util.ArrayList;
 @org.springframework.stereotype.Repository
 public class MysqlAuditPolicyRepository implements IAuditPolicyRepository {
  private final IAuditPolicyDao dao;
- public MysqlAuditPolicyRepository(IAuditPolicyDao dao) { this.dao=dao; }
- @Override public AuditSettingsVO getSettings() {
-  AuditSettingsPO row = dao.getAuditSettings();
-  if (row == null) throw new IllegalStateException("审核配置缺失，请执行数据库迁移");
-  return new AuditSettingsVO(row.getAliyunEnabled(), row.getBailianEnabled());
+ private final edu.scnu.campuswall.infrastructure.dao.ISystemConfigDao config;
+ private static final String ALIYUN_ENABLED = "audit.aliyun.enabled";
+ private static final String BAILIAN_ENABLED = "audit.bailian.enabled";
+ public MysqlAuditPolicyRepository(IAuditPolicyDao dao, edu.scnu.campuswall.infrastructure.dao.ISystemConfigDao config) {
+  this.dao=dao; this.config=config;
  }
- @Override public void saveSettings(AuditSettingsVO value) {
-  if (dao.updateAuditSettings(value.aliyunEnabled(), value.bailianEnabled()) == 0 && dao.getAuditSettings() == null)
-   throw new IllegalStateException("审核配置保存失败");
+ @Override @org.springframework.transaction.annotation.Transactional(readOnly = true, isolation = org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
+ public AuditSettingsVO getSettings() {
+  List<SystemConfigPO> rows = config.listAuditConfigs();
+  return new AuditSettingsVO(readSwitch(rows, ALIYUN_ENABLED), readSwitch(rows, BAILIAN_ENABLED));
+ }
+ private boolean readSwitch(List<SystemConfigPO> rows, String key) {
+  String value = rows.stream().filter((SystemConfigPO row) -> key.equals(row.getConfigKey()))
+   .map(SystemConfigPO::getConfigValue).findFirst().orElseThrow(() -> new IllegalStateException("审核配置缺失，请执行数据库迁移"));
+  if (!"true".equals(value) && !"false".equals(value)) throw new IllegalStateException("审核开关配置值无效");
+  return Boolean.parseBoolean(value);
+ }
+ @Override @org.springframework.transaction.annotation.Transactional(rollbackFor = Exception.class)
+ public void saveSettings(AuditSettingsVO value) {
+  // 两个开关在同一事务内保存；允许重复保存相同值。
+  getSettings();
+  config.updateSystemConfig(ALIYUN_ENABLED, Boolean.toString(value.aliyunEnabled()));
+  config.updateSystemConfig(BAILIAN_ENABLED, Boolean.toString(value.bailianEnabled()));
  }
  @Override @org.springframework.transaction.annotation.Transactional(readOnly = true, isolation = org.springframework.transaction.annotation.Isolation.REPEATABLE_READ)
  public List<AuditRuleVO> listEnabledRules() {

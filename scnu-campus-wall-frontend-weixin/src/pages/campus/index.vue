@@ -2,12 +2,12 @@
 import type { Category, Post } from '../../api/types'
 import type { ListSnapshot } from '../../composables/usePagedList'
 
-let cachedFeed: { category: string; list: ListSnapshot<Post>; categories: Category[]; hot: Post[]; top: number } | undefined
+let cachedFeed: { category: string; list: ListSnapshot<Post>; categories: Category[]; hot: Post[] } | undefined
 </script>
 
 <script setup lang="ts">
-import { nextTick, shallowRef } from 'vue'
-import { onHide, onUnload, onShow, onPageScroll, onPullDownRefresh, onReachBottom } from '@dcloudio/uni-app'
+import { shallowRef } from 'vue'
+import { onHide, onUnload, onShow, onPullDownRefresh, onReachBottom } from '@dcloudio/uni-app'
 import { api } from '../../api/community'
 import { showError } from '../../api/client'
 import { usePagedList } from '../../composables/usePagedList'
@@ -24,7 +24,6 @@ const category = shallowRef(String(uni.getStorageSync(storageKey) || ''))
 const restored = cachedFeed?.category === category.value ? cachedFeed : undefined
 const categories = shallowRef<Category[]>(restored?.categories ?? [])
 const hot = shallowRef<Post[]>(restored?.hot ?? [])
-let scrollTop = restored?.top ?? 0
 let shown = false
 let leavingTab = false
 let statusBar = 0
@@ -48,16 +47,12 @@ function filter(code: string) {
 }
 
 function go(path: string) { uni.reLaunch({ url: '/pages/' + path + '/index' }) }
-onPageScroll(event => { scrollTop = event.scrollTop })
 function cacheFeed() {
   if (leavingTab) return
   const list = snapshot()
-  if (list.page > 0) cachedFeed = { category: category.value, list, categories: categories.value, hot: hot.value, top: scrollTop }
+  if (list.page > 0) cachedFeed = { category: category.value, list, categories: categories.value, hot: hot.value }
 }
 function leaveTab() {
-  // #ifdef H5
-  scrollTop = window.scrollY
-  // #endif
   cacheFeed()
   leavingTab = true
 }
@@ -79,18 +74,9 @@ onShow(async () => {
   const firstShow = !shown
   shown = true
   const changed = uni.getStorageSync('campus-wall-feed-dirty')
-  if (changed || (firstShow && !restored)) {
+  if (changed || firstShow) {
     if (changed) uni.removeStorageSync('campus-wall-feed-dirty')
     await refresh()
-  } else if (firstShow && restored && scrollTop > 0) {
-    const position = scrollTop
-    await nextTick()
-    // #ifdef H5
-    requestAnimationFrame(() => requestAnimationFrame(() => window.scrollTo(0, position)))
-    // #endif
-    // #ifndef H5
-    uni.pageScrollTo({ scrollTop: position, duration: 0 })
-    // #endif
   }
 })
 onPullDownRefresh(async () => { await refresh(); uni.stopPullDownRefresh() })

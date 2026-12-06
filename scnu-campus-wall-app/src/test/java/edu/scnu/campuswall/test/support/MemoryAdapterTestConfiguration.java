@@ -81,8 +81,14 @@ public class MemoryAdapterTestConfiguration {
     @Bean
     IPostSearchSyncRepository searchTasks() { return mock(IPostSearchSyncRepository.class); }
     @Bean
-    edu.scnu.campuswall.domain.profile.adapter.repository.IProfileRemovalRepository profileRemoval() {
-        return mock(edu.scnu.campuswall.domain.profile.adapter.repository.IProfileRemovalRepository.class);
+    edu.scnu.campuswall.domain.profile.adapter.repository.IProfileRemovalRepository profileRemoval(LocalProfileRepository profiles) {
+        edu.scnu.campuswall.domain.profile.adapter.repository.IProfileRemovalRepository repository =
+                mock(edu.scnu.campuswall.domain.profile.adapter.repository.IProfileRemovalRepository.class);
+        org.mockito.Mockito.doAnswer((org.mockito.invocation.InvocationOnMock invocation) -> {
+            profiles.removeIdentity(invocation.getArgument(0));
+            return null;
+        }).when(repository).removeUser(org.mockito.ArgumentMatchers.anyString());
+        return repository;
     }
     @Bean
     edu.scnu.campuswall.domain.notification.adapter.repository.INotificationRemovalRepository notificationRemoval() {

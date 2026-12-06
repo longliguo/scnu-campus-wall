@@ -39,12 +39,18 @@ try {
       message.error ? task.reject(new Error('浏览器协议调用失败')) : task.accept(message.result)
     }
     if (message.method === 'Runtime.exceptionThrown') runtimeErrors++
+    if (message.method === 'Runtime.bindingCalled' && message.params.name === '__reportBrowserError') { runtimeErrors++; console.error('BROWSER_EVENT ' + message.params.payload) }
     if (message.method === 'Page.javascriptDialogOpening') void send('Page.handleJavaScriptDialog', { accept: true })
   })
   const target = await send('Target.createTarget', { url: 'about:blank' })
   sessionId = (await send('Target.attachToTarget', { targetId: target.targetId, flatten: true })).sessionId
   await send('Page.enable')
   await send('Runtime.enable')
+  await send('Runtime.addBinding', { name: '__reportBrowserError' })
+  await send('Page.addScriptToEvaluateOnNewDocument', { source: `
+    window.addEventListener('error', event => { if (typeof event.message === 'string') window.__reportBrowserError(JSON.stringify({kind:event.message.includes('ResizeObserver')?'resize-observer':'window-error',view:location.hash,width:innerWidth})) });
+    window.addEventListener('unhandledrejection', () => window.__reportBrowserError('promise-rejection'));
+  ` })
   await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false })
   const evaluate = async expression => {
     const result = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true })
@@ -63,13 +69,56 @@ try {
     throw new Error('等待失败：' + description)
   }
   const clickElement = async expression => {
-    const point = await evaluate(`(() => { const element = ${expression}; if (!element) return null; element.scrollIntoView({block:'center'}); const rect = element.getBoundingClientRect(); return {x:rect.x+rect.width/2,y:rect.y+rect.height/2}; })()`)
+    await evaluate(`(() => { const element = ${expression}; element?.scrollIntoView({block:'center'}); })()`)
+    await wait(`(async () => { const element = ${expression}; if (!element || element.disabled || element.getAttribute('aria-disabled') === 'true') return false; const before = element.getBoundingClientRect(); await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))); const rect = element.getBoundingClientRect(); if (Math.abs(rect.x-before.x)>.5 || Math.abs(rect.y-before.y)>.5 || Math.abs(rect.width-before.width)>.5 || Math.abs(rect.height-before.height)>.5) return false; const target = document.elementFromPoint(rect.x+rect.width/2,rect.y+rect.height/2); return element === target || element.contains(target); })()`, '操作目标布局稳定且未被遮罩遮挡')
+    const point = await evaluate(`(() => { const element = ${expression}; if (!element) return null; const rect = element.getBoundingClientRect(); return {x:rect.x+rect.width/2,y:rect.y+rect.height/2}; })()`)
     assert.ok(point, '操作按钮应存在')
     await send('Input.dispatchMouseEvent', { type: 'mousePressed', ...point, button: 'left', clickCount: 1 })
     await send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...point, button: 'left', clickCount: 1 })
   }
   const click = text => clickElement(`Array.from(document.querySelectorAll('button')).find(button => button.textContent.trim() === ${JSON.stringify(text)})`)
   const fill = (selector, value) => evaluate(`(() => { const input = document.querySelector(${JSON.stringify(selector)}); input.value = ${JSON.stringify(value)}; input.dispatchEvent(new Event('input', {bubbles:true})); input.dispatchEvent(new Event('change', {bubbles:true})); })()`)
+  const key = async (name, code) => {
+    await send('Input.dispatchKeyEvent',{type:'keyDown',key:name,code:name,windowsVirtualKeyCode:code});
+    await send('Input.dispatchKeyEvent',{type:'keyUp',key:name,code:name,windowsVirtualKeyCode:code});
+  }
+  const drawerKeyboard = async opener => {
+    await evaluate(`window.__drawerOpener=${opener}`);
+    await wait(`document.querySelector('.el-drawer')?.contains(document.activeElement)`, '抽屉获得焦点');
+    for(let index=0;index<8;index++) {
+      await key('Tab',9);
+      assert.equal(await evaluate(`document.querySelector('.el-drawer').contains(document.activeElement)`),true,'Tab焦点不越出抽屉');
+    }
+    await key('Escape',27);
+    await wait(`document.querySelector('.el-drawer')===null`,'Escape关闭空闲抽屉');
+    await wait(`document.activeElement===window.__drawerOpener`,'关闭恢复原操作按钮焦点');
+    await clickElement(opener);
+    await wait(`document.querySelector('.el-drawer')!==null`,'重开抽屉');
+  }
+  const delayedFailure = async (label, selector) => {
+    const before=await evaluate(`document.querySelector(${JSON.stringify(selector)}).value`);
+    await evaluate('window.__failNextWrite=true;window.__failedWrites=0;window.__releaseFailedWrite=null');
+    await click(label);
+    await wait(`typeof window.__releaseFailedWrite==='function' && document.querySelector(${JSON.stringify(selector)}).disabled`,'提交期间禁用输入');
+    assert.equal(await evaluate(`Array.from(document.querySelectorAll('.el-drawer button')).every(button=>button.disabled)`),true,'提交期间关闭和其他操作禁用');
+    await key('Escape',27);
+    assert.equal(await evaluate(`document.querySelector('.el-drawer')!==null`),true,'提交期间Escape不能关闭');
+    await evaluate('window.__releaseFailedWrite()');
+    await wait(`document.querySelector('.el-drawer [role="alert"]')?.textContent.includes('测试提交失败') && !document.querySelector(${JSON.stringify(selector)}).disabled`,'失败显示原因并恢复操作');
+    assert.equal(await evaluate(`document.querySelector(${JSON.stringify(selector)}).value`),before,'失败保留输入');
+    assert.equal(await evaluate('window.__failedWrites'),1,'失败不自动重放');
+  }
+  await send('Page.addScriptToEvaluateOnNewDocument',{source:`
+    const originalFetch=window.fetch.bind(window);
+    window.fetch=async(url,options={})=>{
+      if(window.__failNextWrite && options.method && options.method!=='GET'){
+        window.__failNextWrite=false;window.__failedWrites++;
+        await new Promise(resolve=>window.__releaseFailedWrite=resolve);
+        return new Response(JSON.stringify({message:'测试提交失败'}),{status:500,headers:{'Content-Type':'application/json'}});
+      }
+      return originalFetch(url,options);
+    };
+  `});
   await send('Page.navigate', { url: process.env.ADMIN_TEST_URL || 'http://127.0.0.1:5174' })
   await wait(`document.querySelector('h1')?.textContent === '管理端登录'`, '显示登录表单')
   assert.equal(await evaluate(`document.querySelector('input[name="password"]')?.type`), 'password')
@@ -84,7 +133,9 @@ try {
     assert.equal(await evaluate(`new Set(Array.from(document.querySelectorAll('nav .el-button')).map(button => button.getBoundingClientRect().left)).size`), 1, '平级菜单左边缘应一致')
     await click('处理')
     await wait(`document.querySelector('.el-drawer[role="dialog"]') !== null`, '打开举报处理')
+    await drawerKeyboard(`Array.from(document.querySelectorAll('tbody button')).find(button=>button.textContent.trim()==='处理')`)
     await fill('[name="processingReason"]', '浏览器测试核实成立')
+    await delayedFailure('确认处理','[name="processingReason"]')
     await click('确认处理')
     await wait(`!document.querySelector('.el-drawer[role="dialog"]') && document.body.textContent.includes('举报已处理')`, '完成举报处理')
     await click('帖子管理')
@@ -151,12 +202,14 @@ try {
     await wait(`document.querySelector('h1')?.textContent === '分类管理' && document.querySelectorAll('tbody tr.el-table__row').length === 7`, '分类列表')
     await click('新增分类')
     await wait(`document.querySelector('[name="categoryCode"]') !== null`, '新增分类表单')
+    await drawerKeyboard(`Array.from(document.querySelectorAll('button')).find(button=>button.textContent.trim()==='新增分类')`)
     await fill('[name="categoryCode"]', 'INVALID')
     await fill('[name="categoryLabel"]', '浏览器分类')
     await fill('[name="sortOrder"]', '1')
     await click('保存分类')
     await wait(`document.querySelector('.el-drawer .error')?.textContent.includes('分类代码须')`, '非法分类代码显示服务端校验错误')
     await fill('[name="categoryCode"]', 'browser_test')
+    await delayedFailure('保存分类','[name="categoryLabel"]')
     await click('保存分类')
     await wait(`!document.querySelector('.el-drawer[role="dialog"]') && document.querySelector('tbody tr')?.textContent.includes('浏览器分类')`, '分类保存并排序到首行')
     await clickElement(`document.querySelector('tbody tr button')`)
@@ -179,7 +232,9 @@ try {
     await wait(`document.querySelectorAll('tbody tr.el-table__row').length === 5`, '反馈末页')
     await clickElement(`document.querySelector('tbody tr button')`)
     await wait(`document.querySelector('[name="processingRemark"]') !== null`, '反馈详情')
+    await drawerKeyboard(`document.querySelector('tbody tr button')`)
     await fill('[name="processingRemark"]', '浏览器验证已处理')
+    await delayedFailure('确认处理','[name="processingRemark"]')
     await click('确认处理')
     await wait(`!document.querySelector('.el-drawer[role="dialog"]') && document.body.textContent.includes('反馈已处理')`, '反馈处理成功')
     await wait(`document.querySelector('.el-message') === null`, '成功提示自动消失')

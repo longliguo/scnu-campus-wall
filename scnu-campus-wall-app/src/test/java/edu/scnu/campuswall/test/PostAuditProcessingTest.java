@@ -15,23 +15,78 @@ import static org.mockito.Mockito.*;
 
 class PostAuditProcessingTest {
     @Test
-    void historicalApprovalStillKeepsQueuedPostPrivateForManualReview() {
+    void machineApprovalIsFinalForCommentsAndProfiles() {
+        MemoryAuditRepository rows = new MemoryAuditRepository((String id) -> false);
+        MutableAuditClock clock = new MutableAuditClock();
+        AuditServiceImpl rules = new AuditServiceImpl(rows, new MemoryAuditPolicyRepository(),
+                (AuditEntity audit) -> edu.scnu.campuswall.domain.audit.model.valobj.AuditResultVO.next(),
+                (AuditEntity audit) -> new edu.scnu.campuswall.domain.audit.model.valobj.AuditResultVO(
+                        edu.scnu.campuswall.domain.audit.model.valobj.AuditDecisionEnumVO.APPROVED, "通过", "ALIYUN"), clock);
+        for (String scene : List.of("COMMENT", "PROFILE")) {
+            AuditEntity draft = new AuditEntity(scene, scene, "author", "内容", "[]", "[]",
+                    "PROCESSING", "", null, 3, scene, clock.instant(), clock.instant());
+            assertEquals("APPROVED", rules.evaluate(draft).status());
+        }
+    }
+
+    @Test
+    void automaticApprovalIsReusedButManualRejectionWins() {
+        MemoryAuditRepository rows = new MemoryAuditRepository((String id) -> false);
+        MemoryAuditPolicyRepository policy = new MemoryAuditPolicyRepository();
+        MutableAuditClock clock = new MutableAuditClock();
+        AuditServiceImpl rules = new AuditServiceImpl(rows, policy,
+                (AuditEntity audit) -> edu.scnu.campuswall.domain.audit.model.valobj.AuditResultVO.next(),
+                (AuditEntity audit) -> new edu.scnu.campuswall.domain.audit.model.valobj.AuditResultVO(
+                        edu.scnu.campuswall.domain.audit.model.valobj.AuditDecisionEnumVO.APPROVED, "通过", "ALIYUN"), clock);
+        AuditEntity first = rules.queuePost("author", "相同内容", "[]", "[]", "same-hash", "first");
+        new PostAuditProcessingServiceImpl(rows, rows, rules, clock, rows::complete).processPendingPosts();
+        assertEquals("APPROVED", rows.lockById(first.id()).status());
+        clock.advanceSeconds(61);
+        AuditServiceImpl unavailable = edu.scnu.campuswall.test.TestAuditServices.create(rows, policy, clock);
+        AuditEntity second = unavailable.queuePost("author", "相同内容", "[]", "[]", "same-hash", "second");
+        new PostAuditProcessingServiceImpl(rows, rows, unavailable, clock, rows::complete).processPendingPosts();
+        assertEquals("APPROVED", rows.lockById(second.id()).status());
+        assertEquals("HISTORY", rows.lockById(second.id()).source());
+        unavailable.rememberDecision(second, "REJECTED", "人工拒绝");
+        assertEquals("REJECTED", unavailable.evaluate(second).status());
+        assertEquals("PENDING", unavailable.evaluate(new AuditEntity("changed", "POST", "author", "新内容", "[]", "[]",
+                "PROCESSING", "", "changed", 3, "changed-hash", clock.instant(), clock.instant())).status());
+    }
+
+    @Test
+    void reusedApprovalDoesNotExtendOriginalValidity() {
+        MemoryAuditRepository rows = new MemoryAuditRepository((String id) -> false);
+        MemoryAuditPolicyRepository policy = new MemoryAuditPolicyRepository();
+        MutableAuditClock clock = new MutableAuditClock();
+        rows.insert(new AuditEntity("original", "POST", "author", "内容", "[]", "[]", "APPROVED", "通过", "post",
+                3, "hash", clock.instant(), clock.instant(), "ALIYUN"));
+        AuditServiceImpl rules = edu.scnu.campuswall.test.TestAuditServices.create(rows, policy, clock);
+        AuditEntity input = new AuditEntity("input", "POST", "author", "内容", "[]", "[]", "WAITING", "", "post2",
+                3, "hash", clock.instant(), clock.instant());
+        assertEquals("APPROVED", rules.evaluate(input).status());
+        clock.advanceSeconds(29 * 86400L);
+        rows.insert(rules.evaluate(input));
+        clock.advanceSeconds(86400);
+        assertEquals("PENDING", rules.evaluate(input).status());
+    }
+    @Test
+    void historicalApprovalMakesPostPublicAndCannotBeReviewedAgain() {
         MemoryAuditRepository rows = new MemoryAuditRepository((String id) -> false);
         MemoryAuditPolicyRepository policy = new MemoryAuditPolicyRepository();
         MutableAuditClock clock = new MutableAuditClock();
         policy.saveConclusion(new edu.scnu.campuswall.domain.audit.model.valobj.AuditConclusionVO(
-                "POST", "hash", 2, "APPROVED", "", "MANUAL", clock.instant().plusSeconds(60)), clock.instant());
+                "POST", "hash", 3, "APPROVED", "", "MANUAL", clock.instant().plusSeconds(60)), clock.instant());
         AuditServiceImpl rules = edu.scnu.campuswall.test.TestAuditServices.create(rows, policy, clock);
         AuditEntity queued = rules.queuePost("author", "普通内容", "[]", "[]", "hash", "post");
         assertEquals("WAITING", queued.status());
         assertFalse(rows.isPublicPost("post"));
-        new PostAuditProcessingServiceImpl(rows, rows, rules, clock).processPendingPosts();
-        assertEquals("PENDING", rows.lockById(queued.id()).status());
+        new PostAuditProcessingServiceImpl(rows, rows, rules, clock, rows::complete).processPendingPosts();
+        assertEquals("APPROVED", rows.lockById(queued.id()).status());
         assertEquals("post", rows.lockById(queued.id()).resourceId());
         assertEquals("HISTORY", rows.lockById(queued.id()).source());
-        rules.recordDecision(queued.id(), "REJECTED", "manual", "post");
-        assertEquals("MANUAL", rows.lockById(queued.id()).source());
-        assertFalse(rows.isPublicPost("post"));
+        assertTrue(rows.isPublicPost("post"));
+        assertThrows(edu.scnu.campuswall.types.exception.BusinessException.class,
+                () -> rules.recordDecision(queued.id(), "REJECTED", "manual", "post"));
     }
 
     @Test
@@ -44,7 +99,7 @@ class PostAuditProcessingTest {
         AuditEntity queued = rules.queuePost("author", "bad", "[]", "[]", "hash", "post");
         assertEquals("WAITING", queued.status());
         assertFalse(rows.isPublicPost("post"));
-        new PostAuditProcessingServiceImpl(rows, rows, rules, clock).processPendingPosts();
+        new PostAuditProcessingServiceImpl(rows, rows, rules, clock, rows::complete).processPendingPosts();
         assertEquals("REJECTED", rows.lockById(queued.id()).status());
         assertEquals("PROHIBITED_PHRASE", rows.lockById(queued.id()).source());
         assertFalse(rows.isPublicPost("post"));
@@ -56,7 +111,7 @@ class PostAuditProcessingTest {
         MutableAuditClock clock = new MutableAuditClock();
         IAuditService rules = spy(edu.scnu.campuswall.test.TestAuditServices.create(rows, new MemoryAuditPolicyRepository(), clock));
         AuditEntity queued = rules.queuePost("author", "普通内容", "[]", "[]", "hash", "post");
-        PostAuditProcessingServiceImpl worker = new PostAuditProcessingServiceImpl(rows, rows, rules, clock);
+        PostAuditProcessingServiceImpl worker = new PostAuditProcessingServiceImpl(rows, rows, rules, clock, rows::complete);
         worker.processPendingPosts(); worker.processPendingPosts();
         assertEquals("PENDING", rows.lockById(queued.id()).status());
         verify(rules, times(1)).evaluate(any(AuditEntity.class));
@@ -70,7 +125,7 @@ class PostAuditProcessingTest {
         AuditEntity queued = submit.queuePost("author", "普通内容", "[]", "[]", "hash", "post");
         IAuditService rules = mock(IAuditService.class);
         when(rules.evaluate(any(AuditEntity.class))).thenThrow(new IllegalStateException("private response"));
-        PostAuditProcessingServiceImpl worker = new PostAuditProcessingServiceImpl(rows, rows, rules, clock);
+        PostAuditProcessingServiceImpl worker = new PostAuditProcessingServiceImpl(rows, rows, rules, clock, rows::complete);
         worker.processPendingPosts(); worker.processPendingPosts();
         assertEquals("WAITING", rows.lockById(queued.id()).status());
         verify(rules, times(1)).evaluate(any(AuditEntity.class));

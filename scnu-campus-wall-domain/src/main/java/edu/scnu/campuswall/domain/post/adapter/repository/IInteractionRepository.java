@@ -24,6 +24,8 @@ public interface IInteractionRepository {
     InteractionVO status(String postId, String user);
     PageVO<CommentThreadVO> commentThreads(String postId, boolean byHeat, int page, int size, PagePositionVO cursor);
     Optional<CommentEntity> findComment(String id);
+    /** 持有所属帖子锁后读取并锁定最新评论，避免复用删除前的快照。 */
+    Optional<CommentEntity> lockComment(String id);
     boolean setCommentLike(String commentId, String user, boolean active);
     java.util.Map<String, CommentReactionVO> commentReactions(List<String> ids, String user);
     List<CommentEntity> findComments(List<String> ids);

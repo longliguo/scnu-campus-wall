@@ -22,6 +22,11 @@ public class LocalProfileRepository implements IProfileRepository, edu.scnu.camp
     }
 
     @Override
+    public synchronized Optional<ProfileEntity> lock(String id) {
+        return find(id);
+    }
+
+    @Override
     public List<ProfileEntity> findAll(List<String> ids) {
         return ids.stream().distinct().map(this::find).flatMap(Optional::stream).toList();
     }
@@ -41,6 +46,12 @@ public class LocalProfileRepository implements IProfileRepository, edu.scnu.camp
     @Override
     public Optional<String> findSessionOwner(String token) {
         return Optional.ofNullable(sessions.get(token));
+    }
+
+    /** 注销测试必须移除身份和凭据，不能由无状态替身假装成功。 */
+    public void removeIdentity(String user) {
+        profiles.remove(user);
+        sessions.entrySet().removeIf((Map.Entry<String, String> entry) -> entry.getValue().equals(user));
     }
     @Override
     public edu.scnu.campuswall.types.paging.PageVO<edu.scnu.campuswall.domain.profile.model.entity.UserModerationEntity> listUsers(

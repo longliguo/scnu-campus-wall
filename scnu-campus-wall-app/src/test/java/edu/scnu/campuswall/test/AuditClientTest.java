@@ -185,6 +185,22 @@ class AuditClientTest {
         }
     }
 
+    @Test
+    void qwenSendsTextAndEveryImageInOneMultimodalRequest() throws Exception {
+        HttpClient http = mock(HttpClient.class);
+        respond(http, 200, envelope("stop", "{\"decision\":\"PASS\"}"));
+        assertEquals("PASS", qwen(http).check("POST", "校园内容",
+                List.of("data:image/png;base64,AQ==", "data:image/jpeg;base64,Ag==")));
+        ArgumentCaptor<HttpRequest> request = ArgumentCaptor.forClass(HttpRequest.class);
+        verify(http).send(request.capture(), org.mockito.ArgumentMatchers.<HttpResponse.BodyHandler<String>>any());
+        JSONObject body = JSON.parseObject(requestBody(request.getValue()));
+        com.alibaba.fastjson.JSONArray content = body.getJSONArray("messages").getJSONObject(1).getJSONArray("content");
+        assertEquals(3, content.size());
+        assertEquals("text", content.getJSONObject(0).getString("type"));
+        assertEquals("data:image/png;base64,AQ==", content.getJSONObject(1).getJSONObject("image_url").getString("url"));
+        assertEquals("data:image/jpeg;base64,Ag==", content.getJSONObject(2).getJSONObject("image_url").getString("url"));
+    }
+
     private static String requestBody(HttpRequest request) {
         java.util.concurrent.CompletableFuture<String> result = new java.util.concurrent.CompletableFuture<String>();
         java.io.ByteArrayOutputStream output = new java.io.ByteArrayOutputStream();

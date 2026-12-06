@@ -86,11 +86,11 @@ try {
     }
     let body = { items: [], hasMore: false, nextCursor: null }
     if (url.pathname.endsWith('/posts/browser-post')) body={id:'browser-post',authorId:'other',author:'同学',avatar:'',authorVerified:false,category:'life',categoryLabel:'分享生活',content:'已公开测试帖子',images:[],likes:0,comments:0,liked:false,favorited:false,pinned:false,createdAt:'2026-12-02T00:00:00Z',views:1}
-    if (url.pathname.endsWith('/comments') && request.method==='POST') body={id:'comment-audit',status:'WAITING',reason:'',resourceId:null}
+    if (url.pathname.endsWith('/comments') && request.method==='POST') body={id:'comment-audit',status:process.env.AUDIT_TEST_STATUS || 'WAITING',reason:'',resourceId:null}
     if (url.pathname.endsWith('/categories')) body = [{code:'life',label:'分享生活',publishable:true}]
     if (url.pathname.endsWith('/me')) body = request.method === 'GET'
       ? {id:'user',nickname:'旧昵称',avatar:'',verification:'unverified',role:'student'}
-      : {id:'profile-audit',status:'WAITING',reason:'',resourceId:null}
+      : {id:'profile-audit',status:process.env.AUDIT_TEST_STATUS || 'WAITING',reason:'',resourceId:null}
     if (url.pathname.endsWith('/posts') && request.method === 'POST') body = {id:'post-audit',status:rejected?'REJECTED':'PENDING',reason:rejected?'测试拒绝原因':'',resourceId:null}
     if (url.pathname.endsWith('/me/post-records')) {
       const page = Number(url.searchParams.get('page') || '1')

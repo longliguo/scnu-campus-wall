@@ -64,7 +64,7 @@ public class AliyunContentSafetyPort implements IContentSafetyPort {
             result = convert(client.checkImage(media.get(image).bytes()));
             if (result.decision() != AuditDecisionEnumVO.CONTINUE) return result;
         }
-        return AuditResultVO.next();
+        return new AuditResultVO(AuditDecisionEnumVO.APPROVED, "文本及全部图片审核通过");
     }
 
     private static AuditResultVO convert(AliyunModerationResultDTO result) {

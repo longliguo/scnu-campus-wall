@@ -11,6 +11,18 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class PostApiTest {
     @Test
+    void boundsSearchLengthIncludingEmojiAndAllowsEmptyKeyword() throws Exception {
+        try (ApiClient api = new ApiClient(true)) {
+            for (String keyword : new String[]{"a".repeat(60), "😀".repeat(30), "", "  校园  "}) {
+                api.approvedCall("GET", "/posts?q=" + java.net.URLEncoder.encode(keyword, StandardCharsets.UTF_8), null, null, 200);
+            }
+            for (String keyword : new String[]{"a".repeat(61), "😀".repeat(30) + "a", "😀"}) {
+                api.approvedCall("GET", "/posts?q=" + java.net.URLEncoder.encode(keyword, StandardCharsets.UTF_8), null, null, 400);
+            }
+        }
+    }
+
+    @Test
     void uploadsAndListsPostsByCategoryAndKeyword() throws Exception {
         try (ApiClient api = new ApiClient(true)) {
             String first = api.login("student-a");

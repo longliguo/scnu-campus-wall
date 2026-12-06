@@ -17,7 +17,26 @@ import org.springframework.stereotype.Service;
 /** 业务用例须先锁定提交用户，保证频率检查和写入不可被并发绕过。 */
 @Service
 public class AuditServiceImpl implements IAuditService {
-    private static final int POLICY_VERSION = 2;
+    @Override
+    public void requireCurrentProfileApproval(AuditEntity draft) {
+        if (audits.existsNewerApprovedProfile(draft.authorId(), draft.createTime())) {
+            throw BusinessException.invalid("已有更新的资料申请获批，不能批准旧申请");
+        }
+    }
+
+    @Override
+    public boolean completeProcessing(AuditEntity result, String token, Instant now) {
+        return audits.completeProcessing(result, token, now);
+    }
+
+    @Override
+    public void bindPublishedResource(String id, String resourceId) {
+        if (!audits.bindPublishedResource(id, resourceId)) {
+            throw BusinessException.invalid("审核发布状态已变化");
+        }
+    }
+
+    private static final int POLICY_VERSION = 3;
     private final IAuditRepository audits;
     private final java.time.Clock clock;
     private final edu.scnu.campuswall.domain.audit.adapter.repository.IAuditPolicyRepository policy;
@@ -51,10 +70,15 @@ public class AuditServiceImpl implements IAuditService {
                 new HistoryTextAuditRule((edu.scnu.campuswall.domain.audit.model.valobj.TextAuditContextVO context) -> {
                     edu.scnu.campuswall.domain.audit.model.valobj.AuditConclusionVO conclusion = policy.findConclusion(
                             context.scene(), context.audit().contentHash(), context.audit().ruleVersion(), clock.instant());
-                    if (conclusion == null) return java.util.Optional.empty();
+                    if (conclusion == null) {
+                        AuditEntity approved = audits.findRecentAutomaticApproval(context.scene(), context.audit().contentHash(),
+                                context.audit().ruleVersion(), clock.instant().minus(java.time.Duration.ofDays(30)));
+                        return approved == null ? java.util.Optional.empty() : java.util.Optional.of(
+                                new AuditResultVO(AuditDecisionEnumVO.APPROVED, "复用历史审核通过结论"));
+                    }
                     return java.util.Optional.of(new AuditResultVO("REJECTED".equals(conclusion.status())
-                            ? AuditDecisionEnumVO.REJECTED : AuditDecisionEnumVO.REVIEW,
-                            "REJECTED".equals(conclusion.status()) ? conclusion.reason() : "历史通过，等待人工确认"));
+                            ? AuditDecisionEnumVO.REJECTED : AuditDecisionEnumVO.APPROVED,
+                            "REJECTED".equals(conclusion.status()) ? conclusion.reason() : "复用历史审核通过结论"));
                 }), new SemanticTextAuditRule(semantic), new ContentSafetyTextAuditRule(safety)));
     }
 
@@ -65,6 +89,11 @@ public class AuditServiceImpl implements IAuditService {
 
     @Override
     public boolean isPublicPost(String postId) { return audits.isPublicPost(postId); }
+
+    @Override
+    public boolean removeOwnPostDraft(String id, String author) {
+        return audits.removeOwnPostDraft(id, author, clock.instant());
+    }
 
     @Override
     public AuditEntity queuePost(String author, String text, String imagesJson, String payload, String hash, String postId) {
@@ -84,7 +113,11 @@ public class AuditServiceImpl implements IAuditService {
     @Override
     public AuditEntity evaluate(AuditEntity audit) {
         AuditResultVO result = textChain.check(audit, policy.getSettings());
-        String status = result.decision() == AuditDecisionEnumVO.REJECTED ? "REJECTED" : "PENDING";
+        String status = switch (result.decision()) {
+            case REJECTED -> "REJECTED";
+            case APPROVED -> "APPROVED";
+            default -> "PENDING";
+        };
         String reason = result.reason();
         return new AuditEntity(audit.id(), audit.scene(), audit.authorId(), audit.text(), audit.imagesJson(), audit.payload(),
                 status, reason, audit.resourceId(), audit.ruleVersion(), audit.contentHash(), audit.createTime(), audit.updateTime(), result.source());
@@ -141,7 +174,7 @@ public class AuditServiceImpl implements IAuditService {
     @Override
     public void recordDecision(String id, String status, String reason, String resourceId) {
         if (!Set.of("APPROVED", "REJECTED").contains(status)) throw BusinessException.invalid("审核状态无效");
-        if (reason != null && reason.length() > 500) throw BusinessException.invalid("审核原因最多500字");
+        if (reason != null && reason.length() > 200) throw BusinessException.invalid("审核原因最多200字");
         if ("REJECTED".equals(status) && (reason == null || reason.isBlank())) {
             throw BusinessException.invalid("请填写拒绝原因");
         }

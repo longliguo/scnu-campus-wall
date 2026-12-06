@@ -8,6 +8,11 @@ import java.util.List;
 
 @Mapper
 public interface IAuditDao {
+    int updateApprovedAuditResource(@Param("id") String id, @Param("resourceId") String resourceId);
+    String getNewerApprovedProfileId(@Param("author") String author, @Param("submittedAt") Instant submittedAt);
+    AuditPO getRecentAutomaticApproval(@Param("scene") String scene, @Param("hash") String hash,
+            @Param("version") int version, @Param("since") Instant since);
+    int updateOwnPostDraftDeleted(@Param("id") String id, @Param("author") String author, @Param("now") Instant now);
     boolean getPostPublicReference(@Param("postId") String postId);
     List<String> listDuePostAudits(@Param("now") Instant now, @Param("limit") int limit);
     int updateAuditClaim(@Param("id") String id, @Param("token") String token, @Param("now") Instant now, @Param("deadline") Instant deadline);

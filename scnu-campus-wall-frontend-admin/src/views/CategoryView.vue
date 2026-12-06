@@ -38,8 +38,8 @@ onMounted(refresh)
 
     <p v-if="error" class="error" role="alert">{{ error }}</p>
     <div class="panel"><el-table :data="items" row-key="id" :empty-text="loading ? '正在加载…' : '暂无分类'">
-      <el-table-column prop="label" label="分类名称" min-width="180" />
-      <el-table-column prop="code" label="分类代码" min-width="160" />
+      <el-table-column prop="label" label="分类名称" min-width="180" show-overflow-tooltip />
+      <el-table-column prop="code" label="分类代码" min-width="160" show-overflow-tooltip />
       <el-table-column prop="sortOrder" label="排序" width="100" />
       <el-table-column label="用户发布" width="110"><template #default="{ row }"><el-tag :type="row.publishable ? 'success' : 'info'">{{ row.publishable ? '允许' : '不允许' }}</el-tag></template></el-table-column>
       <el-table-column label="操作" width="100"><template #default="{ row }"><el-button link type="primary" @click="open(row as CategoryItem)">编辑</el-button></template></el-table-column>

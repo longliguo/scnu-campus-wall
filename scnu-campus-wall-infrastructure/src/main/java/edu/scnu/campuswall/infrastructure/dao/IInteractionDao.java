@@ -29,6 +29,7 @@ public interface IInteractionDao {
     List<Long> countCommentLikesByIds(@Param("ids") List<String> ids);
     List<String> listLikedCommentIdsByUserId(@Param("ids") List<String> ids, @Param("userId") String userId);
     CommentPO getCommentById(@Param("id") String id);
+    CommentPO getCommentByIdForUpdate(@Param("id") String id);
 
     List<CommentPO> listRootCommentsByPostId(@Param("postId") String postId, @Param("byHeat") boolean byHeat,
                                            @Param("limit") int limit, @Param("offset") long offset, @Param("cursor") PagePositionVO cursor);

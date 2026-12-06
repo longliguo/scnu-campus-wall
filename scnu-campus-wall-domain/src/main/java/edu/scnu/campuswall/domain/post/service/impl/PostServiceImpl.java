@@ -20,6 +20,7 @@ import java.util.Optional;
 @Service
 public class PostServiceImpl implements IPostService {
     private static final int MIN_SEARCH_LENGTH = 2;
+    private static final int MAX_SEARCH_LENGTH = 60;
 
     private final IPostRepository posts;
     private final IMediaService media;
@@ -52,11 +53,14 @@ public class PostServiceImpl implements IPostService {
     @Override
     public PageVO<PostAggregate> list(String category, String keyword, String author, int page, int size, PagePositionVO cursor) {
         CategoryVO selected = category == null || category.isBlank() ? null : categories.require(category);
-        String query = keyword == null ? "" : keyword.strip().toLowerCase(Locale.ROOT);
+        String query = keyword == null ? "" : keyword.strip();
+        if (query.length() > MAX_SEARCH_LENGTH) {
+            throw BusinessException.invalid("搜索条件最多 60 个字符");
+        }
         if (!query.isEmpty() && query.codePointCount(0, query.length()) < MIN_SEARCH_LENGTH) {
             throw BusinessException.invalid("请输入至少 2 个字符");
         }
-        return queryService.list(selected, query, author, page, size, cursor);
+        return queryService.list(selected, query.toLowerCase(Locale.ROOT), author, page, size, cursor);
     }
 
     @Override
@@ -102,6 +106,8 @@ public class PostServiceImpl implements IPostService {
 
     @Override
     public void remove(String id, String user) {
+        // 旧版待审稿尚未创建帖子，列表中使用审核ID；撤回后不能继续审核或发布。
+        if (audits.removeOwnPostDraft(id, user)) return;
         posts.remove(id, user)
                 .orElseThrow(() -> BusinessException.missing("帖子不存在"));
     }

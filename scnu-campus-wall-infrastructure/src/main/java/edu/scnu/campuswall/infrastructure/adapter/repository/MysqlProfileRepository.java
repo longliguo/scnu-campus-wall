@@ -36,6 +36,11 @@ public class MysqlProfileRepository implements IProfileRepository, edu.scnu.camp
         return find(id, false);
     }
 
+    @Override
+    public Optional<ProfileEntity> lock(String id) {
+        return find(id, true);
+    }
+
     private Optional<ProfileEntity> find(String id, boolean lock) {
         return Optional.ofNullable(profiles.getProfileByCode(id, lock))
                 .map((CampusUserPO row) -> toProfiles(List.of(row)).get(0));

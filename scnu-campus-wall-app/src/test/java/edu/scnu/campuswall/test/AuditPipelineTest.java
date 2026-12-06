@@ -16,11 +16,31 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class AuditPipelineTest {
     @Test
+    void semanticApprovalStopsSafetyAndWorkerPublishesOnlyOnce() {
+        MemoryAuditRepository rows = new MemoryAuditRepository((String id) -> false);
+        MutableAuditClock clock = new MutableAuditClock();
+        List<String> calls = new ArrayList<String>();
+        AuditServiceImpl service = new AuditServiceImpl(rows, new MemoryAuditPolicyRepository(),
+                (AuditEntity audit) -> { calls.add("qwen"); return new AuditResultVO(AuditDecisionEnumVO.APPROVED, "通过"); },
+                (AuditEntity audit) -> { fail("千问通过后不得调用阿里云"); return AuditResultVO.next(); }, clock);
+        AuditEntity draft = service.queuePost("user", "text", "[]", "[]", "hash", "post");
+        edu.scnu.campuswall.domain.audit.service.impl.PostAuditProcessingServiceImpl worker =
+                new edu.scnu.campuswall.domain.audit.service.impl.PostAuditProcessingServiceImpl(rows, rows, service, clock, rows::complete);
+        assertFalse(rows.isPublicPost("post"));
+        worker.processPendingPosts();
+        worker.processPendingPosts();
+        assertEquals("APPROVED", rows.lockById(draft.id()).status());
+        assertEquals("BAILIAN", rows.lockById(draft.id()).source());
+        assertTrue(rows.isPublicPost("post"));
+        assertEquals(List.of("qwen"), calls);
+    }
+
+    @Test
     void uncertainSemanticResultReachesSafetyAndKeepsItsDecision() {
-        for (AuditDecisionEnumVO decision : List.of(AuditDecisionEnumVO.CONTINUE, AuditDecisionEnumVO.REVIEW, AuditDecisionEnumVO.REJECTED)) {
+        for (AuditDecisionEnumVO decision : List.of(AuditDecisionEnumVO.CONTINUE, AuditDecisionEnumVO.APPROVED, AuditDecisionEnumVO.REVIEW, AuditDecisionEnumVO.REJECTED)) {
             edu.scnu.campuswall.infrastructure.gateway.QwenAuditClient client = org.mockito.Mockito.mock(edu.scnu.campuswall.infrastructure.gateway.QwenAuditClient.class);
-            org.mockito.Mockito.when(client.check("POST", "text")).thenReturn("REVIEW");
-            edu.scnu.campuswall.infrastructure.adapter.port.QwenSemanticAuditPort semantic = new edu.scnu.campuswall.infrastructure.adapter.port.QwenSemanticAuditPort(client);
+            org.mockito.Mockito.when(client.check("POST", "text", List.of())).thenReturn("REVIEW");
+            edu.scnu.campuswall.infrastructure.adapter.port.QwenSemanticAuditPort semantic = new edu.scnu.campuswall.infrastructure.adapter.port.QwenSemanticAuditPort(client, org.mockito.Mockito.mock(edu.scnu.campuswall.domain.post.service.IMediaService.class));
             List<String> calls = new ArrayList<String>();
             AuditServiceImpl service = new AuditServiceImpl(new MemoryAuditRepository((String id) -> false),
                     new MemoryAuditPolicyRepository(), semantic, (AuditEntity audit) -> {
@@ -29,13 +49,13 @@ class AuditPipelineTest {
             AuditEntity draft = service.queuePost("user", "text", "[]", "[]", "hash", "post");
             AuditEntity result = service.evaluate(draft);
             assertEquals(List.of("aliyun"), calls);
-            assertEquals(decision == AuditDecisionEnumVO.REJECTED ? "REJECTED" : "PENDING", result.status());
+            assertEquals(decision == AuditDecisionEnumVO.REJECTED ? "REJECTED" : decision == AuditDecisionEnumVO.APPROVED ? "APPROVED" : "PENDING", result.status());
             assertEquals(decision == AuditDecisionEnumVO.CONTINUE ? null : "ALIYUN", result.source());
         }
     }
 
     @Test
-    void localAndHistoryPrecedeSemanticAndSafetyAndAllPassStillNeedsManualReview() {
+    void localRulesPrecedeHistoricalApproval() {
         MemoryAuditPolicyRepository policy = new MemoryAuditPolicyRepository();
         MutableAuditClock clock = new MutableAuditClock();
         List<String> calls = new ArrayList<String>();
@@ -46,9 +66,9 @@ class AuditPipelineTest {
         assertEquals("PENDING", service.evaluate(draft).status());
         assertEquals(List.of("qwen", "aliyun"), calls);
         calls.clear();
-        policy.saveConclusion(new AuditConclusionVO("POST", "hash", 2, "APPROVED", "", "MANUAL",
+        policy.saveConclusion(new AuditConclusionVO("POST", "hash", 3, "APPROVED", "", "MANUAL",
                 clock.instant().plusSeconds(60)), clock.instant());
-        assertEquals("PENDING", service.evaluate(draft).status());
+        assertEquals("APPROVED", service.evaluate(draft).status());
         assertTrue(calls.isEmpty());
         policy.rules = List.of(new AuditRuleVO(List.of("正文"), "REJECT"));
         service.refreshRules();
@@ -76,21 +96,21 @@ class AuditPipelineTest {
             MutableAuditClock clock = new MutableAuditClock();
             AuditServiceImpl service = TestAuditServices.create(rows, new MemoryAuditPolicyRepository(), clock);
             AuditEntity draft = service.submitDraft("user", scene, "正文", "[]", "[]", "hash");
-            new edu.scnu.campuswall.domain.audit.service.impl.PostAuditProcessingServiceImpl(rows, rows, service, clock).processPendingPosts();
+            new edu.scnu.campuswall.domain.audit.service.impl.PostAuditProcessingServiceImpl(rows, rows, service, clock, rows::complete).processPendingPosts();
             assertEquals("PENDING", rows.lockById(draft.id()).status());
             assertNull(rows.lockById(draft.id()).resourceId());
         }
     }
 
     @Test
-    void historicalApprovalStillRequiresManualReview() {
+    void historicalApprovalPassesWithoutRemoteChecks() {
         MutableAuditClock clock = new MutableAuditClock();
         MemoryAuditPolicyRepository policy = new MemoryAuditPolicyRepository();
-        policy.saveConclusion(new AuditConclusionVO("POST", "hash", 2, "APPROVED", "", "MANUAL",
+        policy.saveConclusion(new AuditConclusionVO("POST", "hash", 3, "APPROVED", "", "MANUAL",
                 clock.instant().plusSeconds(60)), clock.instant());
         AuditServiceImpl service = edu.scnu.campuswall.test.TestAuditServices.create(new MemoryAuditRepository((String id) -> false), policy, clock);
         AuditEntity queued = service.queuePost("user", "text", "[]", "[]", "hash", "post");
-        assertEquals("PENDING", service.evaluate(queued).status());
+        assertEquals("APPROVED", service.evaluate(queued).status());
         assertEquals("HISTORY", service.evaluate(queued).source());
     }
 

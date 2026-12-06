@@ -27,8 +27,8 @@ async function toggle(item: UserItem) {
     <form class="filters" @submit.prevent="search"><label for="user-keyword">查找用户</label><el-input id="user-keyword" v-model="keyword" name="keyword" placeholder="昵称或用户 ID" maxlength="100"  /><el-button type="primary" native-type="submit">查询</el-button></form>
     <p v-if="actionError" class="error" role="alert">{{ actionError }}</p>
     <div class="panel"><el-table :data="items" row-key="id" empty-text="暂无内容">
-      <el-table-column prop="nickname" label="用户" min-width="180" />
-      <el-table-column prop="userCode" label="用户 ID" min-width="180" />
+      <el-table-column prop="nickname" label="用户" min-width="180" show-overflow-tooltip />
+      <el-table-column prop="userCode" label="用户 ID" min-width="180" show-overflow-tooltip />
       <el-table-column label="注册时间" min-width="180"><template #default="{ row: item }"><span class="time-cell">{{ date(item.createdAt) }}</span></template></el-table-column>
       <el-table-column label="状态" width="110"><template #default="{ row: item }"><el-tag :type="item.banned ? 'danger' : 'success'">{{ item.banned ? '已封禁' : '正常' }}</el-tag></template></el-table-column>
       <el-table-column label="操作" width="100"><template #default="{ row: item }"><el-button link :type="item.banned ? 'primary' : 'danger'" :disabled="!!busy" @click="toggle(item as UserItem)">{{ busy === item.userCode ? '处理中…' : item.banned ? '解封' : '封禁' }}</el-button></template></el-table-column>

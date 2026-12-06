@@ -58,6 +58,10 @@ function selectContact(type: string) {
 
 function saveContact() {
   const account = draftAccount.value.trim()
+  if (account && !(draftType.value === 'qq' ? /^[0-9]{5,15}$/ : /^[a-zA-Z0-9_-]{4,32}$/).test(account)) {
+    uni.showToast({ title: '请输入有效的微信或 QQ 联系方式', icon: 'none' })
+    return
+  }
   contactType.value = account ? draftType.value : ''
   contactAccount.value = account
   sheet.value = ''
@@ -148,7 +152,7 @@ async function publish() {
           </button>
         </view>
         <text class="contact-title account-title">联系账号</text>
-        <input v-model="draftAccount" class="account-input" maxlength="32" :placeholder="draftType === 'qq' ? '请输入QQ账号' : '请输入微信账号'" />
+        <input v-model="draftAccount" class="account-input" :maxlength="draftType === 'qq' ? 15 : 32" :placeholder="draftType === 'qq' ? '请输入QQ账号' : '请输入微信账号'" />
         <view class="pair contact-actions">
           <button class="cancel" @tap="sheet = ''">取消</button><button class="wall-action" @tap="saveContact">确定</button>
         </view>

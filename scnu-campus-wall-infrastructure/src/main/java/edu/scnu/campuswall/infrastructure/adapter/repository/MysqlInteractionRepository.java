@@ -131,6 +131,13 @@ public class MysqlInteractionRepository implements IInteractionRepository {
                 .filter((CommentEntity comment) -> comment.authorId() != null).findFirst();
     }
 
+    @Override
+    public Optional<CommentEntity> lockComment(String id) {
+        CommentPO row = interactions.getCommentByIdForUpdate(id);
+        return row == null ? Optional.empty() : toComments(List.of(row)).stream()
+                .filter((CommentEntity comment) -> comment.authorId() != null).findFirst();
+    }
+
     private List<CommentEntity> toComments(List<CommentPO> rows) {
         if (rows.isEmpty()) return List.of();
         Map<String, String> authors = new HashMap<String, String>();

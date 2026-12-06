@@ -16,6 +16,7 @@ public interface IInteractionService {
     boolean like(String postId, String user, boolean active);
     CommentEntity requireReplyTarget(String postId, String commentId);
     CommentEntity requireComment(String postId, String commentId);
+    CommentEntity lockComment(String postId, String commentId);
     boolean likeComment(String commentId, String user, boolean active);
     java.util.Map<String, CommentReactionVO> commentReactions(List<String> ids, String user);
     List<CommentEntity> findComments(List<String> ids);

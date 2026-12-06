@@ -41,7 +41,7 @@
     <select id="listUsersForModeration" resultMap="campus_userTableRow">
         SELECT id, user_code, nickname, is_banned, create_time FROM campus_user
         WHERE is_deleted = 0
-        <if test="keyword != ''">AND (user_code = #{keyword} OR nickname LIKE CONCAT('%', #{keyword}, '%'))</if>
+        <if test="keyword != ''">AND (user_code = CAST(#{keyword} AS BINARY) OR nickname LIKE CONCAT('%', #{keyword}, '%'))</if>
         <if test="cursor != null">AND (create_time &lt; #{cursor.time} OR (create_time = #{cursor.time} AND id &lt; #{cursor.id}))</if>
         ORDER BY create_time DESC, id DESC LIMIT #{limit}
     </select>
@@ -49,12 +49,12 @@
     <select id="listUsersForModerationPage" resultMap="campus_userTableRow">
         SELECT id, user_code, nickname, is_banned, create_time FROM campus_user
         WHERE is_deleted = 0
-        <if test="keyword != ''">AND (user_code = #{keyword} OR nickname LIKE CONCAT('%', #{keyword}, '%'))</if>
+        <if test="keyword != ''">AND (user_code = CAST(#{keyword} AS BINARY) OR nickname LIKE CONCAT('%', #{keyword}, '%'))</if>
         ORDER BY create_time DESC, id DESC LIMIT #{limit} OFFSET #{offset}
     </select>
     <select id="countUsersForModeration" resultType="long">
         SELECT COUNT(*) FROM campus_user
         WHERE is_deleted = 0
-        <if test="keyword != ''">AND (user_code = #{keyword} OR nickname LIKE CONCAT('%', #{keyword}, '%'))</if>
+        <if test="keyword != ''">AND (user_code = CAST(#{keyword} AS BINARY) OR nickname LIKE CONCAT('%', #{keyword}, '%'))</if>
     </select>
 </mapper>

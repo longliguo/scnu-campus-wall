@@ -14,6 +14,7 @@ CREATE TABLE IF NOT EXISTS content_audit (
  content_hash varchar(64) NOT NULL COMMENT '内容摘要',
  create_time datetime(3) NOT NULL COMMENT '提交时间',
  update_time datetime(3) NOT NULL COMMENT '更新时间',
+ is_deleted tinyint(1) NOT NULL DEFAULT 0 COMMENT '旧版未落库帖子稿件是否已删除',
  PRIMARY KEY (id),
  KEY idx_audit_author_time (author_id,create_time,id),
  KEY idx_audit_status_time (status,create_time,id),

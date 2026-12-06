@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="localAdminFixture">
+    <insert id="admin">INSERT INTO admin_user (id, username, password_hash) VALUES (#{id}, #{id}, #{hash})</insert>
+    <delete id="removeAdmin">DELETE FROM admin_user WHERE id=#{id} AND username=#{id}</delete>
+    <delete id="removeProfileAudits">DELETE FROM content_audit WHERE scene='PROFILE' AND author_id=#{user} AND id IN (#{older}, #{newer})</delete>
+    <delete id="removeProfileConclusions">DELETE FROM audit_conclusion WHERE scene='PROFILE' AND content_hash IN (#{olderHash}, #{newerHash}) AND policy_version=3</delete>
+    <delete id="removeUser">DELETE FROM campus_user WHERE user_code=#{user}</delete>
+    <insert id="user">INSERT INTO campus_user (user_code, nickname) VALUES (#{id}, '管理端联调测试')</insert>
+    <insert id="namedUser">INSERT INTO campus_user (user_code,nickname,create_time,update_time) VALUES (#{user},#{name},#{time},#{time})</insert>
+    <update id="tiePosts">UPDATE post SET create_time=#{time} WHERE author_id=(SELECT id FROM campus_user WHERE user_code=#{user})</update>
+    <update id="tieComments">UPDATE post_comment SET create_time=#{time} WHERE author_id=(SELECT id FROM campus_user WHERE user_code=#{user})</update>
+    <update id="tieReports">UPDATE post_report SET create_time=#{time} WHERE reporter_id=(SELECT id FROM campus_user WHERE user_code=#{user})</update>
+    <update id="tieFeedback">UPDATE feedback SET create_time=#{time} WHERE user_id=(SELECT id FROM campus_user WHERE user_code=#{user})</update>
+    <insert id="category">INSERT INTO post_category (code, label, sort_order, is_publishable) VALUES (#{id}, '联调测试分类', 100, 1)</insert>
+    <select id="countPostTasks" resultType="long">SELECT COUNT(*) FROM task WHERE task_type='post_search_sync' AND business_id=#{post}</select>
+    <select id="listPendingPostTaskIds" resultType="long">SELECT id FROM task WHERE task_type='post_search_sync' AND business_id=#{post} AND status=0 ORDER BY id</select>
+    <select id="countUnsuccessfulPostTasks" resultType="long">SELECT COUNT(*) FROM task WHERE task_type='post_search_sync' AND business_id=#{post} AND status!=1</select>
+    <select id="getAuditNextAttemptTime" resultType="java.time.Instant">SELECT next_attempt_time FROM content_audit WHERE id=#{id}</select>
+    <select id="countVisibleReportsByPost" resultType="long">SELECT COUNT(*) FROM post_report WHERE post_id=#{post} AND is_deleted=0</select>
+    <delete id="removeExactAuditConclusion">DELETE FROM audit_conclusion WHERE scene=#{scene} AND content_hash=#{hash} AND policy_version=#{version}</delete>
+    <delete id="removeExactAudit">DELETE FROM content_audit WHERE id=#{id} AND author_id=#{user}</delete>
+    <delete id="removePostConclusions">DELETE FROM audit_conclusion WHERE scene='POST' AND policy_version=3 AND content_hash IN (SELECT content_hash FROM content_audit WHERE scene='POST' AND author_id=#{user} AND resource_id=#{post})</delete>
+    <delete id="removePostAudits">DELETE FROM content_audit WHERE scene='POST' AND author_id=#{user} AND resource_id=#{post}</delete>
+    <delete id="removePostNotifications">DELETE FROM notification WHERE post_id=#{post}</delete>
+    <delete id="removePostCommentLikes">DELETE FROM comment_like WHERE comment_id IN (SELECT id FROM post_comment WHERE post_id=#{post})</delete>
+    <delete id="removePostLikes">DELETE FROM post_like WHERE post_id=#{post}</delete>
+    <delete id="removePostFavorites">DELETE FROM post_favorite WHERE post_id=#{post}</delete>
+    <delete id="removePostComments">DELETE FROM post_comment WHERE post_id=#{post}</delete>
+    <delete id="removePostTasks">DELETE FROM task WHERE task_type='post_search_sync' AND business_id=#{post}</delete>
+    <delete id="removePost">DELETE FROM post WHERE id=#{post} AND author_id=(SELECT id FROM campus_user WHERE user_code=#{user})</delete>
+    <delete id="removeCategory">DELETE FROM post_category WHERE code=#{category}</delete>
+    <select id="getTestReportId" resultType="string">SELECT id FROM post_report WHERE post_id=#{post} AND reporter_id=(SELECT id FROM campus_user WHERE user_code=#{user})</select>
+    <select id="getTestReportAdmin" resultType="string">SELECT processed_by FROM post_report WHERE id=#{id}</select>
+    <select id="getTestReportStatus" resultType="string">SELECT status FROM post_report WHERE id=#{id}</select>
+    <select id="getTestFeedbackId" resultType="string">SELECT id FROM feedback WHERE content=#{content} AND user_id=(SELECT id FROM campus_user WHERE user_code=#{user})</select>
+    <select id="getTestFeedbackAdmin" resultType="string">SELECT processed_by FROM feedback WHERE id=#{id}</select>
+    <select id="getTestFeedbackRemark" resultType="string">SELECT processing_remark FROM feedback WHERE id=#{id}</select>
+    <select id="getTestCategoryLabel" resultType="string">SELECT label FROM post_category WHERE code=#{category}</select>
+    <delete id="removeTestReport">DELETE FROM post_report WHERE post_id=#{post} AND reporter_id=(SELECT id FROM campus_user WHERE user_code=#{user})</delete>
+    <delete id="removeTestFeedback">DELETE FROM feedback WHERE content=#{content} AND user_id=(SELECT id FROM campus_user WHERE user_code=#{user})</delete>
+</mapper>

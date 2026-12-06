@@ -55,7 +55,7 @@ public class InteractionCaseImpl implements IInteractionCase {
     public CommentReactionVO likeComment(String postId, String commentId, String user, boolean active) {
         CommentEntity target = interactions.requireComment(postId, commentId);
         lockPost(postId, user, target.authorId());
-        CommentEntity comment = interactions.requireComment(postId, commentId);
+        CommentEntity comment = interactions.lockComment(postId, commentId);
         if (interactions.likeComment(commentId, user, active)) {
             notifications.like(comment.authorId(), user, postId, commentId,
                     comment.content().isEmpty() ? "[图片]" : comment.content(), active);
