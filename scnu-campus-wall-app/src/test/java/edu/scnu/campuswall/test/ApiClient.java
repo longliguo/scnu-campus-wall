@@ -125,4 +125,7 @@ final class ApiClient implements AutoCloseable {
     public void close() {
         context.close();
     }
+
+    java.net.URI chatSocketUri() { return java.net.URI.create("ws://127.0.0.1:" + context.getWebServer().getPort() + "/ws/chat"); }
+    <T> T bean(Class<T> type) { return context.getBean(type); }
 }

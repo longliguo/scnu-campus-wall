@@ -20,6 +20,7 @@ class PersistenceTableShapeTest {
         String schema = Files.readString(root.resolve("docs/database/mysql-schema.sql"));
         String[][] mappings = {{"PostPO", "post"}, {"CommentPO", "post_comment"},
                 {"MediaPO", "media_object"}, {"NotificationPO", "notification"},
+                {"ChatConversationPO", "chat_conversation"}, {"ChatMemberPO", "chat_member"}, {"ChatMessagePO", "chat_message"},
                 {"CampusUserPO", "campus_user"}, {"TaskPO", "task"}, {"PostMediaPO", "post_media"},
                 {"PostCategoryPO", "post_category"}, {"PostFavoritePO", "post_favorite"},
                 {"AdminAccountPO", "admin_user"}, {"ReportPO", "post_report"}, {"ReportMediaPO", "report_media"}, {"FeedbackPO", "feedback"},

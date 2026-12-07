@@ -90,7 +90,7 @@ onReachBottom(() => { void load(false) })
         <text class="brand">南海华师校园墙</text>
         <button class="search row" @tap="go('discover')"><WallIcon name="search" /><text>搜索帖子</text></button>
       </view>
-      <image class="campus-landmark" src="/static/wall/campus-landmark.svg" mode="aspectFit" aria-hidden="true" />
+      <image class="campus-landmark" src="/static/wall/campus-wall.svg" mode="aspectFit" aria-hidden="true" />
     </view>
     <HotStrip v-if="hot.length" :posts="hot" @open="openPost" />
     <scroll-view scroll-x class="filters">
@@ -126,7 +126,7 @@ onReachBottom(() => { void load(false) })
 .filter-items { display: inline-flex; align-items: stretch; padding: 0 10rpx; }
 .filter { flex: none; min-height: 80rpx; display: flex; align-items: center; justify-content: center; padding: 0 18rpx; background: transparent; color: #757575; font-size: 26rpx; border-radius: 0; border: 0; border-bottom: 5rpx solid transparent; }
 .filter.current { color: var(--wall-primary); font-weight: 750; border-bottom-color: var(--wall-primary); }
-.campus-landmark { position: absolute; right: 20rpx; bottom: -18rpx; width: 170rpx; height: 120rpx; opacity: .16; pointer-events: none; }
+.campus-landmark { position: absolute; right: 20rpx; bottom: -18rpx; width: 300rpx; height: 200rpx; pointer-events: none; }
 .feed { padding: 14rpx 22rpx 0; }
 .feed-empty { min-height: 420rpx; display: flex; align-items: center; justify-content: center; }
 .feed-end { display: block; color: #888; text-align: center; padding: 27rpx; font-size: 24rpx; }

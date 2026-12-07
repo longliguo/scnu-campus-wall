@@ -71,7 +71,7 @@ public class AdminSecurityConfig {
     @Order(2)
     SecurityFilterChain campusSecurity(HttpSecurity http) throws Exception {
         // 该链不接受管理员会话作为校园身份，现有入口仍完整校验 Bearer 凭证。
-        http.securityMatcher("/api/v1/**")
+        http.securityMatcher("/api/v1/**", "/ws/chat")
                 .csrf((org.springframework.security.config.annotation.web.configurers.CsrfConfigurer<HttpSecurity> csrf) -> csrf.disable())
                 .sessionManagement((org.springframework.security.config.annotation.web.configurers.SessionManagementConfigurer<HttpSecurity> sessions) ->
                         sessions.sessionCreationPolicy(org.springframework.security.config.http.SessionCreationPolicy.STATELESS))

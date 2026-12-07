@@ -108,7 +108,7 @@ onReachBottom(() => { if (active.value) void load(false) })
 
 <style scoped>
 .discover { min-height: calc(100vh - 44px); display: flex; flex-direction: column; background: #fff; }
-.search-panel { padding: 20rpx 32rpx 16rpx; background: #fff; }
+.search-panel { padding: 20rpx 32rpx 16rpx; background: url("/static/wall/campus-teaching.svg") right bottom / 350rpx auto no-repeat, linear-gradient(135deg, #fff, var(--wall-soft)); }
 .search-field { height: 68rpx; background: var(--wall-soft); gap: 0; border-radius: 16rpx; }
 .search-input { flex: 1; min-width: 0; padding-right: 16rpx; font-size: 29rpx; }
 .search-action { background: transparent; display: flex; justify-content: center; align-items: center; width: 70rpx; min-height: 68rpx; padding: 0; }

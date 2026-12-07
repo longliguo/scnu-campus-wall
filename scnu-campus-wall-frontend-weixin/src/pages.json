@@ -83,6 +83,14 @@
         "navigationBarTextStyle": "white",
         "navigationBarBackgroundColor": "#2f343b"
       }
+    },
+    {
+      "path": "pages/chat/index",
+      "style": {
+        "navigationBarTitleText": "私信",
+        "navigationBarBackgroundColor": "#f5f7fa",
+        "disableScroll": true
+      }
     }
   ],
   "globalStyle": {

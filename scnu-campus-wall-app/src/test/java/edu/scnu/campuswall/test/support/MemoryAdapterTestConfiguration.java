@@ -16,6 +16,7 @@ import static org.mockito.Mockito.mock;
 /** 仅测试显式导入，不参与正式应用扫描和打包。 */
 @TestConfiguration(proxyBeanMethods = false)
 public class MemoryAdapterTestConfiguration {
+ @Bean MemoryChatRepository chatRepository() { return new MemoryChatRepository(); }
  @Bean edu.scnu.campuswall.domain.audit.adapter.port.IAuditConfigurationPort auditConfiguration() {
   return mock(edu.scnu.campuswall.domain.audit.adapter.port.IAuditConfigurationPort.class);
  }

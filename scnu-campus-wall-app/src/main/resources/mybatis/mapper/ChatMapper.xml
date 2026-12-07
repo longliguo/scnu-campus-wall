@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="edu.scnu.campuswall.infrastructure.dao.IChatDao">
+ <resultMap id="ChatConversationPO" type="edu.scnu.campuswall.infrastructure.dao.po.ChatConversationPO" autoMapping="false">
+  <id property="id" column="id"/>
+  <result property="firstUserId" column="first_user_id"/>
+  <result property="secondUserId" column="second_user_id"/>
+  <result property="lastSeq" column="last_seq"/>
+  <result property="createTime" column="create_time"/>
+  <result property="updateTime" column="update_time"/>
+ </resultMap>
+ <resultMap id="ChatMemberPO" type="edu.scnu.campuswall.infrastructure.dao.po.ChatMemberPO" autoMapping="false">
+  <id property="id" column="id"/>
+  <result property="conversationId" column="conversation_id"/>
+  <result property="userId" column="user_id"/>
+  <result property="lastReadSeq" column="last_read_seq"/>
+  <result property="lastMessageId" column="last_message_id"/>
+  <result property="lastMessageTime" column="last_message_time"/>
+  <result property="createTime" column="create_time"/>
+  <result property="updateTime" column="update_time"/>
+ </resultMap>
+ <resultMap id="ChatMessagePO" type="edu.scnu.campuswall.infrastructure.dao.po.ChatMessagePO" autoMapping="false">
+  <id property="id" column="id"/>
+  <result property="conversationId" column="conversation_id"/>
+  <result property="seqNo" column="seq_no"/>
+  <result property="senderId" column="sender_id"/>
+  <result property="clientMessageId" column="client_message_id"/>
+  <result property="content" column="content"/>
+  <result property="createTime" column="create_time"/>
+  <result property="updateTime" column="update_time"/>
+ </resultMap>
+ <sql id="conversationColumns">id,first_user_id,second_user_id,last_seq,create_time,update_time</sql>
+ <sql id="memberColumns">id,conversation_id,user_id,last_read_seq,last_message_id,last_message_time,create_time,update_time</sql>
+ <sql id="messageColumns">id,conversation_id,seq_no,sender_id,client_message_id,content,create_time,update_time</sql>
+ <insert id="insertConversation">INSERT INTO chat_conversation(id,first_user_id,second_user_id,last_seq) VALUES(#{row.id},#{row.firstUserId},#{row.secondUserId},0) ON DUPLICATE KEY UPDATE id=id</insert>
+ <select id="getConversationByPair" resultMap="ChatConversationPO">SELECT <include refid="conversationColumns"/> FROM chat_conversation WHERE first_user_id=#{first} AND second_user_id=#{second} FOR UPDATE</select>
+ <select id="getConversationById" resultMap="ChatConversationPO">SELECT <include refid="conversationColumns"/> FROM chat_conversation WHERE id=#{id}<if test="lock"> FOR UPDATE</if></select>
+ <select id="listConversationsByIds" resultMap="ChatConversationPO">SELECT <include refid="conversationColumns"/> FROM chat_conversation WHERE id IN <foreach collection="ids" item="id" open="(" close=")" separator=",">#{id}</foreach></select>
+ <insert id="insertMember">INSERT INTO chat_member(id,conversation_id,user_id,last_read_seq,last_message_time) VALUES(#{row.id},#{row.conversationId},#{row.userId},0,#{row.lastMessageTime}) ON DUPLICATE KEY UPDATE id=id</insert>
+ <select id="listMembersByConversationIds" resultMap="ChatMemberPO">SELECT <include refid="memberColumns"/> FROM chat_member WHERE conversation_id IN <foreach collection="ids" item="id" open="(" close=")" separator=",">#{id}</foreach></select>
+ <select id="listMembersByUser" resultMap="ChatMemberPO">SELECT <include refid="memberColumns"/> FROM chat_member WHERE user_id=#{user}
+ <if test="time != null">AND (last_message_time &lt; #{time} OR (last_message_time=#{time} AND conversation_id &lt; #{id}))</if>
+ ORDER BY last_message_time DESC,conversation_id DESC LIMIT #{limit}</select>
+ <select id="getMessageByClientId" resultMap="ChatMessagePO">SELECT <include refid="messageColumns"/> FROM chat_message WHERE sender_id=#{sender} AND client_message_id=#{client}</select>
+ <select id="listMessagesByIds" resultMap="ChatMessagePO">SELECT <include refid="messageColumns"/> FROM chat_message WHERE id IN <foreach collection="ids" item="id" open="(" close=")" separator=",">#{id}</foreach></select>
+ <select id="listUnreadCounts" resultType="long">
+ SELECT (SELECT COUNT(*) FROM chat_message AS m WHERE m.conversation_id=c.conversation_id AND m.seq_no>c.last_read_seq AND m.sender_id != #{user})
+ FROM chat_member AS c WHERE c.user_id=#{user} AND c.conversation_id IN <foreach collection="ids" item="id" open="(" close=")" separator=",">#{id}</foreach> ORDER BY c.conversation_id
+ </select>
+ <select id="listMessages" resultMap="ChatMessagePO">SELECT <include refid="messageColumns"/> FROM chat_message WHERE conversation_id=#{chat}
+ <if test="before != null">AND seq_no &lt; #{before}</if><if test="after != null">AND seq_no > #{after}</if>
+ ORDER BY seq_no <choose><when test="after != null">ASC</when><otherwise>DESC</otherwise></choose> LIMIT #{limit}</select>
+ <insert id="insertMessage">INSERT INTO chat_message(id,conversation_id,seq_no,sender_id,client_message_id,content,create_time,update_time) VALUES(#{row.id},#{row.conversationId},#{row.seqNo},#{row.senderId},#{row.clientMessageId},#{row.content},#{row.createTime},#{row.updateTime})</insert>
+ <update id="updateConversationSeq">UPDATE chat_conversation SET last_seq=#{seq} WHERE id=#{id}</update>
+ <update id="updateMemberSummary">UPDATE chat_member SET last_message_id=#{message},last_message_time=#{time} WHERE conversation_id=#{chat}</update>
+ <update id="updateMemberRead">UPDATE chat_member SET last_read_seq=GREATEST(last_read_seq,#{seq}) WHERE conversation_id=#{chat} AND user_id=#{user}</update>
+</mapper>

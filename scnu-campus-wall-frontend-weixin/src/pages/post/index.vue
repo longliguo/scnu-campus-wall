@@ -2,6 +2,7 @@
 import { nextTick, shallowRef } from 'vue'
 import { onLoad, onUnload, onReachBottom, onShareAppMessage } from '@dcloudio/uni-app'
 import { api } from '../../api/community'
+import { chatApi } from '../../api/chat'
 import { imageUrl, message, showError } from '../../api/client'
 import type { Comment, Post } from '../../api/types'
 import { usePagedList } from '../../composables/usePagedList'
@@ -180,8 +181,12 @@ function copyContact() {
   if (post.value?.contactAccount) uni.setClipboardData({ data: post.value.contactAccount })
 }
 
-function openDirectMessage() {
-  uni.showToast({ title: '私信功能暂未开放', icon: 'none' })
+async function openDirectMessage() {
+  if (!post.value || !requireSession()) return
+  try {
+    const chat = await chatApi.create(post.value.authorId)
+    uni.navigateTo({ url: '/pages/chat/index?id=' + chat.id })
+  } catch (error) { showError(error) }
 }
 
 function share() {

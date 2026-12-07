@@ -17,6 +17,7 @@ logging:
   threshold:
     console: INFO
   level:
+    edu.scnu.campuswall.infrastructure.dao.IChatDao: "OFF"
     edu.scnu.campuswall.infrastructure.dao.IAuditDao: "OFF"
     edu.scnu.campuswall.infrastructure.dao.IAdminAccountDao: "OFF"
     edu.scnu.campuswall.infrastructure.dao.IProfileDao.listUsersForModeration: "OFF"

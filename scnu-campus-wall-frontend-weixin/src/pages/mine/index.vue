@@ -174,7 +174,7 @@ onShareAppMessage(() => ({ title: '南海华师校园墙', path: '/pages/campus/
 
 <style scoped>
 .mine { min-height: 100vh; }
-.profile-head { background: linear-gradient(135deg, #fff, var(--wall-soft)); }
+.profile-head { background: url("/static/wall/campus-library.svg") right top / 350rpx auto no-repeat, linear-gradient(135deg, #fff, var(--wall-soft)); }
 .identity { padding: 26rpx 28rpx 18rpx; gap: 20rpx; }
 .profile-avatar { width: 98rpx; height: 98rpx; }
 .identity-text { flex: 1; min-width: 0; }
