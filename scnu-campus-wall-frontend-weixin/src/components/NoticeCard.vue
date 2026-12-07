@@ -37,12 +37,12 @@ defineEmits<{ reply: [notice: Notice] }>()
 .actor-name, .notice-time { display: block; }
 .actor-name { color: #495d83; font-size: 24rpx; }
 .actor-line { display: flex; align-items: center; gap: 6rpx; }
-.verified-mark { flex: none; padding: 2rpx 5rpx; border-radius: 4rpx; background: #167cde; color: #fff; font-size: 16rpx; line-height: 1.25; }
+.verified-mark { flex: none; padding: 2rpx 5rpx; border-radius: 4rpx; background: var(--wall-primary); color: #fff; font-size: 16rpx; line-height: 1.25; }
 .notice-time { color: #777; font-size: 22rpx; }
 .reply { gap: 5rpx; border: 1rpx solid #f1f1f1; border-radius: 30rpx; padding: 7rpx 12rpx; color: #333; background: #fff; font-size: 24rpx; }
 .reply .wall-icon { width: 22rpx; height: 22rpx; }
 .notice-content { display: block; color: #171717; margin-top: 9rpx; white-space: pre-wrap; overflow-wrap: anywhere; }
 .original { width: 100%; min-height: 61rpx; margin-top: 15rpx; padding: 8rpx 12rpx; border-radius: 3rpx; gap: 9rpx; text-align: left; background: #f1f1f1; color: #686868; font-size: 25rpx; }
-.original-tag { flex: none; color: white; background: #0864f2; padding: 2rpx 7rpx; font-size: 23rpx; }
+.original-tag { flex: none; color: white; background: var(--wall-primary); padding: 2rpx 7rpx; font-size: 23rpx; }
 .original-preview { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 </style>

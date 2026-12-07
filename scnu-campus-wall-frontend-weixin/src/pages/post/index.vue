@@ -339,7 +339,7 @@ onShareAppMessage(() => ({ title: post.value?.content.slice(0, 48) || '南海华
 </template>
 
 <style scoped>
-.detail { min-height: calc(100vh - 44px); padding-bottom: calc(96rpx + env(safe-area-inset-bottom)); background: #f3f3f3; }
+.detail { min-height: calc(100vh - 44px); padding-bottom: calc(96rpx + env(safe-area-inset-bottom)); background: var(--wall-background); }
 .post-section { background: #fff; padding: 22rpx 24rpx 18rpx; }
 .author-row { gap: 14rpx; }
 .author { flex: 1; min-width: 0; color: #333; font-size: 28rpx; }
@@ -352,12 +352,12 @@ onShareAppMessage(() => ({ title: post.value?.content.slice(0, 48) || '南海华
 .photos.four-photos { grid-template-columns: repeat(2, 1fr); width: 61%; }
 .photos image { width: 100%; height: 150rpx; border-radius: 8rpx; }
 .post-footer { gap: 8rpx; flex-wrap: wrap; }
-.post-footer .wall-tag { background: #f1f2ff; color: #2869b9; }
+.post-footer .wall-tag { background: var(--wall-soft); color: #2869b9; }
 .like-count { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .actions { gap: 12rpx; margin-left: auto; flex-wrap: wrap; justify-content: flex-end; }
 .actions .row { gap: 3rpx; padding: 3rpx 0; min-height: 54rpx; color: #777; background: transparent; font-size: 22rpx; white-space: nowrap; }
 .actions .wall-icon { width: 25rpx; height: 25rpx; }
-.liked, .actions .liked { color: #347dd7; }
+.liked, .actions .liked { color: var(--wall-primary); }
 .contact { padding: 18rpx; }
 .contact-inner { padding: 0 20rpx; min-height: 72rpx; background: #fff; border-radius: 10rpx; }
 .contact-text { min-width: 0; overflow-wrap: anywhere; }
@@ -374,7 +374,7 @@ onShareAppMessage(() => ({ title: post.value?.content.slice(0, 48) || '南海华
 .comment-main { flex: 1; min-width: 0; }
 .comment-byline { display: flex; align-items: center; gap: 6rpx; min-width: 0; }
 .comment-author { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #888; font-size: 23rpx; }
-.owner-mark { flex: none; padding: 2rpx 5rpx; border-radius: 4rpx; background: #167cde; color: #fff; font-size: 16rpx; line-height: 1.25; }
+.owner-mark { flex: none; padding: 2rpx 5rpx; border-radius: 4rpx; background: var(--wall-primary); color: #fff; font-size: 16rpx; line-height: 1.25; }
 .reply-arrow { flex: none; color: #999; font-size: 20rpx; }
 .comment-copy { display: block; margin-top: 7rpx; color: #111; font-size: 28rpx; line-height: 1.45; }
 .comment-meta { color: #8c8c8c; font-size: 22rpx; gap: 14rpx; }
@@ -388,7 +388,7 @@ onShareAppMessage(() => ({ title: post.value?.content.slice(0, 48) || '南海华
 .reply { padding: 9rpx 5rpx; background: transparent; color: #858585; font-size: 22rpx; }
 .comment-like { margin-left: auto; min-width: 53rpx; min-height: 46rpx; justify-content: flex-end; padding: 7rpx 8rpx; background: transparent; color: #777; font-size: 22rpx; gap: 4rpx; }
 .comment-like .wall-icon { width: 26rpx; height: 26rpx; }
-.comment-like.liked { color: #347dd7; }
+.comment-like.liked { color: var(--wall-primary); }
 .composer { bottom: 0; z-index: 9; background: #fff; border-top: 1rpx solid #eee; padding: 12rpx 22rpx calc(12rpx + env(safe-area-inset-bottom)); }
 .composer-avatar { width: 50rpx; height: 50rpx; }
 .compose-input { flex: 1; min-width: 0; height: 62rpx; padding: 0 28rpx; display: flex; align-items: center; border-radius: 40rpx; background: #f0f0f0; color: #777; font-size: 25rpx; }

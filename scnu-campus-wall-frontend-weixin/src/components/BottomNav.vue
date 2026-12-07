@@ -65,14 +65,14 @@ function publish(category: string) {
 </template>
 
 <style scoped>
-.nav { bottom: 0; z-index: 10; display: grid; grid-template-columns: repeat(5, 1fr); background: #fff; border-top: 1rpx solid #efefef; padding: 12rpx 0 calc(12rpx + env(safe-area-inset-bottom)); }
-.nav-item { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6rpx; height: 92rpx; width: 100%; min-width: 0; margin: 0; padding: 0; overflow: visible; border-radius: 0; color: #6c6c6c; background: transparent; font-size: 21rpx; }
-.nav-icon-wrap { position: relative; flex: none; display: flex; align-items: center; justify-content: center; width: 48rpx; height: 44rpx; }
+.nav { bottom: 0; z-index: 10; display: grid; grid-template-columns: repeat(5, 1fr); background: #fff; border-top: 1rpx solid var(--wall-border); padding: 12rpx 0 calc(12rpx + env(safe-area-inset-bottom)); }
+.nav-item { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6rpx; height: 92rpx; width: 100%; min-width: 0; margin: 0; padding: 0; overflow: visible; border-radius: 0; color: var(--wall-muted); background: transparent; font-size: 21rpx; }
+.nav-icon-wrap { position: relative; flex: none; display: flex; align-items: center; justify-content: center; width: 44rpx; height: 44rpx; }
 .nav-label { line-height: 26rpx; white-space: nowrap; }
 .nav-badge { position: absolute; z-index: 1; top: -5rpx; left: 34rpx; display: flex; align-items: center; justify-content: center; box-sizing: border-box; min-width: 28rpx; height: 28rpx; padding: 0 6rpx; border: 2rpx solid #fff; border-radius: 20rpx; color: #fff; background: #f42e24; font-size: 17rpx; line-height: 1; white-space: nowrap; }
-.current { color: #367ccd; }
-.nav-icon { width: 48rpx; height: 44rpx; }
+.current { color: var(--wall-primary); font-weight: 650; }
+.nav-icon { width: 44rpx; height: 44rpx; }
 .publish { justify-content: flex-start; overflow: visible; }
-.plus { display: flex; align-items: center; justify-content: center; width: 72rpx; height: 72rpx; margin-top: -14rpx; border-radius: 50%; background: #3b83e5; box-shadow: 0 0 0 7rpx #fff; }
+.plus { display: flex; align-items: center; justify-content: center; width: 72rpx; height: 72rpx; margin-top: -14rpx; border-radius: 50%; background: var(--wall-primary); box-shadow: 0 0 0 7rpx #fff; }
 .plus .wall-icon { width: 45rpx; height: 45rpx; }
 </style>

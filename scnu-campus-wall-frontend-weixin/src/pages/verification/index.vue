@@ -112,13 +112,13 @@ function back() { uni.navigateBack() }
 </template>
 
 <style scoped>
-.verification { min-height: calc(100vh - 44px); padding: 28rpx; background: #f3f3f3; }
-.wizard { border-radius: 14rpx; padding: 0 23rpx 28rpx; background: #326ce8; }
+.verification { min-height: calc(100vh - 44px); padding: 28rpx; background: var(--wall-background); }
+.wizard { border-radius: 14rpx; padding: 0 23rpx 28rpx; background: var(--wall-primary); }
 .steps { display: flex; justify-content: space-between; align-items: center; min-height: 92rpx; padding: 0 6rpx; color: #d6e2ff; font-size: 26rpx; }
 .steps .active { color: #fff; font-weight: 750; }
 .panel { min-height: 1100rpx; border-radius: 12rpx; padding: 42rpx 29rpx 38rpx; background: #fff; }
 .role { min-height: 155rpx; width: 100%; margin: 15rpx 0 47rpx; padding: 0 37rpx; background: #f1f1f1; color: #777; font-size: 30rpx; font-weight: 750; border-radius: 7rpx; }
-.role.chosen { background: #356bea; color: #fff; box-shadow: 0 6rpx 13rpx #00184458; }
+.role.chosen { background: var(--wall-primary); color: #fff; box-shadow: 0 6rpx 13rpx #00184458; }
 .indicator { font-size: 26rpx; }
 .next { margin-top: 178rpx; width: 375rpx; min-height: 94rpx; }
 .verification-field { display: block; width: 100%; height: 79rpx; padding: 0 27rpx; margin-bottom: 22rpx; border: 1rpx solid #efefef; border-radius: 6rpx; font-size: 28rpx; }
@@ -126,7 +126,7 @@ function back() { uni.navigateBack() }
 .evidence { width: 100%; height: 221rpx; display: flex; flex-direction: column; align-items: center; justify-content: center; background: #f1f1f1; color: #777; font-size: 23rpx; padding: 0; }
 .evidence image { width: 100%; height: 100%; }
 .add-symbol { font-size: 40rpx; }
-.sample, .agreement { background: transparent; color: #125cce; padding: 10rpx 4rpx; font-size: 22rpx; }
+.sample, .agreement { background: transparent; color: var(--wall-primary); padding: 10rpx 4rpx; font-size: 22rpx; }
 .sample { margin: 8rpx auto; }
 .consent { flex-wrap: wrap; justify-content: center; gap: 0; margin: 24rpx 0 49rpx; color: #333; font-size: 21rpx; }
 .consent .row { gap: 4rpx; }

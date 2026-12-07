@@ -22,7 +22,7 @@ defineEmits<{ open: [id: string] }>()
 
 <style scoped>
 .hot-strip { width: 100%; display: flex; align-items: center; gap: 20rpx; padding: 22rpx 24rpx; border-radius: 0; background: #fff; text-align: left; }
-.hot-logo { flex: none; padding: 6rpx 10rpx; border-radius: 10rpx; background: #f1f2ff; color: #2d72d1; font-size: 25rpx; line-height: 1.22; font-weight: 800; font-style: italic; }
+.hot-logo { flex: none; padding: 6rpx 10rpx; border-radius: 10rpx; background: var(--wall-soft); color: var(--wall-primary); font-size: 25rpx; line-height: 1.22; font-weight: 800; font-style: italic; }
 .hot-logo text { display: block; }
 .ticker { flex: 1; min-width: 0; height: 79rpx; }
 .hot-item { width: 100%; height: 100%; padding: 0; gap: 11rpx; text-align: left; background: #fff; }

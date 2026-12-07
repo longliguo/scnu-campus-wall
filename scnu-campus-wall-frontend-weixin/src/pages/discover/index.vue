@@ -109,12 +109,12 @@ onReachBottom(() => { if (active.value) void load(false) })
 <style scoped>
 .discover { min-height: calc(100vh - 44px); display: flex; flex-direction: column; background: #fff; }
 .search-panel { padding: 20rpx 32rpx 16rpx; background: #fff; }
-.search-field { height: 68rpx; background: #f0f0f0; gap: 0; border-radius: 8rpx; }
+.search-field { height: 68rpx; background: var(--wall-soft); gap: 0; border-radius: 16rpx; }
 .search-input { flex: 1; min-width: 0; padding-right: 16rpx; font-size: 29rpx; }
 .search-action { background: transparent; display: flex; justify-content: center; align-items: center; width: 70rpx; min-height: 68rpx; padding: 0; }
 .search-action .wall-icon { width: 36rpx; height: 36rpx; }
 .history { padding-top: 10rpx; }
-.section-title { color: #101010; font-size: 30rpx; font-weight: 750; }
+.section-title { color: var(--wall-heading); font-size: 30rpx; font-weight: 750; }
 .history-heading { justify-content: space-between; min-height: 44rpx; }
 .history .clear { display: flex; flex: none; margin: 0 0 0 auto; background: transparent; color: #777; min-height: 42rpx; padding: 0; gap: 5rpx; font-size: 30rpx; }
 .history .clear[disabled] { background: transparent; color: #999; }
@@ -124,7 +124,7 @@ onReachBottom(() => { if (active.value) void load(false) })
 .word button, .word uni-button { min-width: 0; padding: 9rpx 5rpx; background: transparent; font-size: 25rpx; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
 .word .remove-word, .reset-search { flex: none; color: #777; }
 .reset-search { padding: 8rpx 17rpx; background: transparent; font-size: 28rpx; }
-.hot-list { border-top: 18rpx solid #f3f3f3; padding: 14rpx 24rpx 0; }
+.hot-list { border-top: 18rpx solid var(--wall-background); padding: 14rpx 24rpx 0; }
 .hot-heading { min-height: 70rpx; gap: 12rpx; }
 .hot-heading .section-title { font-style: italic; }
 .caption { color: #777; font-size: 23rpx; font-style: italic; }
@@ -133,6 +133,6 @@ onReachBottom(() => { if (active.value) void load(false) })
 .rank-1 { color: #d75047; } .rank-2 { color: #d47d34; } .rank-3 { color: #ad8a49; }
 .excerpt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 27rpx; color: #333; }
 .views { flex: none; color: #777; font-size: 21rpx; }
-.result { flex: 1; padding: 20rpx 22rpx; background: #f3f3f3; }
+.result { flex: 1; padding: 20rpx 22rpx; background: var(--wall-background); }
 .discover-empty { min-height: 420rpx; display: flex; align-items: center; justify-content: center; }
 </style>

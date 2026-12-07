@@ -26,7 +26,7 @@ const records = [
   { label: '帖子', icon: 'bubble', url: '/pages/activity/index?kind=posts' },
   { label: '点赞', icon: 'like-active', url: '/pages/inbox/index?type=like' },
   { label: '评论', icon: 'comment-active', url: '/pages/inbox/index?type=comment' },
-  { label: '收藏', icon: 'heart', url: '/pages/activity/index?kind=favorites' },
+  { label: '收藏', icon: 'bookmark', url: '/pages/activity/index?kind=favorites' },
 ]
 const menus = [
   [
@@ -174,21 +174,21 @@ onShareAppMessage(() => ({ title: '南海华师校园墙', path: '/pages/campus/
 
 <style scoped>
 .mine { min-height: 100vh; }
-.profile-head { background: #fff; }
+.profile-head { background: linear-gradient(135deg, #fff, var(--wall-soft)); }
 .identity { padding: 26rpx 28rpx 18rpx; gap: 20rpx; }
 .profile-avatar { width: 98rpx; height: 98rpx; }
 .identity-text { flex: 1; min-width: 0; }
-.name { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #111; font-size: 32rpx; font-weight: 760; }
+.name { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--wall-heading); font-size: 32rpx; font-weight: 760; }
 .name-line { display: flex; align-items: center; gap: 6rpx; min-width: 0; }
-.verified-mark { flex: none; padding: 2rpx 5rpx; border-radius: 4rpx; background: #167cde; color: #fff; font-size: 16rpx; line-height: 1.25; }
+.verified-mark { flex: none; padding: 2rpx 5rpx; border-radius: 4rpx; background: var(--wall-primary); color: #fff; font-size: 16rpx; line-height: 1.25; }
 .user-id { display: inline-block; margin-top: 8rpx; border: 1rpx solid #ececec; border-radius: 18rpx; padding: 3rpx 13rpx; color: #777; font-size: 20rpx; }
 .edit { flex: none; gap: 2rpx; min-height: 60rpx; padding: 0; color: #777; background: transparent; font-size: 22rpx; }
 .edit .wall-icon { width: 20rpx; height: 20rpx; }
 .records { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 38rpx; padding: 10rpx 38rpx 30rpx; }
-.record { position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: flex-start; width: 100%; min-width: 0; height: 126rpx; margin: 0; background: #eff9fd; text-align: left; border-radius: 13rpx; padding: 18rpx 18rpx 12rpx; }
+.record { position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: flex-start; width: 100%; min-width: 0; height: 126rpx; margin: 0; background: var(--wall-soft); text-align: left; border-radius: 13rpx; padding: 18rpx 18rpx 12rpx; }
 .record-label { gap: 3rpx; color: #3c4147; font-size: 22rpx; white-space: nowrap; }
 .record-label .wall-icon { width: 15rpx; height: 15rpx; }
-.record-count { display: block; position: relative; z-index: 1; margin-top: 6rpx; font-size: 40rpx; line-height: 1.2; font-weight: 750; color: #3b83e5; }
+.record-count { display: block; position: relative; z-index: 1; margin-top: 6rpx; font-size: 40rpx; line-height: 1.2; font-weight: 750; color: var(--wall-primary); }
 .record-decoration { position: absolute; width: 72rpx; height: 72rpx; right: -18rpx; bottom: 10rpx; opacity: .28; }
 .menu-area { padding: 26rpx 28rpx 0; }
 .menu { background: #fff; border-radius: 10rpx; margin-bottom: 26rpx; padding: 0 26rpx; }

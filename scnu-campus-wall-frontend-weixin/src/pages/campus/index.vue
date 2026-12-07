@@ -90,6 +90,7 @@ onReachBottom(() => { void load(false) })
         <text class="brand">南海华师校园墙</text>
         <button class="search row" @tap="go('discover')"><WallIcon name="search" /><text>搜索帖子</text></button>
       </view>
+      <image class="campus-landmark" src="/static/wall/campus-landmark.svg" mode="aspectFit" aria-hidden="true" />
     </view>
     <HotStrip v-if="hot.length" :posts="hot" @open="openPost" />
     <scroll-view scroll-x class="filters">
@@ -111,20 +112,21 @@ onReachBottom(() => { void load(false) })
 </template>
 
 <style scoped>
-.campus { min-height: 100vh; background: #f3f3f3; }
-.campus-header { background: #f2f2f2; }
-.heading { height: 94rpx; gap: 24rpx; padding: 0 28rpx; }
+.campus { min-height: 100vh; background: var(--wall-background); }
+.campus-header { position: relative; overflow: hidden; background: linear-gradient(135deg, #fff 0%, var(--wall-soft) 100%); }
+.heading { position: relative; z-index: 1; height: 94rpx; gap: 24rpx; padding: 0 28rpx; }
 .heading.native-capsule { padding-right: 174rpx; gap: 14rpx; }
-.brand { flex: none; color: #101010; font-size: 31rpx; font-weight: 800; letter-spacing: -.4rpx; white-space: nowrap; }
-.search { flex: 0 1 194rpx; justify-content: flex-start; gap: 9rpx; min-width: 0; height: 52rpx; padding: 0 14rpx; border-radius: 28rpx; background: #ebebeb; color: #777; font-size: 23rpx; white-space: nowrap; }
+.brand { flex: none; color: var(--wall-heading); font-size: 31rpx; font-weight: 800; letter-spacing: -.4rpx; white-space: nowrap; }
+.search { flex: 0 1 194rpx; justify-content: flex-start; gap: 9rpx; min-width: 0; height: 52rpx; padding: 0 14rpx; border-radius: 28rpx; background: #fff; color: var(--wall-muted); font-size: 23rpx; white-space: nowrap; }
 .search .wall-icon { width: 26rpx; height: 26rpx; }
-.filters { width: 100%; background: #f8f8f8; border-top: 1rpx solid #f1f1f1; white-space: nowrap; }
+.filters { width: 100%; background: #fff; border-top: 1rpx solid var(--wall-border); white-space: nowrap; }
 /* #ifdef H5 */
 .filters :deep(.uni-scroll-view) { scrollbar-width: none; }
 /* #endif */
 .filter-items { display: inline-flex; align-items: stretch; padding: 0 10rpx; }
-.filter { flex: none; min-height: 80rpx; display: flex; align-items: center; justify-content: center; padding: 0 18rpx; background: transparent; color: #757575; font-size: 26rpx; border-radius: 0; }
-.filter.current { color: #171717; font-weight: 750; }
+.filter { flex: none; min-height: 80rpx; display: flex; align-items: center; justify-content: center; padding: 0 18rpx; background: transparent; color: #757575; font-size: 26rpx; border-radius: 0; border: 0; border-bottom: 5rpx solid transparent; }
+.filter.current { color: var(--wall-primary); font-weight: 750; border-bottom-color: var(--wall-primary); }
+.campus-landmark { position: absolute; right: 20rpx; bottom: -18rpx; width: 170rpx; height: 120rpx; opacity: .16; pointer-events: none; }
 .feed { padding: 14rpx 22rpx 0; }
 .feed-empty { min-height: 420rpx; display: flex; align-items: center; justify-content: center; }
 .feed-end { display: block; color: #888; text-align: center; padding: 27rpx; font-size: 24rpx; }

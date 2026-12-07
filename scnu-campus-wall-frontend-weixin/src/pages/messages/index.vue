@@ -63,7 +63,7 @@ onPullDownRefresh(async () => { await load(); uni.stopPullDownRefresh() })
   <BottomNav active="messages" />
 </template>
 <style scoped>
-.inbox { display: flex; flex-direction: column; min-height: calc(100vh - 44px); background: #f2f3f5; }
+.inbox { display: flex; flex-direction: column; min-height: calc(100vh - 44px); background: var(--wall-background); }
 .options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28rpx; padding: 24rpx 35rpx 28rpx; }
 .notice-option { justify-content: center; gap: 12rpx; min-height: 105rpx; padding: 0 8rpx; background: white; border: 1rpx solid #eee; border-radius: 12rpx; color: #424242; font-size: 28rpx; white-space: nowrap; }
 .notice-option.chosen { border-color: #e7edf5; }

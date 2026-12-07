@@ -25,7 +25,7 @@
       "path": "pages/messages/index",
       "style": {
         "navigationBarTitleText": "消息",
-        "navigationBarBackgroundColor": "#f2f3f5",
+        "navigationBarBackgroundColor": "#f5f7fa",
         "enablePullDownRefresh": true
       }
     },
@@ -54,7 +54,7 @@
       "path": "pages/report/index",
       "style": {
         "navigationBarTitleText": "举报",
-        "navigationBarBackgroundColor": "#f2f3f5"
+        "navigationBarBackgroundColor": "#f5f7fa"
       }
     },
     {
@@ -88,6 +88,6 @@
   "globalStyle": {
     "navigationBarTextStyle": "black",
     "navigationBarBackgroundColor": "#ffffff",
-    "backgroundColor": "#f3f3f3"
+    "backgroundColor": "#f5f7fa"
   }
 }

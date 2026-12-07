@@ -167,7 +167,7 @@ async function publish() {
 .images { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10rpx; padding: 11rpx 10rpx 42rpx; }
 .image-cell { position: relative; }
 .image-cell image, .add { width: 100%; height: 169rpx; border-radius: 6rpx; }
-.add { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0; color: #777; background: #f3f3f3; font-size: 22rpx; }
+.add { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0; color: #777; background: var(--wall-background); font-size: 22rpx; }
 .add-symbol { font-size: 36rpx; line-height: 1.15; }
 .upload-status { position: absolute; bottom: 0; left: 0; right: 0; padding: 3rpx 6rpx; color: #56d900; background: #0008; font-size: 20rpx; border-radius: 0 0 6rpx 6rpx; }
 .remove { position: absolute; top: -8rpx; right: -8rpx; width: 36rpx; height: 36rpx; min-height: 0; line-height: 36rpx; padding: 0; background: #ff250f; color: #fff; border-radius: 50%; font-size: 30rpx; }
@@ -180,8 +180,8 @@ async function publish() {
 .contact-title { display: block; margin-bottom: 18rpx; font-size: 26rpx; font-weight: 700; color: #111; }
 .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28rpx; }
 .contact-choice { min-height: 95rpx; padding: 0 25rpx; border-radius: 7rpx; background: #ededed; color: #555; text-align: left; font-size: 28rpx; }
-.contact-choice.chosen { color: #fff; background: #356bea; }
-.check { border-radius: 50%; width: 25rpx; height: 25rpx; line-height: 25rpx; text-align: center; background: #fff; color: #356bea; font-size: 17rpx; }
+.contact-choice.chosen { color: #fff; background: var(--wall-primary); }
+.check { border-radius: 50%; width: 25rpx; height: 25rpx; line-height: 25rpx; text-align: center; background: #fff; color: var(--wall-primary); font-size: 17rpx; }
 .account-title { margin-top: 43rpx; margin-bottom: 9rpx; }
 .account-input { height: 88rpx; padding: 0 22rpx; margin-right: 42rpx; background: #f1f2f4; border-radius: 6rpx; font-size: 27rpx; }
 .contact-actions { padding: 0 32rpx; margin-top: 51rpx; }

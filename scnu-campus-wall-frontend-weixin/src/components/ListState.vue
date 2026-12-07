@@ -34,9 +34,9 @@ onUnmounted(() => { if (timer) clearTimeout(timer) })
 .state text { display: block; margin-bottom: 8rpx; }
 .state .subtitle { color: #aaa; font-size: 24rpx; font-weight: 400; }
 .loader { width: 56rpx; height: 56rpx; margin: 0 auto 20rpx; position: relative; overflow: hidden; }
-.loader::before, .loader::after, .loader-mark { content: ''; position: absolute; width: 19rpx; height: 19rpx; background: #075ef3; animation: pulse 1s ease-in-out infinite alternate; }
+.loader::before, .loader::after, .loader-mark { content: ''; position: absolute; width: 19rpx; height: 19rpx; background: var(--wall-primary); animation: pulse 1s ease-in-out infinite alternate; }
 .loader::before { left: 3rpx; top: 3rpx; border-radius: 50%; }
 .loader::after { right: 3rpx; bottom: 3rpx; clip-path: polygon(100% 0, 100% 100%, 0 100%); animation-delay: .3s; }
-.loader-mark { left: 5rpx; bottom: 3rpx; background: #d3e2ff; clip-path: polygon(50% 0, 100% 100%, 0 100%); animation-delay: .15s; }
+.loader-mark { left: 5rpx; bottom: 3rpx; background: var(--wall-soft); clip-path: polygon(50% 0, 100% 100%, 0 100%); animation-delay: .15s; }
 @keyframes pulse { from { opacity: .35; } to { opacity: 1; } }
 </style>

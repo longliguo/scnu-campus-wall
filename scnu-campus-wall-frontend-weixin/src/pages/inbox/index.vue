@@ -46,7 +46,7 @@ onReachBottom(() => { void load(false) })
 </template>
 
 <style scoped>
-.notice-page { min-height: calc(100vh - 44px); padding: 20rpx 14rpx; background: #f3f3f3; }
+.notice-page { min-height: calc(100vh - 44px); padding: 20rpx 14rpx; background: var(--wall-background); }
 .notice-page > .wall-empty { margin-top: 34vh; }
 .end { display: block; padding: 35rpx; text-align: center; font-size: 24rpx; color: #8e8e8e; }
 </style>

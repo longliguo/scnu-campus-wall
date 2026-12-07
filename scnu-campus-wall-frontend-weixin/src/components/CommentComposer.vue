@@ -87,7 +87,7 @@ async function send() {
 .comment-draft { padding: 21rpx 24rpx 26rpx; background: #f7f7f7; }
 .comment-input { display: block; width: 100%; height: 222rpx; font-size: 27rpx; }
 .choose-image, .comment-picture { width: 150rpx; height: 150rpx; border-radius: 6rpx; }
-.choose-image { margin-left: 0; margin-right: auto; padding: 0; display: flex; align-items: center; justify-content: center; background: #e9f1ff; color: #0666f5; font-size: 37rpx; }
+.choose-image { margin-left: 0; margin-right: auto; padding: 0; display: flex; align-items: center; justify-content: center; background: var(--wall-soft); color: var(--wall-primary); font-size: 37rpx; }
 .comment-picture { position: relative; }
 .comment-picture image { width: 100%; height: 100%; border-radius: 6rpx; }
 .upload-status { position: absolute; bottom: 0; left: 0; right: 0; padding: 3rpx 6rpx; color: #56d900; background: #0008; font-size: 20rpx; border-radius: 0 0 6rpx 6rpx; }
