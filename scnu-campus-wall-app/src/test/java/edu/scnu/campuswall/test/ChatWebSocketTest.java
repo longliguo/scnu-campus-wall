@@ -9,6 +9,14 @@ import java.util.concurrent.TimeUnit;
 import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.*;
 class ChatWebSocketTest {
+ private void assertCounts(String frame,int likes,int comments,int chats) throws Exception {
+  com.fasterxml.jackson.databind.JsonNode envelope=new com.fasterxml.jackson.databind.ObjectMapper().readTree(frame);
+  assertEquals("INBOX_COUNTS",envelope.path("type").asText());
+  assertEquals(likes,envelope.path("data").path("like").asInt());
+  assertEquals(comments,envelope.path("data").path("comment").asInt());
+  assertEquals(chats,envelope.path("data").path("chat").asInt());
+ }
+
  static final class Inbox implements WebSocket.Listener {
   final LinkedBlockingQueue<String> frames=new LinkedBlockingQueue<>();
   private final StringBuilder fragments=new StringBuilder();
@@ -28,10 +36,22 @@ class ChatWebSocketTest {
    try {
     socket.sendText("{\"type\":\"AUTH\",\"data\":{\"token\":\""+b+"\"}}",true).join();
     assertTrue(inbox.next().contains("AUTH_OK"));
+    assertCounts(inbox.next(),0,0,0);
     api.call("POST","/chats/"+chat+"/messages",a,"{\"clientMessageId\":\""+UUID.randomUUID()+"\",\"content\":\"实时推送\"}",200);
     assertTrue(inbox.next().contains("MESSAGE"));
+    assertCounts(inbox.next(),0,0,1);
     api.call("PUT","/chats/"+chat+"/read",b,"{\"throughSeq\":\"1\"}",200);
     assertTrue(inbox.next().contains("READ"));
+    assertCounts(inbox.next(),0,0,0);
+    edu.scnu.campuswall.domain.notification.service.INotificationService notices=api.bean(edu.scnu.campuswall.domain.notification.service.INotificationService.class);
+    notices.like("student-b","student-a","post",null,"",true);
+    assertCounts(inbox.next(),1,0,0);
+    notices.comment("student-b","student-a","post","comment","评论");
+    assertCounts(inbox.next(),1,1,0);
+    notices.markRead("student-b",null,null);
+    assertCounts(inbox.next(),0,0,0);
+    notices.like("student-b","student-a","post",null,"",false);
+    assertCounts(inbox.next(),0,0,0);
     socket.sendText("{\"type\":\"PING\"}",true).join();assertTrue(inbox.next().contains("PONG"));
    } finally {socket.abort();}
    Inbox invalid=new Inbox();

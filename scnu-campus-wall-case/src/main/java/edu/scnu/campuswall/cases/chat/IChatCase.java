@@ -11,5 +11,6 @@ public interface IChatCase {
  ChatPageVO<ChatConversationView> list(String user,Instant time,String id,int size);
  ChatPageVO<ChatMessageEntity> messages(String id,String user,Long before,Long after,int size);
  ChatMessageEntity send(String id,String user,String clientId,String content);
+ long unreadCount(String user);
  long read(String id,String user,long seq);
 }

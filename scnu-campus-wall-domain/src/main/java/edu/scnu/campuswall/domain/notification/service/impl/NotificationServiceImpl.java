@@ -9,19 +9,24 @@ import edu.scnu.campuswall.domain.notification.adapter.repository.INotificationR
 import edu.scnu.campuswall.domain.notification.model.entity.NotificationEntity;
 import org.springframework.stereotype.Service;
 import edu.scnu.campuswall.domain.notification.model.valobj.NotificationTypeEnumVO;
+import edu.scnu.campuswall.domain.notification.model.valobj.NotificationUnreadChangedVO;
+import org.springframework.context.ApplicationEventPublisher;
 
 @Service
 public class NotificationServiceImpl implements INotificationService {
     private final INotificationRepository notifications;
+    private final ApplicationEventPublisher events;
 
-    public NotificationServiceImpl(INotificationRepository notifications) {
+    public NotificationServiceImpl(INotificationRepository notifications, ApplicationEventPublisher events) {
         this.notifications = notifications;
+        this.events = events;
     }
 
     @Override
     public void like(String recipient, String actor, String postId, String commentId, String content, boolean active) {
         if (!active) {
             notifications.removeLike(recipient, actor, postId, commentId);
+            events.publishEvent(new NotificationUnreadChangedVO(recipient));
         } else {
             add(recipient, actor, NotificationTypeEnumVO.LIKE.code(), postId, commentId, content);
         }
@@ -57,6 +62,7 @@ public class NotificationServiceImpl implements INotificationService {
             throw BusinessException.invalid("请选择有效的通知类别和读取位置");
         }
         notifications.markRead(user, type, throughId);
+        events.publishEvent(new NotificationUnreadChangedVO(user));
     }
 
     private void add(String recipient, String actor, String type, String postId, String commentId, String content) {
@@ -64,5 +70,6 @@ public class NotificationServiceImpl implements INotificationService {
             return;
         }
         notifications.add(recipient, actor, type, postId, commentId, content);
+        events.publishEvent(new NotificationUnreadChangedVO(recipient));
     }
 }

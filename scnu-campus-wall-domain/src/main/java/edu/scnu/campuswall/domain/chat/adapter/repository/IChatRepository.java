@@ -11,6 +11,7 @@ public interface IChatRepository {
  ChatMessageEntity append(ChatConversationAggregate chat, String sender, String clientId, String content);
  List<ChatMessageEntity> messages(String chat, Long before, Long after, int limit);
  List<ChatSummaryVO> summaries(String user, Instant time, String id, int limit);
+ long unreadCount(String user);
  long markRead(String chat, String user, long seq);
  ChatSummaryVO summary(String chat, String user);
 }

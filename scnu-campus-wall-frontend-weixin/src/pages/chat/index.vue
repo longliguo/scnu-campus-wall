@@ -7,32 +7,42 @@ import { requireSession } from '../../ui'
 import { compareSeq } from '../../api/chat-sync'
 import Avatar from '../../components/Avatar.vue'
 const state = useChats()
-const { chats, messages, status, userId } = state
+const { chats, messages, userId } = state
 const id = shallowRef(''), draft = shallowRef(''), bottom = shallowRef('')
 const loading = shallowRef(false), failure = shallowRef(''), sending = shallowRef(false)
+const ready = shallowRef(false)
 const historyCursor = shallowRef<string>(), hasOlder = shallowRef(false)
 const visible = shallowRef(false), atBottom = shallowRef(true)
 const retry = shallowRef<{ id: string; text: string }>()
 const chat = computed(() => chats.value.find(item => item.id === id.value))
 const rows = computed(() => messages.value[id.value] || [])
+function showMessageTime(current: string, previous?: string) {
+  return !previous || new Date(current).getTime() - new Date(previous).getTime() >= 5 * 60 * 1000
+}
 onLoad(options => { id.value = options?.id || ''; void load() })
 onShow(() => { visible.value = true; state.connect(); if (id.value) void state.sync(id.value).then(markRead).catch(showError) })
 onHide(() => { visible.value = false })
 onUnload(() => { visible.value = false })
 async function load() {
   if (!requireSession()) return
-  loading.value = true; failure.value = ''
+  loading.value = true; failure.value = ''; ready.value = false
   try {
     const result = await state.open(id.value)
     historyCursor.value = result.cursor; hasOlder.value = result.hasMore
     uni.setNavigationBarTitle({ title: result.chat.name })
     await scrollToBottom()
+    // nextTick 只提交视图更新；等渲染层完成底部布局后再展示首屏。
+    await nextTick()
+    await new Promise<void>(resolve => {
+      uni.createSelectorQuery().select('#message-bottom').boundingClientRect().exec(() => resolve())
+    })
+    ready.value = true
   } catch (error) { failure.value = error instanceof Error ? error.message : '聊天加载失败' }
   finally { loading.value = false }
   if (!failure.value) await markRead()
 }
 async function markRead() {
-  if (!visible.value || !atBottom.value || loading.value) return
+  if (!ready.value || !visible.value || !atBottom.value || loading.value) return
   await nextTick()
   const last = rows.value[rows.value.length - 1]
   if (last) await state.read(id.value, last.seq)
@@ -67,35 +77,36 @@ function reachedBottom() { atBottom.value = true; void markRead().catch(showErro
 </script>
 
 <template>
-  <view v-if="chat && !failure" class="wall-page chat-page">
-    <text class="connection-status">{{ status }}</text>
-    <scroll-view class="message-scroll" @scroll="scrolled" @scrolltolower="reachedBottom" @scrolltoupper="older" scroll-y :scroll-into-view="bottom" scroll-with-animation>
+  <view v-if="!failure" class="wall-page chat-page">
+    <text v-if="!ready" class="initial-loading">加载中…</text>
+    <scroll-view class="message-scroll" :class="{ 'initial-layout': !ready }" @scroll="scrolled" @scrolltolower="reachedBottom" @scrolltoupper="older" scroll-y :scroll-into-view="bottom">
       <view class="message-list">
         <button v-if="hasOlder" :disabled="loading" @tap="older">{{ loading ? '加载中…' : '加载更早消息' }}</button>
         <view v-for="(item, index) in rows" :id="'message-' + item.id" :key="item.id">
-          <text v-if="index === 0 || item.createdAt !== rows[index - 1]?.createdAt" class="message-time">{{ chatTime(item.createdAt) }}</text>
+          <text v-if="showMessageTime(item.createdAt, rows[index - 1]?.createdAt)" class="message-time">{{ chatTime(item.createdAt) }}</text>
           <view class="message-row" :class="{ mine: item.senderId === userId }">
-            <Avatar class="chat-avatar" :name="item.senderId === userId ? '我' : chat.name" />
+            <Avatar class="chat-avatar" :name="item.senderId === userId ? '我' : chat?.name || ''" />
             <text class="bubble">{{ item.content }}</text>
-            <text v-if="item.senderId === userId" class="read-status">{{ compareSeq(chat.peerReadSeq, item.seq) >= 0 ? '已读' : '未读' }}</text>
+            <text v-if="item.senderId === userId && chat" class="read-status">{{ compareSeq(chat.peerReadSeq, item.seq) >= 0 ? '已读' : '未读' }}</text>
           </view>
         </view>
         <view id="message-bottom" class="message-bottom" />
       </view>
     </scroll-view>
     <view class="composer">
-      <input v-model="draft" class="message-input" placeholder="发消息，聊一聊吧…" :maxlength="500" confirm-type="send" aria-label="私信内容" @confirm="submit" @focus="scrollToBottom" />
-      <button class="send-button" :disabled="sending || !draft.trim()" @tap="submit">{{ sending ? '发送中' : retry ? '重试' : '发送' }}</button>
+      <input v-model="draft" class="message-input" :disabled="!ready" placeholder="发消息，聊一聊吧…" :maxlength="500" confirm-type="send" aria-label="私信内容" @confirm="submit" @focus="scrollToBottom" />
+      <button class="send-button" :disabled="!ready || sending || !draft.trim()" @tap="submit">{{ sending ? '发送中' : retry ? '重试' : '发送' }}</button>
     </view>
   </view>
   <view v-else class="missing">{{ loading ? '加载中…' : failure || '会话不存在' }}<button v-if="failure" @tap="load">重试</button></view>
 </template>
 
 <style scoped>
-.connection-status { padding:8rpx; text-align:center; color:var(--wall-muted); font-size:22rpx; }
 .read-status { align-self:flex-end; color:var(--wall-muted); font-size:20rpx; }
 .chat-page { height:calc(100vh - 44px); display:flex; flex-direction:column; background:var(--wall-background); }
 .message-scroll { flex:1; min-height:0; height:0; }
+.initial-layout { visibility:hidden; }
+.initial-loading { position:absolute; top:60rpx; left:0; right:0; text-align:center; color:var(--wall-muted); }
 .message-list { padding:20rpx 23rpx 0; }
 .message-time { display:block; margin:20rpx 0 24rpx; text-align:center; font-size:22rpx; color:var(--wall-muted); }
 .message-row { display:flex; align-items:flex-start; gap:14rpx; margin-bottom:24rpx; }

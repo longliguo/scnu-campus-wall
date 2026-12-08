@@ -43,6 +43,10 @@
  ORDER BY last_message_time DESC,conversation_id DESC LIMIT #{limit}</select>
  <select id="getMessageByClientId" resultMap="ChatMessagePO">SELECT <include refid="messageColumns"/> FROM chat_message WHERE sender_id=#{sender} AND client_message_id=#{client}</select>
  <select id="listMessagesByIds" resultMap="ChatMessagePO">SELECT <include refid="messageColumns"/> FROM chat_message WHERE id IN <foreach collection="ids" item="id" open="(" close=")" separator=",">#{id}</foreach></select>
+ <select id="countUnreadMessagesByUser" resultType="long">
+ SELECT COUNT(*) FROM chat_member AS c JOIN chat_message AS m ON m.conversation_id=c.conversation_id
+ WHERE c.user_id=#{user} AND m.seq_no>c.last_read_seq AND m.sender_id != #{user}
+ </select>
  <select id="listUnreadCounts" resultType="long">
  SELECT (SELECT COUNT(*) FROM chat_message AS m WHERE m.conversation_id=c.conversation_id AND m.seq_no>c.last_read_seq AND m.sender_id != #{user})
  FROM chat_member AS c WHERE c.user_id=#{user} AND c.conversation_id IN <foreach collection="ids" item="id" open="(" close=")" separator=",">#{id}</foreach> ORDER BY c.conversation_id

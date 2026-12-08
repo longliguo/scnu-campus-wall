@@ -40,6 +40,7 @@ public class MemoryChatRepository implements IChatRepository {
     return new ChatSummaryVO(chat,read,reads.getOrDefault(chat.id()+chat.peer(user),0L),unread,latest.isEmpty()?null:latest.get(0),activity.get(chat.id()));
    }).toList();
  }
+ public synchronized long unreadCount(String user) {return summaries(user,null,null,Integer.MAX_VALUE).stream().mapToLong(ChatSummaryVO::unread).sum();}
  public synchronized long markRead(String chat,String user,long seq) {return reads.merge(chat+user,seq,Math::max);}
  public synchronized ChatSummaryVO summary(String chat,String user) {
   return summaries(user,null,null,Integer.MAX_VALUE).stream().filter((ChatSummaryVO row)->row.conversation().id().equals(chat)).findFirst().orElseThrow();

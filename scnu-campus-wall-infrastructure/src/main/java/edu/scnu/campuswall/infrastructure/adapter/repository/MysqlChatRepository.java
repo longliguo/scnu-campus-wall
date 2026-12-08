@@ -108,4 +108,5 @@ public class MysqlChatRepository implements IChatRepository {
   String viewerId=user(viewer); dao.updateMemberRead(chat,viewerId,seq);
   return dao.listMembersByConversationIds(List.of(chat)).stream().filter((ChatMemberPO row)->row.getUserId().equals(viewerId)).findFirst().orElseThrow().getLastReadSeq();
  }
+ public long unreadCount(String user) {return dao.countUnreadMessagesByUser(user(user));}
 }

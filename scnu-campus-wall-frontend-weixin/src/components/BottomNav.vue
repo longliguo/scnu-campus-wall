@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { shallowRef, watch } from 'vue'
+import { onShow } from '@dcloudio/uni-app'
+import { useChats } from '../composables/useChats'
 import { api } from '../api/community'
 import { session, showError } from '../api/client'
 import { useInboxSummary } from '../composables/useInboxSummary'
@@ -20,8 +22,10 @@ const tabs = [
 const categories = shallowRef<Category[]>([])
 const show = shallowRef(false)
 const loading = shallowRef(false)
-const { unreadCount, refresh } = useInboxSummary()
-watch(session, () => { void refresh().catch(() => {}) }, { immediate: true })
+const { unreadCount } = useInboxSummary()
+const { connect } = useChats()
+watch(session, connect, { immediate: true })
+onShow(connect)
 
 async function select(key: string) {
   if (key === props.active) return
@@ -54,7 +58,7 @@ function publish(category: string) {
       <template v-else>
         <view class="nav-icon-wrap">
           <WallIcon class="nav-icon" :name="tab.key + (tab.key === active ? '-active' : '')" />
-          <text v-if="tab.key === 'messages' && unreadCount" class="nav-badge">{{ unreadCount > 99 ? '99+' : unreadCount }}</text>
+          <text v-if="tab.key === 'messages' && unreadCount" class="nav-badge">{{ Math.min(99, unreadCount) }}</text>
         </view>
         <text class="nav-label">{{ tab.label }}</text>
       </template>

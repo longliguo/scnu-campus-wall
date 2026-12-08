@@ -10,7 +10,7 @@ class NotificationUnreadCountTest {
     @Test
     void countsBeyondFirstPageAndPreservesNewerAndOtherRecipients() {
         LocalNotificationRepository repository = new LocalNotificationRepository();
-        NotificationServiceImpl service = new NotificationServiceImpl(repository);
+        NotificationServiceImpl service = new NotificationServiceImpl(repository, org.mockito.Mockito.mock(org.springframework.context.ApplicationEventPublisher.class));
         for (int index = 0; index < 45; index++) {
             repository.add("recipient", "actor", "comment", "post", "comment-" + index, "内容");
         }

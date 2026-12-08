@@ -63,4 +63,5 @@ public class ChatServiceImpl implements IChatService {
   get(id,user,false);
   return repository.summary(id,user);
  }
+ public long unreadCount(String user) {return repository.unreadCount(user);}
 }

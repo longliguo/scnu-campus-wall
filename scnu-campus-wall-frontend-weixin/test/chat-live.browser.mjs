@@ -29,6 +29,7 @@ try {
   let sequence = 0
   let sessionId
   let runtimeErrors = 0
+  let countRequests = 0
   const pending = new Map()
   const send = (method, params = {}, targetSession = sessionId) => new Promise((accept, reject) => {
     const id = ++sequence
@@ -42,6 +43,7 @@ try {
       pending.delete(message.id)
       message.error ? task.reject(new Error('浏览器协议调用失败')) : task.accept(message.result)
     }
+    if (message.method === 'Network.requestWillBeSent' && new URL(message.params.request.url).pathname.endsWith('/unread-count')) countRequests++
     if (message.method === 'Runtime.exceptionThrown') runtimeErrors++
     if (message.method === 'Network.responseReceived' && message.params.response.status >= 400) console.error('HTTP', message.params.response.status, new URL(message.params.response.url).pathname)
     if (message.method === 'Page.javascriptDialogOpening') void send('Page.handleJavaScriptDialog', { accept: true })
@@ -98,7 +100,7 @@ try {
     await send('Page.reload')
     await wait("document.querySelector('.conversation') !== null",'真实会话列表')
     await clickElement("document.querySelector('.conversation')")
-    await wait("document.querySelector('.connection-status')?.textContent.includes('已连接')",'WebSocket认证')
+    assert.equal(await evaluate("document.querySelector('.connection-status') === null"),true,'不展示常驻连接状态')
     await wait("document.querySelector('.bubble')?.textContent.includes('历史消息')",'历史消息渲染')
     return sessionId
   }
@@ -117,7 +119,26 @@ try {
   await wait("document.querySelector('.chat-preview')?.textContent.includes('浏览器实时消息')",'会话预览更新')
   const summary=await call('/chats',b.token,null,'GET')
   assert.equal(summary.items.find(item=>item.id===chat.id).unread,0,'实际展示后清除未读')
+  await wait("document.querySelector('.nav-badge') === null",'零未读隐藏角标')
+  for (let index=0;index<101;index++) await call('/chats/'+chat.id+'/messages',a.token,{clientMessageId:crypto.randomUUID(),content:'角标测试'+index})
+  await wait("document.querySelector('.nav-badge')?.textContent === '99'",'实时角标封顶99')
+  await wait("document.querySelector('.chat-badge')?.textContent === '99'",'会话角标封顶99')
+  assert.equal((await call('/chats/unread-count',b.token,null,'GET')).count,101,'真实总数不截断')
+  await clickElement("document.querySelector('.conversation')")
+  await wait("Array.from(document.querySelectorAll('.bubble')).some(el=>el.textContent==='角标测试100')",'新消息渲染')
+  await evaluate('uni.reLaunch({url:"/pages/messages/index"})')
+  await wait("document.querySelector('.conversation') !== null && document.querySelector('.nav-badge') === null",'已读后角标清零')
+  const post=process.env.INBOX_TEST_POST
+  assert.ok(post,'后端提供已审核帖子')
+  await call('/posts/'+post+'/like',a.token,{active:true},'PUT')
+  await wait("document.querySelector('.nav-badge')?.textContent === '1'",'点赞通过推送更新总数')
+  await wait("document.querySelector('.option-badge')?.textContent === '1'",'点赞分类角标更新')
+  await call('/posts/'+post+'/like',a.token,{active:false},'PUT')
+  await wait("document.querySelector('.nav-badge') === null",'取消点赞推送清零')
+  // 保持在线超过旧轮询周期，验证不会周期性请求计数。
+  await new Promise(resolve=>setTimeout(resolve,11000))
+  assert.equal(countRequests,0,'浏览器没有任何未读数HTTP查询')
   assert.equal(runtimeErrors,0,'运行时错误')
-  console.log('通过：真实HTTP与WebSocket、双身份历史渲染、发送和实时接收、会话预览、窄屏布局；运行时错误0')
+  console.log('通过：真实HTTP与WebSocket、双身份历史渲染、发送和实时接收、会话预览、窄屏布局、101条封顶99、已读清零、点赞与取消推送、无计数HTTP请求；运行时错误0')
   await send('Browser.close',{},null);
 } finally { socket?.close(); chrome.kill(); vite.kill(); }

@@ -11,6 +11,9 @@ class ChatBrowserIT {
    ProcessBuilder builder=new ProcessBuilder("node","test/chat-live.browser.mjs");
    builder.directory(root.resolve("scnu-campus-wall-frontend-weixin").toFile());
    builder.environment().put("CHAT_BACKEND",api.chatSocketUri().toString().replace("ws://","http://").replace("/ws/chat",""));
+   String recipient=api.login("student-b");
+   String post=api.approvedCall("POST","/posts",recipient,"{\"category\":\"life\",\"content\":\"消息推送测试\"}",201).path("id").asText();
+   builder.environment().put("INBOX_TEST_POST",post);
    builder.redirectErrorStream(true);
    builder.redirectOutput(root.resolve("log/chat-browser-live.log").toFile());
    Process process=builder.start();

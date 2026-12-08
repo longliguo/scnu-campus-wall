@@ -10,7 +10,7 @@ test('实时刷新保留下一页，加载期间的事件排队补刷，换身�
   const api = url('export const chatApi={list:(...args)=>globalThis.chatStateFixture.list(...args)};export const chatSocketUrl=()=>"ws://test";')
   const sync = url(compile(await readFile(new URL('../src/api/chat-sync.ts', import.meta.url), 'utf8')))
   let source = await readFile(new URL('../src/composables/useChats.ts', import.meta.url), 'utf8')
-  source = source.replace("from 'vue'", `from '${vue}'`).replace("from '../api/client'", `from '${client}'`).replace("from '../api/chat'", `from '${api}'`).replace("from '../api/chat-sync'", `from '${sync}'`)
+  source = source.replace("from 'vue'", `from '${vue}'`).replace("from '../api/client'", `from '${client}'`).replace("from '../api/chat'", `from '${api}'`).replace("from '../api/chat-sync'", `from '${sync}'`).replace("import { applyInboxCounts } from './useInboxSummary'", 'const applyInboxCounts = () => {}')
   const pages = [{items:[{id:'a'}],hasMore:true,nextCursor:'first'}, {items:[{id:'b'}],hasMore:false,nextCursor:null}, {items:[{id:'a',unread:2}],hasMore:true,nextCursor:'first'}]
   globalThis.chatStateFixture = { list: async () => pages.shift() }
   const { useChats } = await import(url(compile(source)))

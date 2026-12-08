@@ -80,4 +80,5 @@ public class ChatCaseImpl implements IChatCase {
    });
   } else delivery.run();
  }
+ public long unreadCount(String user) {return chats.unreadCount(user);}
 }

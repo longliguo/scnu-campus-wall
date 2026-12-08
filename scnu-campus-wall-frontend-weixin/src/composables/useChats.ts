@@ -1,5 +1,6 @@
 import { ref, watch } from 'vue'
 import { session } from '../api/client'
+import { applyInboxCounts } from './useInboxSummary'
 import { chatApi, chatSocketUrl, type ChatMessage, type ChatConversation } from '../api/chat'
 import { compareSeq, contiguousSeq, mergeMessages, maxSeq } from '../api/chat-sync'
 
@@ -63,6 +64,8 @@ function connect() {
         }, 25000)
         void refresh(false, true).catch(() => {})
         for (const id of Object.keys(anchors)) void sync(id).catch(() => { status.value = '消息同步失败，请重试' })
+      } else if (envelope.type === 'INBOX_COUNTS') {
+        applyInboxCounts(token, envelope.data)
       } else if (envelope.type === 'PONG') {
         lastPong = Date.now()
       } else if (envelope.type === 'MESSAGE') {
@@ -172,6 +175,7 @@ async function read(id: string, seq: string) {
     if (!row.latest || compareSeq(row.readSeq, row.latest.seq) >= 0) row.unread = 0
     else void refresh(false, true).catch(() => {})
   }
+  notify()
 }
 export function useChats() { return { chats, messages, status, userId, hasMore, loading, error, revision, connect, refresh, open, older, send, read, sync, listeners } }
 export function chatTime(value?: string | null) { return value ? new Date(value).toLocaleString('zh-CN', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '' }

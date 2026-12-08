@@ -1,5 +1,8 @@
 package edu.scnu.campuswall.trigger.websocket.chat;
 import com.fasterxml.jackson.databind.JsonNode;
+import edu.scnu.campuswall.cases.community.IInboxSummaryCase;
+import edu.scnu.campuswall.domain.notification.model.valobj.NotificationUnreadChangedVO;
+import org.springframework.transaction.event.TransactionalEventListener;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import edu.scnu.campuswall.domain.chat.adapter.port.IChatPushPort;
 import edu.scnu.campuswall.domain.chat.model.entity.ChatMessageEntity;
@@ -22,6 +25,7 @@ public class ChatWebSocketHandler extends TextWebSocketHandler implements IChatP
  private static final Logger LOG=LoggerFactory.getLogger(ChatWebSocketHandler.class);
  private final ObjectMapper json;
  private final ISessionService sessions;
+ private final IInboxSummaryCase inbox;
  private final Map<String,Connection> connections=new ConcurrentHashMap<>();
  private static final class Connection {
   private final WebSocketSession socket;
@@ -31,7 +35,7 @@ public class ChatWebSocketHandler extends TextWebSocketHandler implements IChatP
   private volatile String token;
   private Connection(WebSocketSession socket) {this.socket=new ConcurrentWebSocketSessionDecorator(socket,5000,65536);}
  }
- public ChatWebSocketHandler(ObjectMapper json,ISessionService sessions) {this.json=json;this.sessions=sessions;}
+ public ChatWebSocketHandler(ObjectMapper json,ISessionService sessions,IInboxSummaryCase inbox) {this.json=json;this.sessions=sessions;this.inbox=inbox;}
  @Override public void afterConnectionEstablished(WebSocketSession socket) throws IOException {
   socket.setTextMessageSizeLimit(8192);
   if(connections.size()>=2000) {socket.close(CloseStatus.POLICY_VIOLATION);return;}
@@ -53,6 +57,7 @@ public class ChatWebSocketHandler extends TextWebSocketHandler implements IChatP
     }
     connection.active=System.currentTimeMillis();
     send(connection,"AUTH_OK",json.createObjectNode().put("userId",user));
+    sendCounts(connection);
    } else if("PING".equals(type) && connection.user!=null) {
     sessions.requireUser(connection.token); connection.active=System.currentTimeMillis(); send(connection,"PONG",json.createObjectNode());
    } else {send(connection,"ERROR",json.createObjectNode().put("code","INVALID_COMMAND"));close(connection);}
@@ -85,9 +90,28 @@ public class ChatWebSocketHandler extends TextWebSocketHandler implements IChatP
    catch(BusinessException exception) {close(connection);}
   }
  }
- public void message(String first,String second,ChatMessageEntity message) {publish(first,second,"MESSAGE",json.valueToTree(ChatController.message(message)));}
+ public void message(String first,String second,ChatMessageEntity message) {
+  publish(first,second,"MESSAGE",json.valueToTree(ChatController.message(message)));
+  publishCounts(message.senderId().equals(first)?second:first);
+ }
  public void read(String first,String second,String chat,String reader,long seq) {
   publish(first,second,"READ",json.createObjectNode().put("conversationId",chat).put("readerId",reader).put("throughSeq",Long.toString(seq)));
+  publishCounts(reader);
+ }
+ @TransactionalEventListener(fallbackExecution=true)
+ public void notificationChanged(NotificationUnreadChangedVO event) {publishCounts(event.recipient());}
+ private void publishCounts(String user) {
+  for(Connection connection:connections.values()) if(user.equals(connection.user)) sendCounts(connection);
+ }
+ private void sendCounts(Connection connection) {
+  // 同一连接的查询和发送串行，避免并发提交的旧快照覆盖新快照。
+  synchronized(connection) {
+   try {
+    sessions.requireUser(connection.token);
+    send(connection,"INBOX_COUNTS",json.valueToTree(inbox.counts(connection.user)));
+   } catch(BusinessException exception) {close(connection);}
+   catch(RuntimeException exception) {LOG.warn("未读数推送失败，关闭连接以便重连校准，异常类型={}",exception.getClass().getName());close(connection);}
+  }
  }
  @jakarta.annotation.PreDestroy public void shutdown() {for(Connection connection:connections.values()) close(connection);}
 }

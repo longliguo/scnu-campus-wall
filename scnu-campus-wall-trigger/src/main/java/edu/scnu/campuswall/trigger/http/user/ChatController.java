@@ -33,6 +33,9 @@ public class ChatController {
   ChatPageVO<ChatConversationView> page=chats.list(user,time,id,size);
   return new PageResponseDTO<>(page.items().stream().map(ChatController::conversation).toList(),page.hasMore(),page.nextCursor());
  }
+ @GetMapping("/unread-count") public ChatDTO.UnreadCountResponseDTO unreadCount(@RequestHeader(name="Authorization",required=false) String auth) {
+  return new ChatDTO.UnreadCountResponseDTO(chats.unreadCount(session.requireUser(auth)));
+ }
  @GetMapping("/{id}") public ChatDTO.ConversationResponseDTO get(@PathVariable String id,@RequestHeader(name="Authorization",required=false) String auth) {
   return conversation(chats.get(id,session.requireUser(auth)));
  }

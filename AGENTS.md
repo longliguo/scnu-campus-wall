@@ -79,7 +79,16 @@ infrastructure/
 - Trigger 按 `http`、`mq`、`job` 区分入口，类名使用 `XxxController`、`XxxListener`、`XxxJob`。
 - API DTO 以 `DTO` 结尾，请求和响应分别使用 `XxxRequestDTO`、`XxxResponseDTO`。
 - Case 接口使用 `IXxxCase`，实现使用 `XxxCaseImpl`，放在对应领域或业务能力的 `impl` 下。
-- 数据库表名、列名使用下划线命名。金额一律使用精确类型，例如 `BigDecimal`。
+- 金额计算使用精确类型，例如 `BigDecimal`。
+
+## 数据库
+
+- 表名、字段名使用小写下划线，表名用单数；表和字段必须有简短、准确的中文注释，必要时注明状态值、单位或空值含义。
+- 表使用 `InnoDB`、`utf8mb4` 和 `utf8mb4_0900_ai_ci`；UUID 字段使用 `CHAR(36) CHARACTER SET ascii COLLATE ascii_bin`，关联字段定义保持一致。
+- 主键沿用 `PRIMARY`；唯一索引以 `uk_` 开头，普通索引以 `idx_` 开头，名称简明表达用途；按实际查询建索引，避免重复索引。
+- 非负整数使用 `UNSIGNED`，金额使用 `DECIMAL`；所有表包含 `create_time`、`update_time`，使用 `DATETIME(6)`，持久化时间统一为 UTC。
+- 表结构变更同步初始化 SQL、迁移 SQL、PO 和 Mapper；已执行的迁移不重写，后续修正新增迁移。
+- 建表及结构变更须验证真实 MySQL DDL、字段映射和相关读写；执行迁移前遵守既有确认规则。
 
 ## 变更与验证
 

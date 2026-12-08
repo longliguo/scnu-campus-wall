@@ -9,25 +9,28 @@ async function summary(api) {
   const code = ts.transpileModule(source
     .replace("from 'vue'", `from '${import.meta.resolve('vue')}'`)
     .replace("import { session } from '../api/client'", "const session = shallowRef('test-token')")
-    .replace("import { api } from '../api/community'", 'const api = globalThis.__inboxTestApi'),
+    .replace("import { api } from '../api/community'", 'const api = globalThis.__inboxTestApi')
+    .replace("import { chatApi } from '../api/chat'", 'const chatApi = { unreadCount: async () => ({ count: 0 }) }'),
   { compilerOptions: { target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.ESNext } }).outputText
   const module = await import('data:text/javascript;base64,' + Buffer.from(code).toString('base64'))
   delete globalThis.__inboxTestApi
-  return module.useInboxSummary()
+  return { ...module.useInboxSummary(), push: snapshot => module.applyInboxCounts('test-token', snapshot) }
 }
 
-test('未读总数独立于第一页预览数量，刷新后更新', async () => {
+test('推送未读总数独立于第一页预览数量，刷新预览不改变计数', async () => {
   let count = 45
   const state = await summary({
     mine: async () => ({ id: 'user' }),
     notices: async () => ({ items: [{ id: 'preview' }], hasMore: true }),
     unreadCount: async type => ({ count: type === 'comment' ? count : 3 }),
   })
+  state.push({like:3,comment:count,chat:0})
   await state.refresh()
   assert.equal(state.unreadComments.value.length, 1)
   assert.equal(state.unreadCommentCount.value, 45)
   assert.equal(state.unreadCount.value, 48)
   count = 1
+  state.push({like:3,comment:count,chat:0})
   await state.refresh(true)
   assert.equal(state.unreadCount.value, 4)
 })

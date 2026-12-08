@@ -3,6 +3,7 @@ import type { Page } from './protocol'
 export interface ChatMessage { id: string; conversationId: string; seq: string; senderId: string; clientMessageId: string; content: string; createdAt: string }
 export interface ChatConversation { id: string; peerId: string; name: string; avatar: string; readSeq: string; peerReadSeq: string; unread: number; latest: ChatMessage | null; activityTime: string | null }
 export const chatApi = {
+  unreadCount: () => request<{ count: number }>('/chats/unread-count'),
   create: (peerId: string) => request<ChatConversation>('/chats', 'POST', { peerId }),
   get: (id: string) => request<ChatConversation>(`/chats/${id}`),
   list: (cursor?: string) => request<Page<ChatConversation>>('/chats', 'GET', cursor ? { cursor } : {}),

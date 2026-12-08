@@ -121,3 +121,7 @@ node node_modules/@dcloudio/vite-plugin-uni/bin/uni.js -p h5 --host 127.0.0.1 --
 ## 许可证与反馈
 
 根 `pom.xml` 声明 Apache License 2.0，仓库目前尚未附独立 `LICENSE` 文件。问题与建议可通过仓库 Issues 反馈。
+
+### 消息未读计数
+
+底部消息角标为未读点赞通知、评论通知与私聊消息条数之和，0 时隐藏，最多显示 `99`，后台保留真实总数。复用现有 `/ws/chat` WebSocket，认证成功与重连后推送 `INBOX_COUNTS` 完整快照（`like`、`comment`、`chat`），点赞、取消点赞、评论及已读变化在事务提交后推送。前端直接应用计数，不轮询计数，也不因计数推送再发 HTTP 查询。`GET /api/v1/chats/unread-count` 使用当前登录身份统计全部会话，返回 `{ "count": 0 }`，不接受客户端用户标识。

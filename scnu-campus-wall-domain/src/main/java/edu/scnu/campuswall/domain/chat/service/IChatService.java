@@ -10,6 +10,7 @@ public interface IChatService {
  ChatMessageEntity send(String id, String user, String clientId, String content);
  ChatPageVO<ChatMessageEntity> messages(String id, String user, Long before, Long after, int size);
  ChatPageVO<ChatSummaryVO> list(String user, Instant time, String id, int size);
+ long unreadCount(String user);
  long read(String id, String user, long seq);
  ChatSummaryVO summary(String id, String user);
 }

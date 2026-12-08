@@ -8,6 +8,7 @@ import java.time.Instant;
 import java.util.List;
 @Mapper
 public interface IChatDao {
+ Long countUnreadMessagesByUser(@Param("user") String user);
  int insertConversation(@Param("row") ChatConversationPO row);
  ChatConversationPO getConversationByPair(@Param("first") String first,@Param("second") String second);
  ChatConversationPO getConversationById(@Param("id") String id,@Param("lock") boolean lock);

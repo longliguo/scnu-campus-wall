@@ -4,6 +4,28 @@ import org.junit.jupiter.api.Test;
 import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.*;
 class ChatApiTest {
+ @Test void countsAllConversationsAndExcludesOwnAndReadMessages() throws Exception {
+  try(ApiClient api=new ApiClient(true)) {
+   String token=api.login("student-b");
+   api.call("GET","/chats/unread-count",null,null,401);
+   edu.scnu.campuswall.domain.chat.adapter.repository.IChatRepository repository=api.bean(edu.scnu.campuswall.domain.chat.adapter.repository.IChatRepository.class);
+   assertEquals(0,api.call("GET","/chats/unread-count",token,null,200).path("count").asInt());
+   for(int index=0;index<25;index++) {
+    String peer="peer-"+index;
+    edu.scnu.campuswall.domain.chat.model.aggregate.ChatConversationAggregate chat=repository.create(peer,"student-b");
+    repository.append(chat,peer,UUID.randomUUID().toString(),"未读");
+   }
+   assertEquals(25,api.call("GET","/chats/unread-count",token,null,200).path("count").asInt());
+   String id=repository.create("student-a","student-b").id();
+   repository.append(repository.get(id,false),"student-b",UUID.randomUUID().toString(),"自己发送");
+   assertEquals(25,api.call("GET","/chats/unread-count",token,null,200).path("count").asInt());
+   repository.append(repository.get(id,false),"student-a",UUID.randomUUID().toString(),"新消息");
+   assertEquals(26,api.call("GET","/chats/unread-count",token,null,200).path("count").asInt());
+   api.call("PUT","/chats/"+id+"/read",token,"{\"throughSeq\":\"2\"}",200);
+   assertEquals(25,api.call("GET","/chats/unread-count",token,null,200).path("count").asInt());
+  }
+ }
+
  @Test void rejectsCrossUserAccessAndKeepsHistoryAfterPeerRemoval() throws Exception {
   try(ApiClient api=new ApiClient(true)) {
    String a=api.login("student-a"),b=api.login("student-b");
