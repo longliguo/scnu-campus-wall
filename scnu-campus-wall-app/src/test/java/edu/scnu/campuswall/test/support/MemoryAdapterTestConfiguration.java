@@ -1,5 +1,8 @@
 package edu.scnu.campuswall.test.support;
 
+import edu.scnu.campuswall.domain.assistant.adapter.port.IAssistantPort;
+import edu.scnu.campuswall.domain.assistant.adapter.repository.IAssistantRepository;
+import edu.scnu.campuswall.domain.assistant.model.valobj.AssistantSettingsVO;
 import edu.scnu.campuswall.domain.post.adapter.repository.IPostSearchSyncRepository;
 import edu.scnu.campuswall.infrastructure.adapter.port.LocalMediaStoragePort;
 import edu.scnu.campuswall.infrastructure.adapter.repository.LocalFeedbackRepository;
@@ -12,10 +15,21 @@ import edu.scnu.campuswall.infrastructure.adapter.repository.LocalReportReposito
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 /** 仅测试显式导入，不参与正式应用扫描和打包。 */
 @TestConfiguration(proxyBeanMethods = false)
 public class MemoryAdapterTestConfiguration {
+    @Bean
+    IAssistantRepository assistantRepository() {
+        IAssistantRepository repository = mock(IAssistantRepository.class);
+        when(repository.settings()).thenReturn(new AssistantSettingsVO(false, "", ""));
+        return repository;
+    }
+    @Bean
+    IAssistantPort assistantPort() {
+        return mock(IAssistantPort.class);
+    }
  @Bean MemoryChatRepository chatRepository() { return new MemoryChatRepository(); }
  @Bean edu.scnu.campuswall.domain.audit.adapter.port.IAuditConfigurationPort auditConfiguration() {
   return mock(edu.scnu.campuswall.domain.audit.adapter.port.IAuditConfigurationPort.class);

@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises'
 import ts from 'typescript'
 
 test('演示私信拒绝空白消息，发送后更新预览与顺序，进入会话清除未读', async () => {
-  const source = await readFile(new URL('../src/composables/useDemoChats.ts', import.meta.url), 'utf8')
+  const source = await readFile(new URL('./useDemoChats.ts', import.meta.url), 'utf8')
   const code = ts.transpileModule(source.replace("from 'vue'", `from '${import.meta.resolve('vue')}'`),
     { compilerOptions: { target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.ESNext } }).outputText
   const { useDemoChats } = await import('data:text/javascript;base64,' + Buffer.from(code).toString('base64'))

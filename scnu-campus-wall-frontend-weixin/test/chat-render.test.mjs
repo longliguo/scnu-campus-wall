@@ -24,8 +24,8 @@ test('聊天首屏等待消息与底部布局就绪，失败后可以重试', as
   }) }
   const scope = effectScope()
   const noop = () => {}
-  const page = scope.run(() => new Function('computed', 'nextTick', 'shallowRef', 'watch', 'onLoad', 'onShow', 'onHide', 'onUnload', 'useChats', 'requireSession', 'uni', code)(
-    computed, nextTick, shallowRef, watch, noop, noop, noop, noop, () => state, () => true, uni,
+  const page = scope.run(() => new Function('computed', 'nextTick', 'shallowRef', 'watch', 'onLoad', 'onShow', 'onHide', 'onUnload', 'useChats', 'useMyAvatar', 'requireSession', 'uni', code)(
+    computed, nextTick, shallowRef, watch, noop, noop, noop, noop, () => state, () => shallowRef(''), () => true, uni,
   ))
   try {
     assert.equal(page.ready.value, false)

@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { nextTick, shallowRef } from 'vue'
-import { onLoad, onUnload, onReachBottom, onShareAppMessage } from '@dcloudio/uni-app'
+import { onLoad, onUnload, onPageScroll, onReachBottom, onShareAppMessage } from '@dcloudio/uni-app'
 import { api } from '../../api/community'
 import { chatApi } from '../../api/chat'
-import { imageUrl, message, showError } from '../../api/client'
+import { message, showError } from '../../api/client'
 import type { Comment, Post } from '../../api/types'
 import { usePagedList } from '../../composables/usePagedList'
-import { displayTime, relativeTime, requireSession } from '../../ui'
-import Avatar from '../../components/Avatar.vue'
+import { requireSession } from '../../ui'
+import CommentItem from './CommentItem.vue'
+import PostContent from './PostContent.vue'
 import ListState from '../../components/ListState.vue'
 import CommentComposer from '../../components/CommentComposer.vue'
 import WallEmpty from '../../components/WallEmpty.vue'
@@ -17,6 +18,14 @@ const id = shallowRef('')
 const post = shallowRef<Post>()
 const postError = shallowRef('')
 const postLoading = shallowRef(false)
+const scrolled = shallowRef(false)
+let statusBar = 0
+let navHeight = 52
+// #ifdef MP-WEIXIN
+statusBar = uni.getWindowInfo().statusBarHeight || 0
+const capsule = uni.getMenuButtonBoundingClientRect()
+navHeight = capsule.bottom + capsule.top - statusBar
+// #endif
 const sort = shallowRef<'heat' | 'time'>('heat')
 const composing = shallowRef(false)
 const reply = shallowRef<Comment>()
@@ -168,17 +177,9 @@ async function vote(comment: Comment) {
   finally { voting.value = '' }
 }
 
-function preview(index: number) {
-  const urls = post.value?.images.map(imageUrl)
-  if (urls?.length) uni.previewImage({ urls, current: urls[index] })
-}
-
-function previewComment(path: string) {
-  uni.previewImage({ urls: [imageUrl(path)] })
-}
-
-function copyContact() {
-  if (post.value?.contactAccount) uni.setClipboardData({ data: post.value.contactAccount })
+function back() {
+  if (getCurrentPages().length > 1) uni.navigateBack()
+  else uni.reLaunch({ url: '/pages/campus/index' })
 }
 
 async function openDirectMessage() {
@@ -194,6 +195,15 @@ function share() {
   uni.setClipboardData({ data: window.location.href })
   // #endif
 }
+
+onPageScroll(({ scrollTop }) => {
+  const solid = scrollTop > navHeight
+  if (solid === scrolled.value) return
+  scrolled.value = solid
+  // #ifdef MP-WEIXIN
+  uni.setNavigationBarColor({ frontColor: solid ? '#000000' : '#ffffff', backgroundColor: '#ffffff' })
+  // #endif
+})
 
 onLoad(async options => {
   id.value = String(options?.id || '')
@@ -219,7 +229,15 @@ onLoad(async options => {
     if (thread.id === target || thread.replies.some(item => item.id === target)) {
       setThreadExpanded(thread.id, true)
       await nextTick()
-      uni.pageScrollTo({ selector: '#comment-' + target, duration: 250 })
+      // 通知直达评论时，在目标上方给自定义导航和状态栏留出空间。
+      const query = uni.createSelectorQuery()
+      query.select('.detail').boundingClientRect()
+      query.select('#comment-' + target).boundingClientRect()
+      query.exec(([page, row]) => {
+        if (page && row && generation === replyGeneration) {
+          uni.pageScrollTo({ scrollTop: Math.max(0, row.top - page.top - navHeight - 6), duration: 250 })
+        }
+      })
     }
   } catch (cause) { showError(cause) }
 })
@@ -230,113 +248,66 @@ onShareAppMessage(() => ({ title: post.value?.content.slice(0, 48) || '南海华
 
 <template>
   <view class="wall-page detail">
+    <view class="wall-fixed detail-nav" :class="{ sky: !post?.images.length, solid: scrolled }"
+      :style="{ height: navHeight + 'px', paddingTop: statusBar + 'px' }">
+      <image v-if="!post?.images.length" class="sky-art" src="/static/wall/campus/sky.svg" mode="scaleToFill" aria-hidden="true" />
+      <view class="nav-inner">
+        <button class="back" aria-label="返回" @tap="back"><view class="back-icon" /></button>
+        <view v-if="!post?.images.length && !scrolled" class="mascot" aria-hidden="true">
+          <image class="girl" src="/static/wall/campus/girl.svg" mode="widthFix" />
+          <image class="hands" src="/static/wall/campus/hands.svg" mode="widthFix" />
+        </view>
+        <text class="nav-title">帖子详情</text>
+      </view>
+    </view>
+    <view v-if="!post?.images.length" :style="{ height: navHeight + 'px' }" />
     <ListState v-if="!post" :loading="postLoading" :error="postError" :empty="true" label="暂无帖子" @retry="refresh" />
     <template v-if="post">
-      <view class="post-section">
-        <view class="row author-row">
-          <Avatar :name="post.author" :path="post.avatar" />
-          <view class="author"><view class="comment-byline"><text>{{ post.author }}</text><text v-if="post.authorVerified" class="owner-mark">校园认证</text></view><text class="muted">{{ relativeTime(post.createdAt) }}</text></view>
-          <button class="post-like row" :class="{ liked: post.liked }" :aria-label="post.liked ? '取消点赞' : '点赞'"
-            :disabled="busy" @tap="toggle('like')">
-            <WallIcon :name="post.liked ? 'like-active' : 'like'" /><text class="like-count">{{ post.likes }}</text>
-          </button>
-        </view>
-        <view class="post-body">
-          <text class="body-copy post-content">{{ post.content }}</text>
-          <view v-if="post.images.length" class="photos" :class="{ 'four-photos': post.images.length === 4 }">
-            <image v-for="(path, index) in post.images" :key="path + index" :src="imageUrl(path)" mode="aspectFill" @tap="preview(index)" />
-          </view>
-          <view class="row between post-footer">
-            <text class="wall-tag"># {{ post.categoryLabel }}</text>
-            <view class="actions row">
-              <button class="row" open-type="share" @tap="share"><WallIcon name="share" />分享</button>
-              <button class="row" @tap="openDirectMessage"><WallIcon name="bubble" />私信</button>
-              <button class="row" :disabled="busy" @tap="report"><WallIcon name="report" />举报</button>
-              <button class="row" :class="{ liked: post.favorited }" :disabled="busy" @tap="toggle('favorite')">
-                <WallIcon :name="post.favorited ? 'star-active' : 'star'" />{{ post.favorited ? '已收藏' : '收藏' }}
-              </button>
-            </view>
-          </view>
-        </view>
-      </view>
-      <view v-if="post.contactAccount" class="contact">
-        <view class="contact-inner row between">
-          <text class="contact-text">联系方式：{{ post.contactType === 'qq' ? 'QQ' : '微信' }} {{ post.contactAccount }}</text>
-          <button class="link" @tap="copyContact">一键复制</button>
-        </view>
-      </view>
+      <PostContent :post="post" :busy="busy" @message="openDirectMessage" @report="report" />
       <view class="comments">
         <view class="row between comment-heading">
-          <text class="comment-title">评论（{{ post.comments }}）</text>
+          <view class="comment-title row">
+            <WallIcon name="post/comments" /><text>评论</text><text class="comment-count">{{ post.comments }}</text>
+          </view>
           <view class="sort-group">
-            <button class="sort" :class="{ picked: sort === 'heat' }" @tap="changeSort('heat')">热度</button>
-            <button class="sort" :class="{ picked: sort === 'time' }" @tap="changeSort('time')">时间</button>
+            <button class="sort" :class="{ picked: sort === 'heat' }" :aria-pressed="sort === 'heat'" @tap="changeSort('heat')">热度</button>
+            <button class="sort" :class="{ picked: sort === 'time' }" :aria-pressed="sort === 'time'" @tap="changeSort('time')">时间</button>
           </view>
         </view>
         <view v-for="comment in items" :id="'comment-' + comment.id" :key="comment.id" class="comment-row">
-          <Avatar :name="comment.author" :path="comment.avatar" />
-          <view class="comment-main">
-            <view class="comment-byline">
-              <text class="comment-author">{{ comment.author }}</text>
-              <text v-if="comment.postAuthor" class="owner-mark">楼主</text>
-              <text v-if="comment.authorVerified" class="owner-mark">校园认证</text>
+          <CommentItem :comment="comment" @reply="compose" @vote="vote" />
+          <view v-if="comment.replies.length" class="reply-panel">
+            <view v-for="item in visibleReplies(comment)" :id="'comment-' + item.id" :key="item.id" class="nested">
+              <CommentItem :comment="item" nested @reply="compose" @vote="vote" />
             </view>
-            <text class="body-copy comment-copy">{{ comment.content }}</text>
-            <image v-for="path in comment.images || []" :key="path" :src="imageUrl(path)" class="comment-image" mode="aspectFill" @tap="previewComment(path)" />
-            <view class="row comment-meta">
-              <text>{{ displayTime(comment.createdAt) }}</text><button class="reply" @tap="compose(comment)">回复</button>
-              <button class="comment-like row" :class="{ liked: comment.liked }"
-                :aria-label="comment.liked ? '取消评论点赞' : '点赞评论'" @tap="vote(comment)">
-                <WallIcon :name="comment.liked ? 'like-active' : 'like'" /><text v-if="comment.likes">{{ comment.likes }}</text>
-              </button>
-            </view>
-            <view v-if="comment.replies.length" class="reply-panel">
-              <view v-for="item in visibleReplies(comment)" :id="'comment-' + item.id" :key="item.id" class="nested">
-                <Avatar :name="item.author" :path="item.avatar" />
-                <view class="comment-main">
-                  <view class="comment-byline">
-                    <text class="comment-author">{{ item.author }}</text>
-                    <text v-if="item.postAuthor" class="owner-mark">楼主</text>
-                    <text v-if="item.authorVerified" class="owner-mark">校园认证</text>
-                    <template v-if="item.replyToAuthor">
-                      <text class="reply-arrow" aria-hidden="true">▸</text>
-                      <text class="comment-author">{{ item.replyToAuthor }}</text>
-                      <text v-if="item.replyToPostAuthor" class="owner-mark">楼主</text>
-                      <text v-if="item.replyToVerified" class="owner-mark">校园认证</text>
-                    </template>
-                  </view>
-              <text class="body-copy comment-copy">{{ item.content }}</text>
-              <image v-for="path in item.images || []" :key="path" :src="imageUrl(path)" class="comment-image" mode="aspectFill" @tap="previewComment(path)" />
-              <view class="row comment-meta">
-                <text>{{ displayTime(item.createdAt) }}</text><button class="reply" @tap="compose(item)">回复</button>
-                <button class="comment-like row" :class="{ liked: item.liked }"
-                  :aria-label="item.liked ? '取消评论点赞' : '点赞评论'" @tap="vote(item)">
-                  <WallIcon :name="item.liked ? 'like-active' : 'like'" /><text v-if="item.likes">{{ item.likes }}</text>
-                </button>
-              </view>
-                </view>
-              </view>
-              <text v-if="replyErrors[comment.id]" class="reply-error" role="alert">{{ replyErrors[comment.id] }}</text>
-              <button v-if="comment.repliesHasMore" class="thread-toggle" :disabled="replyLoading.includes(comment.id)"
-                @tap="loadReplies(comment)">
-                {{ replyLoading.includes(comment.id) ? '加载中...' : replyErrors[comment.id] ? '加载失败，点击重试' : '查看更多回复' }}
-              </button>
-              <button v-if="comment.replies.length > replyPreviewSize" class="thread-toggle"
-                @tap="setThreadExpanded(comment.id, !expandedThreads.includes(comment.id))">
-                {{ expandedThreads.includes(comment.id) ? '收起回复' : '展开已加载回复' }}
-              </button>
-            </view>
+            <text v-if="replyErrors[comment.id]" class="reply-error" role="alert">{{ replyErrors[comment.id] }}</text>
+            <button v-if="comment.repliesHasMore" class="thread-toggle" :disabled="replyLoading.includes(comment.id)"
+              @tap="loadReplies(comment)">
+              {{ replyLoading.includes(comment.id) ? '加载中...' : replyErrors[comment.id] ? '加载失败，点击重试' : '查看更多回复' }}
+            </button>
+            <button v-if="comment.replies.length > replyPreviewSize" class="thread-toggle"
+              @tap="setThreadExpanded(comment.id, !expandedThreads.includes(comment.id))">
+              {{ expandedThreads.includes(comment.id) ? '收起回复' : '展开已加载回复' }}
+            </button>
           </view>
         </view>
         <ListState paginated v-if="loading || error" :loading="loading" :error="error" :empty="!items.length" label="" loading-label="评论正在拼命加载中..." @retry="retry" />
-        <view v-else-if="!items.length" class="comment-empty"><WallEmpty label="还没有评论，来聊聊吧" /></view>
+        <view v-else-if="!items.length" class="comment-empty"><WallEmpty scene="chat" label="还没有评论，来聊聊吧" /></view>
         <button v-if="hasMore && !loading && !error" class="link wide" :disabled="loading" @tap="load(false)">加载更多评论</button>
       </view>
-      <view class="wall-fixed composer" @tap="compose()">
-        <view class="row">
-          <Avatar class="composer-avatar" name="当前用户" />
-          <button class="compose-input">评论千万条，友善第一条...</button>
-        </view>
+      <view class="wall-fixed composer row">
+        <button class="compose-input" aria-label="发表评论" @tap="compose()">
+          <view class="input-hint row between"><text>写下你的评论…</text><WallIcon name="campus/plane" /></view>
+        </button>
+        <button class="reaction post-like" :class="{ liked: post.liked }" :aria-label="post.liked ? '取消点赞' : '点赞'"
+          :disabled="busy" @tap="toggle('like')">
+          <WallIcon :name="post.liked ? 'post/liked' : 'like'" /><text class="like-count">{{ post.likes }}</text>
+        </button>
+        <button class="reaction favorite" :class="{ saved: post.favorited }" :aria-label="post.favorited ? '取消收藏' : '收藏'"
+          :disabled="busy" @tap="toggle('favorite')">
+          <WallIcon :name="post.favorited ? 'post/saved' : 'star'" /><text>{{ post.favorited ? '已收藏' : '收藏' }}</text>
+        </button>
+        <button class="reaction" open-type="share" @tap="share"><WallIcon name="post/share" /><text>分享</text></button>
       </view>
       <CommentComposer v-if="composing" :post-id="id" :quote="reply" @close="composing = false" @sent="commentSent" />
     </template>
@@ -344,57 +315,70 @@ onShareAppMessage(() => ({ title: post.value?.content.slice(0, 48) || '南海华
 </template>
 
 <style scoped>
-.detail { min-height: calc(100vh - 44px); padding-bottom: calc(96rpx + env(safe-area-inset-bottom)); background: var(--wall-background); }
-.post-section { background: #fff; padding: 22rpx 24rpx 18rpx; }
-.author-row { gap: 14rpx; }
-.author { flex: 1; min-width: 0; color: #333; font-size: 28rpx; }
-.author text { display: block; }
-.author .muted { color: #777; font-size: 22rpx; }
-.post-like { align-self: flex-start; justify-content: center; flex: 0 0 110rpx; width: 110rpx; height: 58rpx; gap: 5rpx; padding: 0 8rpx; border: 1rpx solid #ececec; border-radius: 8rpx; color: #777; background: #fff; }
-.post-body { padding-left: 82rpx; }
-.post-content { display: block; margin: 12rpx 0 30rpx; font-size: 31rpx; line-height: 1.5; color: #121212; }
-.photos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8rpx; margin-bottom: 12rpx; }
-.photos.four-photos { grid-template-columns: repeat(2, 1fr); width: 61%; }
-.photos image { width: 100%; height: 150rpx; border-radius: 8rpx; }
-.post-footer { gap: 8rpx; flex-wrap: wrap; }
-.post-footer .wall-tag { background: var(--wall-soft); color: #2869b9; }
-.like-count { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.actions { gap: 12rpx; margin-left: auto; flex-wrap: wrap; justify-content: flex-end; }
-.actions .row { gap: 3rpx; padding: 3rpx 0; min-height: 54rpx; color: #777; background: transparent; font-size: 22rpx; white-space: nowrap; }
-.actions .wall-icon { width: 25rpx; height: 25rpx; }
-.liked, .actions .liked { color: var(--wall-primary); }
-.contact { padding: 18rpx; }
-.contact-inner { padding: 0 20rpx; min-height: 72rpx; background: #fff; border-radius: 10rpx; }
-.contact-text { min-width: 0; overflow-wrap: anywhere; }
-.contact-inner .link { min-height: 65rpx; padding: 0; flex: none; font-size: 23rpx; }
-.comments { padding: 10rpx 26rpx 0; }
-.comment-heading { min-height: 100rpx; }
-.comment-title { font-size: 29rpx; font-weight: 750; color: #1d1d1d; }
-.sort-group { display: flex; gap: 2rpx; padding: 3rpx; background: #ebebeb; border-radius: 8rpx; }
-.sort { min-height: 45rpx; padding: 0 18rpx; background: transparent; color: #333; font-size: 21rpx; font-weight: 650; border-radius: 6rpx; }
-.sort.picked { background: white; color: #2c78cf; }
-.comment-empty { min-height: 420rpx; display: flex; align-items: center; justify-content: center; }
-.comment-row { display: flex; align-items: flex-start; gap: 14rpx; margin: 16rpx 0 38rpx; }
-.comment-row > .avatar { width: 59rpx; height: 59rpx; }
-.comment-main { flex: 1; min-width: 0; }
-.comment-byline { display: flex; align-items: center; gap: 6rpx; min-width: 0; }
-.comment-author { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #888; font-size: 23rpx; }
-.owner-mark { flex: none; padding: 2rpx 5rpx; border-radius: 4rpx; background: var(--wall-primary); color: #fff; font-size: 16rpx; line-height: 1.25; }
-.reply-arrow { flex: none; color: #999; font-size: 20rpx; }
-.comment-copy { display: block; margin-top: 7rpx; color: #111; font-size: 28rpx; line-height: 1.45; }
-.comment-meta { color: #8c8c8c; font-size: 22rpx; gap: 14rpx; }
-.comment-image { width: 148rpx; height: 148rpx; margin: 8rpx 0; border-radius: 5rpx; }
-.reply-panel { border-radius: 8rpx; background: #fff; padding: 18rpx 16rpx 8rpx; margin-top: 10rpx; }
-.nested { display: flex; align-items: flex-start; gap: 13rpx; padding-bottom: 15rpx; }
-.nested > .avatar { width: 41rpx; height: 41rpx; }
-.nested .comment-copy { font-size: 26rpx; }
-.reply-error { display: block; color: #b42318; font-size: 24rpx; }
-.thread-toggle { min-height: 88rpx; padding: 6rpx 0 12rpx 54rpx; background: transparent; color: #858585; font-size: 22rpx; }
-.reply { padding: 9rpx 5rpx; background: transparent; color: #858585; font-size: 22rpx; }
-.comment-like { margin-left: auto; min-width: 53rpx; min-height: 46rpx; justify-content: flex-end; padding: 7rpx 8rpx; background: transparent; color: #777; font-size: 22rpx; gap: 4rpx; }
-.comment-like .wall-icon { width: 26rpx; height: 26rpx; }
-.comment-like.liked { color: var(--wall-primary); }
-.composer { bottom: 0; z-index: 9; background: #fff; border-top: 1rpx solid #eee; padding: 12rpx 22rpx calc(12rpx + env(safe-area-inset-bottom)); }
-.composer-avatar { width: 50rpx; height: 50rpx; }
-.compose-input { flex: 1; min-width: 0; height: 62rpx; padding: 0 28rpx; display: flex; align-items: center; border-radius: 40rpx; background: #f0f0f0; color: #777; font-size: 25rpx; }
+.detail {
+  --detail-gutter: clamp(14px, 4.62vw, 18px); --wall-primary: #076bc7; --wall-muted: #627995;
+  min-height: 100vh; padding-bottom: calc(61px + env(safe-area-inset-bottom)); background: #eaf4fc; color: #172f4b;
+}
+.detail-nav { top: 0; z-index: 10; color: #fff; background: linear-gradient(#12213d91, #14203955 70%, transparent); }
+.detail-nav.sky { background: #389efa; }
+.sky-art { position: absolute; left: 0; bottom: 0; width: 100%; height: 61px; pointer-events: none; }
+.nav-inner { height: 100%; position: relative; display: flex; align-items: center; justify-content: center; }
+.back { position: absolute; left: 6px; top: 50%; transform: translateY(-50%); width: 44px; height: 44px; background: transparent; padding: 6px; border-radius: 50%; }
+.back-icon { width: 32px; height: 32px; border-radius: 50%; background: #ffffffdf; display: flex; align-items: center; justify-content: center; }
+.back-icon::after { content: ''; width: 10px; height: 10px; border-left: 2px solid #194a78; border-bottom: 2px solid #194a78; transform: translateX(2px) rotate(45deg); }
+.nav-title { font-size: 18px; line-height: 25px; letter-spacing: .3px; font-weight: 650; text-shadow: 0 1px 5px #1a2a52a6; }
+.sky .nav-title { font-size: min(5.4vw, 21px); transform: skew(-8deg) rotate(-3deg); font-weight: 900; text-shadow: -2px 0 #2078cb, 2px 0 #2078cb, 0 -2px #2078cb, 0 3px #166dbe; }
+@supports (paint-order: stroke fill) {
+  .sky:not(.solid) .nav-title { paint-order: stroke fill; -webkit-text-stroke: 3.8px #2078cb; text-shadow: 0 3px #166dbe; }
+}
+.mascot { position: absolute; width: min(16vw, 62px); left: 19%; bottom: -1px; pointer-events: none; }
+.girl, .hands { position: absolute; left: 0; bottom: 0; width: 100%; height: auto; }
+.hands { bottom: -5px; left: 2%; width: 52%; }
+.detail-nav.solid { background: #fff; color: #172f4b; box-shadow: 0 1px 5px #1b426518; }
+.solid .sky-art { display: none; }
+.solid .nav-title { transform: none; text-shadow: none; font-size: 18px; font-weight: 650; }
+
+.comments { background: #fff; margin-top: 9px; padding: 0 var(--detail-gutter) 16px; }
+.comment-heading { min-height: 52px; }
+.comment-title { gap: 6px; font-size: 17px; font-weight: 700; }
+.comment-title :deep(.wall-icon) { width: 23px; height: 23px; margin-left: -2px; }
+.comment-count { color: var(--wall-primary); font-size: 14px; }
+.sort-group { display: flex; }
+.sort { position: relative; height: 44px; line-height: 44px; min-width: 44px; padding: 0 7px; border-radius: 0; font-size: 13px; color: var(--wall-muted); background: transparent; }
+.sort.picked { color: var(--wall-primary); font-weight: 700; }
+.sort.picked::before { content: ''; position: absolute; bottom: 6px; left: 14px; right: 14px; height: 3px; background: #2290f8; border-radius: 6px; }
+.comment-empty { min-height: 210px; display: flex; align-items: center; justify-content: center; }
+.comment-row { position: relative; padding: 4px 0 8px; }
+.comment-row + .comment-row { padding-top: 12px; }
+.comment-row + .comment-row::before { content: ''; position: absolute; top: 0; left: 44px; right: 0; height: 1px; background: #e8f0f8; }
+.reply-panel { margin: 6px 0 2px 44px; padding-left: 11px; border-left: 2px solid #c3e0f9; }
+.nested + .nested { margin-top: 9px; }
+.reply-error { display: block; color: #b42318; font-size: 12px; }
+.thread-toggle { background: transparent; color: var(--wall-primary); font-size: 12px; min-height: 44px; padding: 0 10px; }
+
+.composer { bottom: 0; z-index: 9; gap: 4px; padding: 8px 12px calc(8px + env(safe-area-inset-bottom)) 15px; border-top: 1px solid #d5e9fa; background: #fff; box-shadow: 0 -4px 12px #315f8310; }
+.compose-input { flex: 1; min-width: 0; height: 44px; padding: 2px 0; margin-right: 8px; border-radius: 24px; background: transparent; }
+.input-hint { height: 40px; gap: 4px; padding: 0 11px 0 15px; border-radius: 24px; background: #f2f8ff; color: var(--wall-muted); border: 1px solid #d5e9fa; font-size: 14px; }
+.input-hint text, .like-count { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+.input-hint :deep(.wall-icon) { width: 25px; height: 23px; transform: rotate(-9deg); }
+.reaction { display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 2px; padding: 0; margin: 0; height: 44px; min-width: 46px; background: transparent; font-size: 11.5px; line-height: 15px; font-weight: 550; color: #526e8d; }
+.reaction :deep(.wall-icon) { width: 23px; height: 23px; }
+.like-count { font-size: 12px; font-weight: 650; max-width: 64px; }
+.liked { color: var(--wall-primary); }
+.saved { color: #b9571c; }
+@media (max-width: 365px) {
+  .composer { gap: 1px; padding-left: 11px; padding-right: 8px; }
+  .compose-input { margin-right: 4px; }
+  .input-hint { padding: 0 9px 0 12px; font-size: 13px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .reaction :deep(.wall-icon), .input-hint :deep(.wall-icon) { transition: transform .32s cubic-bezier(.2,1.7,.4,1); }
+  .reaction:active :deep(.wall-icon) { transform: scale(.8); }
+  .liked :deep(.wall-icon), .saved :deep(.wall-icon) { animation: react .4s ease-out; }
+  @keyframes react { from { transform: scale(.8) rotate(-9deg); } 48% { transform: scale(1.25) rotate(7deg); } to { transform: none; } }
+  .compose-input:active :deep(.wall-icon) { transform: translate(4px, -3px) rotate(-20deg); }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .compose-input:hover :deep(.wall-icon) { transform: translate(3px, -3px) rotate(-20deg); }
+}
 </style>

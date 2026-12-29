@@ -1,6 +1,14 @@
 import { session } from './api/client'
 
 const notificationKey = 'campus-wall-notifications-enabled'
+const categoryIcons = new Map([
+  ['used', 'campus/bag'], ['help', 'campus/ask'], ['life', 'campus/life'], ['talk', 'campus/talk'],
+  ['social', 'campus/social'], ['group', 'campus/car'], ['feature', 'campus/star'],
+])
+
+export function categoryIcon(code: string) {
+  return categoryIcons.get(code) ?? 'tag'
+}
 
 export function notificationEnabled() {
   return uni.getStorageSync(notificationKey) === true

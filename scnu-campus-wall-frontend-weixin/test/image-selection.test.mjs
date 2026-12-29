@@ -20,6 +20,22 @@ test('H5 图片信息缺少格式时使用所选文件 MIME 类型', async () =>
   } finally { delete globalThis.uni }
 })
 
+test('图片识别失败时解除校验状态且不提交图片', async () => {
+  const states = []
+  let selected = false
+  globalThis.uni = {
+    chooseImage(options) { options.success({ tempFilePaths: ['blob:test'], tempFiles: [{ size: 10 }] }) },
+    getImageInfo(options) { options.fail({}) },
+    showToast(options) { states.push(options.title) },
+  }
+  try {
+    chooseImages({ count: 1, success() { selected = true } }, active => states.push(active))
+    await new Promise(resolve => setImmediate(resolve))
+    assert.deepEqual(states, [true, '无法识别图片，请重新选择', false])
+    assert.equal(selected, false)
+  } finally { delete globalThis.uni }
+})
+
 test('图片选择限制数量、大小和可识别类型', () => {
   assert.throws(() => validateSelection([{ size: 1, type: 'png' }, { size: 1, type: 'png' }], 1), /最多/)
   assert.throws(() => validateSelection([{ size: 5 * 1024 * 1024 + 1, type: 'png' }], 1), /5 MB/)

@@ -162,9 +162,12 @@ try {
   firstEmpty = true
   await navigate('/pages/activity/index?kind=posts')
   await wait("document.body.textContent.includes('还没有发布帖子')", '进入空帖子列表后再刷新')
+  // 刷新期间旧文档仍可能可见，等新文档渲染完成后再切换收藏。
+  const beforeReload = await evaluate('performance.timeOrigin')
   await send('Page.reload')
-  await wait(`document.body.textContent.includes('还没有发布帖子')`, '空列表')
+  await wait(`performance.timeOrigin !== ${beforeReload} && document.body?.textContent.includes('还没有发布帖子')`, '刷新后显示空列表')
   await navigate('/pages/activity/index?kind=favorites')
+  await wait(`location.hash.endsWith('kind=favorites')`, '切换到收藏地址')
   await send('Page.reload')
   await wait(`document.body.textContent.includes('您暂时还没有收藏帖子')`, '收藏原样保留')
   assert.equal(await evaluate(`document.querySelectorAll('.audit-status').length`),0)

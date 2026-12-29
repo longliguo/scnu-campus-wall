@@ -5,6 +5,7 @@ import { api } from '../../api/community'
 import type { Notice } from '../../api/types'
 import { usePagedList } from '../../composables/usePagedList'
 import { useInboxSummary } from '../../composables/useInboxSummary'
+import SkyPage from '../../components/SkyPage.vue'
 import CommentComposer from '../../components/CommentComposer.vue'
 import ListState from '../../components/ListState.vue'
 import NoticeCard from '../../components/NoticeCard.vue'
@@ -25,7 +26,6 @@ const { items, loading, error, hasMore, load, retry } = usePagedList(async (page
 
 onLoad(async query => {
   type.value = query?.type === 'like' ? 'like' : 'comment'
-  uni.setNavigationBarTitle({ title: type.value === 'like' ? '我收到的点赞' : '我收到的回复和评论' })
   await load()
 })
 onPullDownRefresh(async () => { await load(); uni.stopPullDownRefresh() })
@@ -33,20 +33,20 @@ onReachBottom(() => { void load(false) })
 </script>
 
 <template>
-  <view class="wall-page notice-page">
-    <NoticeCard v-for="notice in items" :key="notice.id" :notice="notice" @reply="reply = $event" />
-    <ListState paginated v-if="loading || error" :loading="loading" :error="error" :empty="!items.length" label="" @retry="retry" />
-    <WallEmpty v-else-if="!items.length" :label="type === 'like' ? '您暂时还没有被点赞消息~' : '您暂时还没有被评论消息~'" />
-    <button v-else-if="hasMore" class="link wide" @tap="load(false)">加载更多</button>
-    <text v-else class="end">我已经到底啦 (&gt;_&lt;)</text>
+  <SkyPage :title="type === 'like' ? '收到的点赞' : '评论与回复'">
+    <view class="sky-content notice-page">
+      <NoticeCard v-for="notice in items" :key="notice.id" :notice="notice" @reply="reply = $event" />
+      <ListState paginated v-if="loading || error" :loading="loading" :error="error" :empty="!items.length" label="" @retry="retry" />
+      <view v-else-if="!items.length" class="sky-empty"><WallEmpty :scene="type === 'like' ? 'like' : 'chat'" :label="type === 'like' ? '暂时还没有收到点赞' : '暂时还没有收到评论或回复'" /></view>
+      <button v-else-if="hasMore" class="link wide" @tap="load(false)">加载更多</button>
+      <text v-else class="sky-end">我已经到底啦 (&gt;_&lt;)</text>
+    </view>
     <CommentComposer v-if="reply?.commentId && reply.postId" :post-id="reply.postId"
-      :quote="{ id: reply.commentId, author: reply.actor, content: reply.content }"
+      :quote="{ id: reply.commentId, author: reply.actor, avatar: reply.avatar, content: reply.content }"
       @close="reply = undefined" @sent="reply = undefined" />
-  </view>
+  </SkyPage>
 </template>
 
 <style scoped>
-.notice-page { min-height: calc(100vh - 44px); padding: 20rpx 14rpx; background: var(--wall-background); }
-.notice-page > .wall-empty { margin-top: 34vh; }
-.end { display: block; padding: 35rpx; text-align: center; font-size: 24rpx; color: #8e8e8e; }
+.sky-empty { display: grid; place-items: center; padding: 9vh 0 30px; }
 </style>

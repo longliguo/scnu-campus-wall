@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 80 46">
+<defs>
+<g id="asgirl" stroke="#293656" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round">
+<path fill="#273256" d="M13 51Q2 16 37 10Q65-4 88 22C108 38 95 68 132 67Q124 73 113 70Q125 88 149 76Q134 94 108 83L118 94Q105 94 95 87Q85 104 52 107L18 90L5 94Q11 87 10 79L1 85Q9 73 13 51Z"/>
+<path fill="#fffefa" d="M47 85L14 100Q6 105 3 124H111Q109 104 86 96L65 85"/>
+<path fill="#ffdecf" d="M40 75L39 91L50 108L68 90L63 71"/>
+<path fill="#263c6a" d="M15 100L37 87L49 108L67 85L94 98L62 110L47 123Z"/>
+<path stroke="#9de7ff" stroke-width="2.5" fill="none" d="M22 99L48 116L87 97"/>
+<path fill="#f77365" d="M46 111l-18-3 3 15 15-7 16 8 3-16z"/>
+<path fill="#fff1e4" d="M15 47Q11 69 24 77Q32 84 43 86Q61 84 76 69Q87 68 86 56Q84 50 75 54L68 25L28 23Z"/>
+<path d="M15 45Q22 60 38 35L35 45L50 38L58 43L58 30L71 49L66 26L27 22Z" fill="#ffc9bd" stroke="none"/>
+<g stroke="none" fill="#ffb09f" opacity=".62"><ellipse cx="24" cy="66" rx="7" ry="3"/><ellipse cx="61" cy="65" rx="8" ry="3"/></g>
+<g id="aseye"><ellipse fill="#2d507d" cx="29" cy="56" rx="5.6" ry="8.6"/><path fill="#4ed8f2" stroke="none" d="M24 58q6 4 10 0-4 12-10 0"/><path fill="#24243e" d="M19 46l6 2q5-4 12 2-9-3-13 3z"/><g stroke="none" fill="white"><circle cx="27" cy="52" r="2.5"/><circle cx="32" cy="60" r="1.1"/></g></g>
+<use xlink:href="#aseye" transform="translate(87 -2) scale(-1.08 1.03)"/>
+<path d="M37 70q6 2 12-1-5 11-12 1z" fill="#fb8b85" stroke="#a15955" stroke-width=".9"/>
+<path fill="#354570" d="M16 59Q3 32 21 17Q38 1 54 9Q84 5 94 35Q99 62 121 58Q108 66 96 60Q96 75 109 78Q94 79 88 68Q85 86 67 92Q80 77 71 52L67 42Q67 69 60 74Q66 54 57 44L49 27Q48 41 36 46L40 31Q31 48 23 44L24 37Q15 47 19 70Z"/>
+<path fill="#5775a0" stroke="none" d="M14 35Q18 18 37 14L28 23L41 18L33 27L25 27L22 35L20 30ZM58 16Q81 14 89 39L81 33L82 40L73 30L69 34L66 27L63 29Z"/>
+<path fill="none" stroke="#243356" d="M40 12Q47-4 65 3Q52 2 49 12M85 26Q97 54 122 45M93 53Q106 81 145 65"/>
+<path d="M70 33l5-7 3 7 8 2-7 5 1 8-7-5-8 2 3-8-5-6z" fill="#ffdb54" stroke="#fff7cd" stroke-width="2"/>
+<path d="M84 43l-6 6m9-2-6 6" stroke="#ff9881" stroke-width="3"/>
+</g>
+</defs>
+<use xlink:href="#asgirl" transform="translate(0 -1) scale(.524) rotate(-4 50 60)"/>
+</svg>

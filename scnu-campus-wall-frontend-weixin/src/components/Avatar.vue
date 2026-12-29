@@ -1,13 +1,18 @@
 <script setup lang="ts">
+import { computed, shallowRef } from 'vue'
 import { imageUrl } from '../api/client'
-defineProps<{ name: string; path?: string }>()
+import { defaultAvatar } from '../api/avatars'
+
+const props = defineProps<{ name: string; path?: string; local?: string }>()
+const failed = shallowRef('')
+const requested = computed(() => props.local || (props.path ? imageUrl(props.path) : ''))
+const source = computed(() => requested.value && requested.value !== failed.value ? requested.value : defaultAvatar)
 </script>
 
 <template>
-  <image v-if="path" class="avatar" :src="imageUrl(path)" mode="aspectFill" />
-  <image v-else class="avatar" src="/static/wall/avatar.svg" mode="aspectFit" :aria-label="name" />
+  <image class="avatar" :src="source" mode="aspectFill" :aria-label="name + '的头像'" @error="failed = requested" />
 </template>
 
 <style scoped>
-.avatar { flex: none; width: 68rpx; height: 68rpx; border-radius: 50%; }
+.avatar { display: block; flex: none; width: 68rpx; height: 68rpx; border-radius: 50%; }
 </style>

@@ -11,85 +11,112 @@
     {
       "path": "pages/discover/index",
       "style": {
-        "navigationBarTitleText": "发现&搜索",
+        "navigationBarTitleText": "发现与搜索",
+        "navigationStyle": "custom",
+        "navigationBarTextStyle": "white",
         "enablePullDownRefresh": true
       }
     },
     {
       "path": "pages/publish/index",
       "style": {
-        "navigationBarTitleText": "发布帖子"
+        "navigationBarTitleText": "发布帖子",
+        "navigationStyle": "custom",
+        "navigationBarTextStyle": "white"
       }
     },
     {
       "path": "pages/messages/index",
       "style": {
         "navigationBarTitleText": "消息",
-        "navigationBarBackgroundColor": "#f5f7fa",
-        "enablePullDownRefresh": true
+        "enablePullDownRefresh": true,
+        "navigationStyle": "custom",
+        "navigationBarTextStyle": "white"
       }
     },
     {
       "path": "pages/mine/index",
       "style": {
-        "navigationBarTitleText": "我的",
+        "navigationBarTitleText": "个人中心",
         "navigationStyle": "custom",
-        "enablePullDownRefresh": true
+        "enablePullDownRefresh": true,
+        "navigationBarTextStyle": "white"
       }
     },
     {
       "path": "pages/inbox/index",
       "style": {
         "navigationBarTitleText": "我收到的回复和评论",
-        "enablePullDownRefresh": true
+        "enablePullDownRefresh": true,
+        "navigationStyle": "custom",
+        "navigationBarTextStyle": "white"
       }
     },
     {
       "path": "pages/post/index",
       "style": {
-        "navigationBarTitleText": "详情"
+        "navigationBarTitleText": "帖子详情",
+        "navigationStyle": "custom",
+        "navigationBarTextStyle": "white"
       }
     },
     {
       "path": "pages/report/index",
       "style": {
-        "navigationBarTitleText": "举报",
-        "navigationBarBackgroundColor": "#f5f7fa"
+        "navigationBarTitleText": "举报帖子",
+        "navigationStyle": "custom",
+        "navigationBarTextStyle": "white"
       }
     },
     {
       "path": "pages/profile/index",
       "style": {
-        "navigationBarTitleText": "个人资料设置"
+        "navigationBarTitleText": "编辑资料",
+        "navigationStyle": "custom",
+        "navigationBarTextStyle": "white"
       }
     },
     {
       "path": "pages/verification/index",
       "style": {
-        "navigationBarTitleText": "认证"
+        "navigationBarTitleText": "校园认证",
+        "navigationStyle": "custom",
+        "navigationBarTextStyle": "white"
       }
     },
     {
       "path": "pages/activity/index",
       "style": {
         "navigationBarTitleText": "我的记录",
-        "enablePullDownRefresh": true
+        "enablePullDownRefresh": true,
+        "navigationStyle": "custom",
+        "navigationBarTextStyle": "white"
       }
     },
     {
       "path": "pages/support/index",
       "style": {
-        "navigationBarTitleText": "社区规范&小黑屋",
+        "navigationBarTitleText": "社区规范与小黑屋",
         "navigationBarTextStyle": "white",
-        "navigationBarBackgroundColor": "#2f343b"
+        "navigationStyle": "custom"
+      }
+    },
+    {
+      "path": "pages/assistant/index",
+      "style": {
+        "navigationBarTitleText": "校园墙助手",
+        "disableScroll": true,
+        "navigationStyle": "custom",
+        "navigationBarTextStyle": "white"
       }
     },
     {
       "path": "pages/chat/index",
       "style": {
         "navigationBarTitleText": "私信",
-        "navigationBarBackgroundColor": "#f5f7fa",
-        "disableScroll": true
+        "disableScroll": true,
+        "navigationStyle": "custom",
+        "navigationBarTextStyle": "white"
       }
     }
   ],

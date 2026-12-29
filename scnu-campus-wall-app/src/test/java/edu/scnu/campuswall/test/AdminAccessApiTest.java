@@ -58,8 +58,11 @@ class AdminAccessApiTest {
                             java.util.List.of(new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_USER")))));
             assertEquals(403, client.send(HttpRequest.newBuilder(URI.create(root + "/users")).GET().build(),
                     HttpResponse.BodyHandlers.ofString()).statusCode());
+            assertEquals(403, client.send(HttpRequest.newBuilder(URI.create(root + "/assistant")).GET().build(),
+                    HttpResponse.BodyHandlers.ofString()).statusCode());
             session.setAttribute(securityKey, original);
-            for (String path : java.util.List.of("/users", "/posts", "/comments", "/reports", "/me", "/audits/settings")) {
+            for (String path : java.util.List.of("/users", "/posts", "/comments", "/reports", "/me",
+                    "/audits/settings", "/assistant")) {
                 assertEquals(200, client.send(HttpRequest.newBuilder(URI.create(root + path)).GET().build(),
                         HttpResponse.BodyHandlers.ofString()).statusCode(), path);
             }
@@ -71,7 +74,7 @@ class AdminAccessApiTest {
             for (String route : java.util.List.of("POST /login", "POST /logout", "POST /audits/missing/decision",
                     "DELETE /posts/missing", "DELETE /posts/missing/comments/missing", "PUT /users/missing/ban",
                     "POST /categories", "PUT /categories/missing", "PUT /reports/missing", "PUT /feedback/missing",
-                    "PUT /audits/settings")) {
+                    "PUT /audits/settings", "PUT /assistant", "POST /assistant/test")) {
                 String[] operation = route.split(" ", 2);
                 for (String token : java.util.List.of("", "forged-token", csrf.path("token").asText())) {
                     HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(root + operation[1]))
@@ -84,6 +87,19 @@ class AdminAccessApiTest {
             }
             csrf = json.readTree(client.send(HttpRequest.newBuilder(URI.create(root + "/csrf")).GET().build(),
                     HttpResponse.BodyHandlers.ofString()).body());
+            String endpoint = "https://agents.example/v1/chat/completions";
+            String key = java.util.UUID.randomUUID().toString();
+            String valid = json.writeValueAsString(java.util.Map.of("enabled", true, "endpoint", endpoint,
+                    "apiKey", key));
+            for (String payload : java.util.List.of(valid, valid.replace("true", "1"),
+                    valid.replace("true", "\"true\""), valid.replace("\"" + key + "\"", "123"))) {
+                HttpRequest request = HttpRequest.newBuilder(URI.create(root + "/assistant"))
+                        .header(csrf.path("headerName").asText(), csrf.path("token").asText())
+                        .header("Content-Type", "application/json")
+                        .PUT(HttpRequest.BodyPublishers.ofString(payload)).build();
+                assertEquals(valid.equals(payload) ? 200 : 400,
+                        client.send(request, HttpResponse.BodyHandlers.discarding()).statusCode());
+            }
             assertEquals(200, client.send(HttpRequest.newBuilder(URI.create(root + "/audits/settings"))
                     .header(csrf.path("headerName").asText(), csrf.path("token").asText()).header("Content-Type", "application/json")
                     .PUT(HttpRequest.BodyPublishers.ofString("{\"aliyunEnabled\":false,\"bailianEnabled\":true}")).build(), HttpResponse.BodyHandlers.ofString()).statusCode());
@@ -126,7 +142,8 @@ class AdminAccessApiTest {
                         .properties("server.port=0", "server.address=127.0.0.1", "spring.main.banner-mode=off").run()) {
             String root = "http://127.0.0.1:" + context.getWebServer().getPort();
             HttpClient client = HttpClient.newHttpClient();
-            for (String path : java.util.List.of("/users", "/posts", "/comments", "/reports", "/me", "/audits/settings")) {
+            for (String path : java.util.List.of("/users", "/posts", "/comments", "/reports", "/me",
+                    "/audits/settings", "/assistant")) {
                 HttpResponse<String> response = client.send(HttpRequest.newBuilder(URI.create(root + "/api/admin/v1" + path))
                         .header("Authorization", "Bearer campus-credential").GET().build(), HttpResponse.BodyHandlers.ofString());
                 assertEquals(401, response.statusCode(), path);

@@ -3,7 +3,7 @@ import { ref } from 'vue'
 interface DemoMessage { id: number; text: string; mine: boolean; time: string }
 interface DemoChat { id: string; name: string; color: string; unread: number; time: string; messages: DemoMessage[] }
 
-// 仅用于页面效果预览，不持久化；重新加载后恢复演示数据。
+// 独立的私信演示数据，仅在测试中使用。
 const chats = ref<DemoChat[]>([
   { id: '1', name: '晚风同学', color: '#e3eef9', unread: 2, time: '14:32', messages: [
     { id: 1, text: '你好呀，看到你发的校园散步帖子，照片拍得好好看！', mine: false, time: '14:28' },

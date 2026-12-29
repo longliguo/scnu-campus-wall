@@ -72,10 +72,42 @@ try {
   const fill = (selector, value) => evaluate(`(() => { const input = document.querySelector(${JSON.stringify(selector)}); input.value = ${JSON.stringify(value)}; input.dispatchEvent(new Event('input', {bubbles:true})); input.dispatchEvent(new Event('change', {bubbles:true})); })()`)
 
 
-  const origin = 'http://127.0.0.1:5198';
+  const origin = process.env.TEST_ORIGIN || 'http://127.0.0.1:5198'
+  // 现有消息页从接口读取登录用户的会话。每种宽度从相同的未读状态开始。
+  await send('Page.addScriptToEvaluateOnNewDocument', { source: "localStorage.setItem('campus-wall-session', crypto.randomUUID())" })
+  await send('Fetch.enable', { patterns: [{ urlPattern: '*/api/v1/*' }] })
+  let chats, messages
+  socket.addEventListener('message', async event => {
+    const message = JSON.parse(event.data)
+    if (message.method !== 'Fetch.requestPaused') return
+    const { requestId, request } = message.params
+    const url = new URL(request.url)
+    let body = { items: [], hasMore: false }
+    if (url.pathname.endsWith('/chats')) body.items = chats
+    if (url.pathname.endsWith('/chats/room-0')) body = chats[0]
+    if (url.pathname.endsWith('/messages')) {
+      if (request.method === 'POST') {
+        body = { ...messages[0], id: 'sent', seq: '2', senderId: 'me', ...JSON.parse(request.postData) }
+        messages.push(body)
+        chats[0].latest = body
+      } else body.items = messages.filter(row => Number(row.seq) > Number(url.searchParams.get('afterSeq')))
+    }
+    if (url.pathname.endsWith('/read')) {
+      body = JSON.parse(request.postData)
+      chats[0].readSeq = body.throughSeq
+      chats[0].unread = 0
+    }
+    if (url.pathname.endsWith('/assistant')) body = { welcome: '校园墙助手暂未开放', turns: [] }
+    await send('Fetch.fulfillRequest', { requestId, responseCode: 200,
+      responseHeaders: [{ name: 'Content-Type', value: 'application/json' }],
+      body: Buffer.from(JSON.stringify(body)).toString('base64') })
+  })
   for (const width of [320,390,520]) {
+    messages = [{ id: 'first', conversationId: 'room-0', seq: '1', senderId: 'peer', content: '明天一起自习吗？', createdAt: new Date().toISOString() }]
+    chats = Array.from({ length: 4 }, (_, index) => ({ id: 'room-' + index, name: '同学 ' + index,
+      readSeq: '0', peerReadSeq: '0', unread: index ? 0 : 1, latest: index ? null : messages[0] }))
     await send('Emulation.setDeviceMetricsOverride', {width,height:844,deviceScaleFactor:1,mobile:true});
-    await send('Page.navigate', {url:origin+'/#/pages/messages/index'});
+    await send('Page.navigate', {url:origin+'/?width='+width+'#/pages/messages/index'});
     await wait("document.querySelectorAll('.conversation').length === 4", '会话列表');
     assert.equal(await evaluate('document.documentElement.scrollWidth <= innerWidth'),true);
     assert.equal(await evaluate("document.querySelector('.chat-heading, .demo-note') === null"),true);
@@ -83,7 +115,7 @@ try {
     assert.equal(await evaluate("getComputedStyle(document.querySelector('.conversation'),'::before').backgroundColor"),'rgb(224, 233, 241)');
     assert.ok(await evaluate("document.querySelector('.chat-badge').getBoundingClientRect().height <= 20"));
     await clickElement("document.querySelector('.conversation')");
-    await wait("document.querySelector('.composer input') !== null", '聊天输入框');
+    await wait("document.querySelector('.composer input') && !document.querySelector('.initial-loading')", '聊天输入框和历史消息');
     assert.equal(await evaluate("document.querySelector('.send-button').getAttribute('disabled') !== null"),true);
     assert.equal(await evaluate("document.querySelector('.preview-banner, .chat-intro') === null"),true);
     assert.ok(await evaluate("document.querySelector('.message-row .avatar') !== null"));
@@ -97,6 +129,7 @@ try {
     await evaluate('uni.navigateBack()');
     await wait("document.querySelector('.conversation .chat-preview')?.textContent.includes('明天图书馆见')", '返回更新会话预览');
     await wait("document.querySelector('.conversation')?.querySelector('.chat-badge') === null", '未读清除');
+    assert.equal(chats[0].unread, 0, '已读请求应提交到接口')
     const list=await send('Page.captureScreenshot',{format:'png'});
     await writeFile(resolve(log,'list-'+width+'.png'),Buffer.from(list.data,'base64'));
   }

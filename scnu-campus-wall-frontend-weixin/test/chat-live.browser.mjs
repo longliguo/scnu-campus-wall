@@ -116,7 +116,8 @@ try {
   const shot=await send('Page.captureScreenshot',{format:'png'});await writeFile(resolve(log,'live-chat.png'),Buffer.from(shot.data,'base64'))
   sessionId=second
   await evaluate('uni.reLaunch({url:"/pages/messages/index"})')
-  await wait("document.querySelector('.chat-preview')?.textContent.includes('浏览器实时消息')",'会话预览更新')
+  await wait("document.querySelector('.assistant-pin .chat-preview')?.textContent === '校园墙助手暂未开放'",'未配置助手的置顶预览')
+  await wait("document.querySelector('.conversation .chat-preview')?.textContent.includes('浏览器实时消息')",'私信会话预览更新')
   const summary=await call('/chats',b.token,null,'GET')
   assert.equal(summary.items.find(item=>item.id===chat.id).unread,0,'实际展示后清除未读')
   await wait("document.querySelector('.nav-badge') === null",'零未读隐藏角标')

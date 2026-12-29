@@ -91,3 +91,31 @@ Element Plus 固定为 `2.13.0`，Vue 保持 `3.5.46`。`tsconfig.json` 显式�
 已有数据库需备份并经确认后执行 `docs/database/migrations/2026-12-02-content-audit.sql`（尚未执行时）及 `docs/database/migrations/2026-12-03-audit-policy.sql`，再执行 `docs/database/migrations/2026-12-04-async-post-audit.sql`，空库用完整初始化 SQL，再导入 `docs/database/moderation/seed.sql`。旧迁移产生的通过样本不再参与新结论复用；存量正式内容保持公开。本次不自动执行数据库迁移或导入，运行新版前必须先准备新表。
 
 管理页面无头浏览器测试：在管理端目录运行 `node test/audit.browser.mjs`（先启动开发服务，使用本地模拟接口）。
+
+## 消息未读计数
+
+底栏的消息角标合计未读点赞通知、评论通知和私信条数。没有未读时隐藏，超过 99 条时显示 `99`，服务端保留真实总数。
+
+WebSocket `/ws/chat` 在认证成功或重连后推送 `INBOX_COUNTS` 完整快照，包含 `like`、`comment` 和 `chat`。点赞、取消点赞、评论、私信及已读状态变化在事务提交后触发更新。前端直接应用快照，不轮询计数，也不因收到快照再发 HTTP 请求。`GET /api/v1/chats/unread-count` 按登录身份统计全部会话，返回 `{ "count": 0 }` 形式的结果，不接受客户端用户标识。
+
+## 校园墙助手
+
+单节点部署。默认首次保存时自动生成数据目录下的 assistant.key，重启后复用，无需手动配置。密钥与密文同目录，能读整个目录的人可解密数据。需要分开保管时，从首次启动起使用环境变量 `CAMPUS_ASSISTANT_MASTER_KEY`（32 字节安全随机数据的标准 Base64 编码，由密钥管理系统持久提供）。主密钥与服务 API Key 独立，切勿提交到仓库。配置与每位用户最近 20 轮问答使用 AES-GCM 加密，默认写入运行用户主目录下的 `.campus-wall/assistant`，可通过 `campus.assistant.directory` 指定持久卷。仅允许服务账号访问，备份时分别保管数据和主密钥。丢失或直接替换主密钥将无法读取已有数据。不要让多个实例并发写入此目录。
+
+助手默认关闭。管理员在「校园墙助手」填写 campus-wall-agent 的完整接口地址和该服务签发的 API Key，保存后下次请求生效。地址须以 `/v1/chat/completions` 结尾，不能含用户信息、查询参数或片段。仅当校园墙后端启用 `local` 且未启用 `prod` 时允许 HTTP，例如 `http://127.0.0.1:8090/v1/chat/completions`。其他环境必须使用 HTTPS。
+
+保留原地址时可留空 API Key 以沿用已保存的密钥，更换地址必须重新填写。点击「测试连接」会读取欢迎语并向已保存的服务发送一条固定问题，可能计费。更换服务后，用户后续提问会把此前最近 5 轮问答一并发送到新服务。
+
+模型与欢迎语由 agents 配置。欢迎语使用 agents 的 `campus.assistant.welcome`（环境变量 `CAMPUS_ASSISTANT_WELCOME`），修改后重启 agents。校园墙不保存或发送模型名称。小程序分块显示生成中的回答。上游明确报告截断、返回空回答或缺失结束标记时，后端不保存该轮，前端撤回临时回答并保留问题供重试。
+
+上游使用 Bearer 鉴权和 Chat Completions 的 `messages`、`stream=true`，不传 `model`，读取 SSE `choices[0].delta.content`，收到 `[DONE]` 后保存。欢迎语读取相同服务前缀下的 `GET /openapi/v1/assistant`，携带同一 Bearer 密钥及 `X-Campus-User: campus-wall`，不调用模型；agents 不可用时返回加载失败，不使用本地欢迎语兜底。旧配置文件继续可读，原模型和欢迎语字段忽略，已有聊天记录保留。问题最多 2000 字符，回答最多 16000 字符。反向代理需关闭流式响应缓冲。用户端 `GET /api/v1/assistant` 获取会话，`preview=true` 仅返回最后一轮，`POST /api/v1/assistant` 提交 `question`，返回 SSE，事件数据为 `text:`、`failure:` 加表单编码文本或 `done:`。管理端 `GET/PUT /api/admin/v1/assistant` 仅使用 `enabled`、`endpoint`、`apiKey` 保存配置，响应不返回密钥，`POST /api/admin/v1/assistant/test` 测试已保存的服务。
+
+从仓库根目录运行本地模拟页面测试（需要 Chrome 和已安装的前端依赖）：
+
+```powershell
+Set-Location scnu-campus-wall-frontend-admin
+npm run build
+Set-Location ../scnu-campus-wall-frontend-weixin
+node node_modules/@dcloudio/vite-plugin-uni/bin/uni.js build -p h5
+node test/assistant.browser.mjs
+```

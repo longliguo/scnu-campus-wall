@@ -1,136 +1,66 @@
 <script setup lang="ts">
 import { shallowRef } from 'vue'
 import { onLoad } from '@dcloudio/uni-app'
-import { api } from '../../api/community'
-import { showError } from '../../api/client'
-import { requireSession } from '../../ui'
+import SkyPage from '../../components/SkyPage.vue'
 import WallEmpty from '../../components/WallEmpty.vue'
+import VersionInfo from './VersionInfo.vue'
+import FeedbackForm from './FeedbackForm.vue'
 
-const content = shallowRef('')
-const saving = shallowRef(false)
-const section = shallowRef('rules')
+const titles = { rules: '社区规范与小黑屋', version: '版本信息', feedback: '问题反馈' }
+const section = shallowRef<keyof typeof titles>('rules')
 const rules = shallowRef(true)
-const groups = shallowRef<{ label: string; value: string }[][]>([])
-const diagnosticId = 'local-' + Date.now().toString(36)
 const policies = [
-  { title: '1 违反法律法规', items: ['遵守法律法规和学校规章。', '禁止侵害他人合法权益、煽动暴力、散布谣言或发布违法内容。'] },
-  { title: '2 违反校规', items: ['请勿发布代课、代考、作弊等违反学校规定的内容。', '尊重校园生活秩序，禁止冒用学校或他人名义。'] },
-  { title: '3 扰乱社区秩序', items: ['请按分类发帖，避免刷屏或反复发布相同内容。', '友善交流，避免人身攻击和泄露未经同意的个人信息。', '发现违规内容可从详情页提交举报。'] },
+  { title: '违反法律法规', items: ['遵守法律法规和学校规章。', '禁止侵害他人合法权益、煽动暴力、散布谣言或发布违法内容。'] },
+  { title: '违反校规', items: ['请勿发布代课、代考、作弊等违反学校规定的内容。', '尊重校园生活秩序，禁止冒用学校或他人名义。'] },
+  { title: '扰乱社区秩序', items: ['请按分类发帖，避免刷屏或反复发布相同内容。', '友善交流，避免人身攻击和泄露未经同意的个人信息。', '发现违规内容可从详情页提交举报。'] },
 ]
 
 onLoad(options => {
-  section.value = options?.section || 'rules'
-  if (section.value === 'rules') return
-  uni.setNavigationBarColor({ frontColor: '#000000', backgroundColor: '#f3f3f3' })
-  uni.setNavigationBarTitle({ title: section.value === 'version' ? '版本信息' : '问题反馈' })
-  if (section.value === 'version') loadVersion()
+  const name = options?.section
+  section.value = name === 'feedback' || name === 'version' ? name : 'rules'
 })
-
-function loadVersion() {
-  const app = uni.getAppBaseInfo()
-  const device = uni.getDeviceInfo()
-  const window = uni.getWindowInfo()
-  groups.value = [
-    [{ label: '基础库版本', value: app.SDKVersion || '—' }, { label: '微信版本', value: app.version || '—' },
-      { label: '系统类型', value: device.system || '—' }, { label: '平台', value: device.platform || '—' }],
-    [{ label: '设备品牌', value: device.brand || '—' }, { label: '设备型号', value: device.model || '—' },
-      { label: '性能等级', value: String('benchmarkLevel' in device ? device.benchmarkLevel ?? '—' : '—') },
-      { label: '像素比', value: String(window.pixelRatio) }],
-  ]
-}
-
-function copy(value: string) {
-  uni.setClipboardData({ data: value })
-}
-
-function copyVersion() {
-  copy(groups.value.flat().map(item => item.label + ' ' + item.value).join('\n'))
-}
-
-function permissions() {
-  // #ifdef MP-WEIXIN
-  uni.getSetting({
-    success(result) {
-      const status = Object.entries(result.authSetting).map(([key, value]) => key + ' · ' + (value ? '已授权' : '未授权')).join('\n')
-      uni.showModal({ title: '微信授权信息', content: status || '暂无授权记录', showCancel: false })
-    },
-    fail: showError,
-  })
-  // #endif
-  // #ifndef MP-WEIXIN
-  uni.showModal({ title: '微信授权信息', content: '当前运行在网页端。', showCancel: false })
-  // #endif
-}
-
-async function feedback() {
-  if (!content.value.trim() || saving.value || !requireSession()) return
-  saving.value = true
-  try {
-    await api.feedback(content.value)
-    content.value = ''
-    uni.showToast({ title: '反馈已记录', icon: 'none' })
-  } catch (error) { showError(error) }
-  finally { saving.value = false }
-}
-
 </script>
 
 <template>
-  <view v-if="section === 'version'" class="wall-page version-page">
-    <view v-for="(group, index) in groups" :key="index" class="version-group">
-      <view v-for="item in group" :key="item.label" class="row between version-row">
-        <text>{{ item.label }}</text><text class="version-value">{{ item.value }}</text>
+  <SkyPage :title="titles[section]" fallback="mine" :muted-scenery="section === 'rules' && rules">
+    <view class="sky-content">
+      <VersionInfo v-if="section === 'version'" />
+      <FeedbackForm v-else-if="section === 'feedback'" />
+      <view v-else class="rules-page">
+        <view class="rules-toggle row" role="tablist">
+          <button role="tab" :aria-selected="rules" :class="{ active: rules }" @tap="rules = true">社区规范</button>
+          <button role="tab" :aria-selected="!rules" :class="{ active: !rules }" @tap="rules = false">小黑屋</button>
+        </view>
+        <template v-if="rules">
+          <view class="sky-card intro row">
+            <text>南海华师校园墙致力于为同学提供友善、有序的交流空间。收到举报或发现违规时，将根据情况处理。</text>
+            <image class="writer" src="/static/wall/publish/mascot-write.svg" mode="aspectFit" aria-hidden="true" />
+          </view>
+          <view v-for="(policy, index) in policies" :key="policy.title" class="sky-card policy">
+            <view class="row rule-title"><text class="index">0{{ index + 1 }}</text>{{ policy.title }}</view>
+            <view v-for="line in policy.items" :key="line" class="rule-item">{{ line }}</view>
+          </view>
+        </template>
+        <view v-else class="rules-empty">
+          <WallEmpty scene="room" label="小黑屋还在建设中" />
+          <text>请遵守社区规范，友善交流哦~</text>
+        </view>
       </view>
     </view>
-    <view class="version-group">
-      <view class="row version-row"><text>诊断ID</text><text class="version-value">{{ diagnosticId }}</text>
-        <button class="copy" @tap="copy(diagnosticId)">复制</button></view>
-    </view>
-    <view class="row between version-actions">
-      <button @tap="permissions">微信授权信息</button><button @tap="copyVersion">复制版本信息</button>
-    </view>
-  </view>
-  <view v-else-if="section === 'rules'" class="wall-page rules-page">
-    <view class="rules-header"><view class="row rules-toggle">
-      <button :class="{ active: rules }" @tap="rules = true">社区规范</button>
-      <button :class="{ active: !rules }" @tap="rules = false">小黑屋</button>
-    </view></view>
-    <view v-if="rules" class="rules-content">
-      <text class="intro">南海华师校园墙致力于为同学提供友善、有序的交流空间。请大家遵守以下社区规范。收到举报或发现违规时，将根据情况处理。</text>
-      <text class="rule-title">违规行为的界定如下 👇</text>
-      <view v-for="policy in policies" :key="policy.title" class="policy">
-        <text class="rule-title">{{ policy.title }}</text>
-        <text v-for="(line, index) in policy.items" :key="line" class="rule-item">{{ index + 1 }}. {{ line }}</text>
-      </view>
-    </view>
-    <view v-else class="rules-empty"><WallEmpty label="小黑屋还在建设中，请遵守社区规范~" /></view>
-  </view>
-  <view v-else class="wall-page feedback-page">
-    <textarea v-model="content" class="field multiline" maxlength="1000" placeholder="描述你遇到的问题" />
-    <button class="wall-action" :disabled="saving || !content.trim()" @tap="feedback">提交反馈</button>
-  </view>
+  </SkyPage>
 </template>
 
 <style scoped>
-.rules-page, .version-page, .feedback-page { min-height: calc(100vh - 44px); }
-.rules-header { padding: 27rpx 0; background: #fff; box-shadow: 0 3rpx 8rpx #2221; }
-.rules-toggle { width: 70%; padding: 4rpx; gap: 0; margin: 0 auto; background: #ededed; border-radius: 8rpx; }
-.rules-toggle button, .rules-toggle uni-button { flex: 1; padding: 12rpx 5rpx; font-weight: 700; font-size: 25rpx; background: transparent; border-radius: 7rpx; }
-.rules-toggle .active { background: #fff; }
-.rules-content { margin: 24rpx 20rpx; background: #fff; padding: 28rpx; color: #111; font-size: 26rpx; line-height: 1.55; }
-.intro { display: block; text-indent: 2em; margin-bottom: 24rpx; }
-.rule-title { display: block; font-size: 29rpx; font-weight: 750; }
-.policy { margin-top: 23rpx; }
-.rule-item { display: block; }
-.rules-empty { margin-top: 27vh; }
-.version-page { padding: 20rpx 22rpx; }
-.version-group { border-radius: 21rpx; background: #fff; overflow: hidden; margin-bottom: 24rpx; }
-.version-row { min-height: 101rpx; padding: 11rpx 30rpx; color: #222; border-bottom: 1rpx solid #f4f4f4; }
-.version-row:last-child { border-bottom: 0; }
-.version-value { margin-left: auto; text-align: right; overflow-wrap: anywhere; }
-.copy { color: #12a868; padding: 0; background: transparent; }
-.version-actions { padding: 38rpx 17rpx; }
-.version-actions button, .version-actions uni-button { background: #f7f7f7; color: #444; padding: 19rpx 25rpx; border-radius: 5rpx; box-shadow: 0 2rpx 9rpx #1111; font-size: 26rpx; }
-.feedback-page { padding: 28rpx; }
-.feedback-page .wall-action { margin-top: 40rpx; }
+.rules-toggle { gap: 0; padding: 4px; margin: 3px 0 13px; background: #ffffffb5; box-shadow: 0 0 0 1px #ccdeef; border-radius: 15px; }
+.rules-toggle button { flex: 1; padding: 0; line-height: 40px; font-size: 15px; font-weight: 500; color: #546d88; background: transparent; border-radius: 12px; }
+.rules-toggle .active { color: white; font-weight: 650; background: linear-gradient(110deg, #138dec, #0564c9); box-shadow: 0 2px 6px #116cbc26; }
+.rules-page .intro { gap: 11px; padding: 15px 12px 15px 15px; line-height: 1.72; background: linear-gradient(103deg, #fff 55%, #e4f6ff); color: #294966; font-size: 14px; }
+.writer { flex: none; width: min(23vw, 88px); height: 73px; }
+.policy { padding: 15px 16px 14px; }
+.rule-title { font-size: 16px; font-weight: 700; margin-bottom: 8px; gap: 8px; }
+.index { background: #e6f4ff; color: #026dc6; border-radius: 7px; width: 25px; line-height: 25px; text-align: center; font-weight: 700; font-size: 14px; }
+.rule-item { position: relative; padding-left: 18px; margin-top: 4px; line-height: 1.65; color: #3c5875; font-size: 14px; }
+.rule-item::before { content: ''; position: absolute; top: 9px; left: 3px; width: 5px; height: 5px; border-radius: 50%; background: #4799d9; }
+.rules-empty { margin-top: 10vh; text-align: center; font-size: 14px; color: #536e8a; }
+.rules-empty :deep(.wall-empty) { color: #192f49; gap: 20px; font-size: 18px; font-weight: 700; margin-bottom: 7px; }
 </style>

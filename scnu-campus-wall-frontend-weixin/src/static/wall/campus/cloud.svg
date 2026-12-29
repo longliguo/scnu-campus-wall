@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 174 60">
+  <defs>
+    <linearGradient id="cloud" x2="0" y2="1">
+      <stop offset=".5" stop-color="#fff" stop-opacity=".85"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#cloud)" d="M0 57Q3 50 16 51 23 37 34 41 45 18 69 35 74 28 80 33 89 15 107 23 114 8 130 17 144-3 160 14 172 12 182 19V60H0Z"/>
+  <path fill="#fff" opacity=".47" d="M11 24q5-6 14-4 9-13 22-2 9-1 14 6Z"/>
+</svg>

@@ -12,9 +12,10 @@ export function validateSelection(files: ImageSelection[], count: number) {
 }
 
 /** 选择后检查再交给页面；后端仍独立核验文件。 */
-export function chooseImages(options: UniApp.ChooseImageOptions) {
+export function chooseImages(options: UniApp.ChooseImageOptions, onChecking?: (active: boolean) => void) {
   const success = options.success
   uni.chooseImage({ ...options, async success(result) {
+    onChecking?.(true)
     try {
       const paths = typeof result.tempFilePaths === 'string' ? [result.tempFilePaths] : result.tempFilePaths
       const files = result.tempFiles as (UniApp.ChooseImageSuccessCallbackResultFile & { type?: string })[]
@@ -31,6 +32,8 @@ export function chooseImages(options: UniApp.ChooseImageOptions) {
       success?.(result)
     } catch (error) {
       uni.showToast({ title: error instanceof Error ? error.message : '无法识别图片，请重新选择', icon: 'none' })
+    } finally {
+      onChecking?.(false)
     }
   } })
 }
