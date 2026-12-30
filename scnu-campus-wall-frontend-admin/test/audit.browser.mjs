@@ -95,13 +95,42 @@ try {
       else if(String(url).includes('/me')) {if(window.__expired)return new Response('{}',{status:401});body={username:'test-operator'};}
       else if(String(url).endsWith('/audits/settings')) {if(options.method==='PUT'){if(window.__settingsFail){window.__settingsFail=false;return new Response(JSON.stringify({message:'测试保存失败'}),{status:500,headers:{'Content-Type':'application/json'}});}const value=JSON.parse(options.body);window.__settingsSaves.push(value);Object.assign(window.__settings,value);sessionStorage.setItem('audit-settings-fixture',JSON.stringify(window.__settings));}body=window.__settings;}
       else if(String(url).includes('/audits/pages')) {if(window.__refreshFail){window.__refreshFail=false;return new Response('unavailable',{status:500});}const page=Number(new URL(String(url),location.origin).searchParams.get('page'));const status=new URL(String(url),location.origin).searchParams.get('status')||'PENDING';body={items:rows.slice((page-1)*20,page*20).map(row=>({...row,status})),total:rows.length};}
-      else if(String(url).includes('/decision')) {window.__decisions.push(JSON.parse(options.body));if(window.__decisionDelay){window.__decisionDelay=false;await new Promise(resolve=>window.__finishDecision=resolve);}if(window.__decisionFailure){const code=window.__decisionFailure;window.__decisionFailure=0;return new Response(JSON.stringify({message:'测试审核失败'}),{status:code,headers:{'Content-Type':'application/json'}});}body={};}
+      else if(String(url).includes('/decision')) {window.__decisionId=String(url).split('/').at(-2);window.__decisions.push(JSON.parse(options.body));if(window.__decisionDelay){window.__decisionDelay=false;await new Promise(resolve=>window.__finishDecision=resolve);}if(window.__decisionFailure){const code=window.__decisionFailure;window.__decisionFailure=0;return new Response(JSON.stringify({message:'测试审核失败'}),{status:code,headers:{'Content-Type':'application/json'}});}body={};}
       else body={items:[],total:0};
       return new Response(JSON.stringify(body),{status:200,headers:{'Content-Type':'application/json'}});
     };
   ` })
   await send('Page.navigate', {url:(process.env.TEST_ORIGIN || 'http://127.0.0.1:5174')+'/#audits'})
   await wait(`document.querySelector('h1')?.textContent === '内容审核' && document.querySelectorAll('tbody tr.el-table__row').length === 20`, '显示待审核首屏')
+  assert.ok(await evaluate(`document.querySelector('.audit-detail .full-content')?.textContent.length > 3900`), '桌面首条审核全文直接可读')
+  await clickElement(`document.querySelectorAll('.queue-entry')[1]`)
+  await wait(`document.querySelector('.audit-detail .full-content')?.textContent === '审核样本1'`, '选择队列第二条同步更新详情')
+  await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false })
+  assert.equal(await evaluate(`(() => {const paper=document.querySelector('.letter');return paper.scrollHeight===paper.clientHeight})()`),true,'信纸装饰不让短正文和审核说明多出滚动条')
+  await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false })
+  await clickElement(`document.querySelector('[aria-label="下一条"]')`)
+  await wait(`document.querySelector('.audit-detail .full-content')?.textContent==='审核样本2'`, '下一条切换审核对象')
+  await clickElement(`document.querySelector('[aria-label="上一条"]')`)
+  await click('拒绝')
+  await wait(`document.querySelector('.decision [role="alert"]')?.textContent==='请填写拒绝原因'`, '双栏拒绝必填原因')
+  assert.equal(await evaluate('window.__decisions.length'),0)
+  await fill('#inline-audit-reason', '  重复内容  ')
+  await evaluate('window.__decisionFailure=500;window.__decisionDelay=true')
+  await click('拒绝')
+  await wait(`typeof window.__finishDecision==='function' && document.querySelector('#inline-audit-reason').disabled`, '提交期间禁用双栏审核')
+  assert.ok(await evaluate(`[...document.querySelectorAll('.queue-entry,.record-controls button,.status-filter button,.el-pager li')].every(b=>b.disabled||b.classList.contains('is-disabled'))`),'提交中不能切换审核对象')
+  await evaluate('window.__finishDecision()')
+  await wait(`document.querySelector('.decision [role="alert"]')?.textContent==='测试审核失败'`, '双栏保留失败反馈')
+  assert.equal(await evaluate(`document.querySelector('#inline-audit-reason').value.trim()`),'重复内容')
+  await click('拒绝')
+  await wait(`window.__decisions.length===2 && document.querySelector('.queue-entry').getAttribute('aria-pressed')==='true'`, '拒绝成功刷新队列')
+  assert.equal(await evaluate('window.__decisionId'),'audit-1')
+  assert.deepEqual(await evaluate('window.__decisions[1]'),{approved:false,reason:'重复内容'})
+  await click('通过审核')
+  await wait(`window.__decisions.length===3 && !document.querySelector('#inline-audit-reason')?.disabled`, '双栏通过审核')
+  assert.equal(await evaluate('window.__decisionId'),'audit-0')
+  assert.deepEqual(await evaluate('window.__decisions[2]'),{approved:true,reason:''})
+  await click('自动审核配置')
   await wait(`document.querySelector('#aliyun-audit-enabled') && !document.querySelector('fieldset').disabled`, '审核配置加载')
   await clickElement(`document.querySelector('#aliyun-audit-enabled')`)
   await click('保存审核配置')
@@ -113,12 +142,20 @@ try {
   await wait(`document.body.textContent.includes('测试保存失败')`, '保存失败明确反馈')
   assert.equal(await evaluate(`document.querySelector('#bailian-audit-enabled').checked`), true)
   await reloadPage()
+  await wait(`document.querySelector('.audit-detail .full-content') !== null`, '刷新后恢复双栏审核')
+  await click('自动审核配置')
   await wait(`window.__settingsSaves?.length === 0 && document.querySelector('#aliyun-audit-enabled')?.checked === false && document.querySelector('fieldset')?.disabled === false`, '重新加载后保留已保存的开关')
   assert.equal(await evaluate(`document.querySelector('#bailian-audit-enabled').checked`), false)
+  await clickElement(`document.querySelector('.settings-card').closest('.el-drawer').querySelector('.el-drawer__close-btn')`)
+  await wait(`!document.querySelector('.el-drawer')`,'关闭审核配置返回队列')
   await writeFile(resolve(log,'audit-layout.png'),Buffer.from((await send('Page.captureScreenshot',{format:'png'})).data,'base64'))
   await send('Emulation.setDeviceMetricsOverride', { width: 600, height: 900, deviceScaleFactor: 1, mobile: false })
   assert.ok(await evaluate(`document.documentElement.scrollWidth <= window.innerWidth`), '窄屏不出现页面级横向溢出')
   await writeFile(resolve(log,'audit-narrow.png'),Buffer.from((await send('Page.captureScreenshot',{format:'png'})).data,'base64'))
+  await clickElement(`document.querySelector('.queue-entry')`)
+  await wait(`document.querySelector('.el-drawer #audit-reason') !== null`, '窄屏点队列打开审核抽屉')
+  await click('关闭')
+  await wait(`!document.querySelector('.el-drawer')`,'窄屏关闭返回队列')
   await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false })
   await click('查看审核')
   await wait(`document.querySelector('#audit-reason') !== null`, '打开审核详情')
@@ -196,6 +233,26 @@ try {
   await click('通过')
   await wait(`document.querySelector('h1')?.textContent==='管理端登录'`, '失效会话403返回登录')
   assert.equal(await evaluate('window.__decisions.length'),6,'失效后不自动补执行审批')
+  for (const [width, height] of [[1920,966],[1280,720],[844,390],[390,844],[320,568]]) {
+    await send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:false})
+    assert.ok(await evaluate(`(() => {
+      const art = document.querySelector('.login-campus')
+      const controls = [...document.querySelectorAll('form input,form button,form [role="alert"]')]
+      if (!art || document.documentElement.scrollWidth > innerWidth) return false
+      if (getComputedStyle(art, '::before').pointerEvents !== 'none') return false
+      const scene = art.getBoundingClientRect()
+      return controls.length >= 4 && controls.every(el => {
+        const rect = el.getBoundingClientRect()
+        const separate = rect.left >= scene.right || rect.top >= scene.bottom
+        return separate && rect.left >= 0 && rect.right <= innerWidth && rect.height > 0
+      })
+    })()`),width+'px 登录控件及失效提示与校园插画分区显示')
+  }
+  await send('Emulation.setDeviceMetricsOverride',{width:1280,height:900,deviceScaleFactor:1,mobile:false})
+  await clickElement(`document.querySelector('button[aria-label="显示密码"]')`)
+  assert.equal(await evaluate(`document.querySelector('#admin-password').type`),'text','可查看输入且不提交表单')
+  await clickElement(`document.querySelector('button[aria-label="隐藏密码"]')`)
+  assert.equal(await evaluate(`document.querySelector('#admin-password').type`),'password','可重新隐藏输入')
   await click('登录')
   assert.equal(await evaluate('window.__logins.length'),0,'空表单不发送登录请求')
   await fill('[name="username"]','  测试管理员  ')
@@ -220,6 +277,6 @@ try {
   await wait(`document.querySelector('h1')?.textContent==='管理端登录'`, '再次退出成功')
   assert.equal(await evaluate(`document.querySelector('[name="password"]').value`),'','重新显示登录表单时密码为空')
   assert.equal(runtimeErrors,0)
-  console.log('PASS：审核配置与六状态、审批及分页、XSS；延迟禁用与重复提交、失败保留、刷新失败恢复、Tab焦点与Escape、403会话判断不重放；回车登录与空格、断网恢复、退出失败重试；运行时错误0（模拟接口）')
+  console.log('PASS：审核配置与六状态，双栏和抽屉审批，分页和 XSS，延迟禁用、重复提交与失败恢复，键盘焦点，403 会话判断，登录和退出，运行时错误0（模拟接口）')
   await send('Browser.close', {}, null)
 } finally {socket?.close();chrome.kill()}

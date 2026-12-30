@@ -106,6 +106,7 @@ try {
     };
   ` });
   const origin=process.env.TEST_ORIGIN||'http://127.0.0.1:5174';
+  const emptyTitles={audits:'暂无待人工审核的内容',reports:'暂无待处理举报',posts:'暂无帖子',comments:'暂无评论',users:'暂无用户',feedback:'暂无待处理反馈'};
   for(const [key,title] of [['audits','内容审核'],['reports','举报处理'],['posts','帖子管理'],['comments','评论管理'],['users','用户管理'],['feedback','反馈管理']]) {
     await send('Page.navigate',{url:origin+'/#'+key});
     await reloadPage();
@@ -115,7 +116,10 @@ try {
       await reloadPage();
       await wait(`document.querySelector('h1')?.textContent===${JSON.stringify(title)} && document.querySelector('.list-footer')?.getAttribute('aria-busy')==='false' && document.querySelectorAll('tbody tr.el-table__row').length===${Math.min(count,20)}`,title+'首屏'+count);
       assert.equal(await evaluate(`document.querySelector('.el-pagination__total').textContent.includes('${count}')`),true,title+'总数');
-      if(count===0) assert.equal(await evaluate(`document.querySelector('.list-footer').textContent.includes('暂无内容')`),true);
+      if(count===0) {
+        assert.equal(await evaluate(`document.querySelector('.list-footer .empty-state h3')?.innerText`),emptyTitles[key],title+'空态与当前列表一致');
+        assert.equal(await evaluate(`document.querySelectorAll('.el-table__body-wrapper:has(.el-table__empty-block)').length===0 || !document.querySelector('.el-table__body-wrapper').offsetHeight`),true,title+'空态无重复占位行');
+      }
       const last=Math.max(1,Math.ceil(count/20));
       if(last>1) {
         await clickElement(`Array.from(document.querySelectorAll('.el-pager li.number')).find(item=>item.textContent.trim()==='${last}')`);
@@ -136,7 +140,11 @@ try {
       await evaluate(`new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))`);
       assert.equal(await evaluate(`document.documentElement.scrollWidth<=document.documentElement.clientWidth`),true,title+'长标识窄屏不撑开页面');
     }
-    await evaluate(`window.scrollTo(0,document.body.scrollHeight); new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))`);
+    await evaluate(`(() => {
+      const area=document.querySelector('.queue')||document.querySelector('.page-content');
+      area.scrollTop=area.scrollHeight;
+      return new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+    })()`);
     assert.equal(await evaluate('window.__requests.length'),requestsBeforeScroll,title+'滚动不追加请求');
     await evaluate(`sessionStorage.setItem('list-fail','true')`);
     await reloadPage();
@@ -169,12 +177,74 @@ try {
   await wait(`document.querySelector('nav')!==null && document.querySelector('h1')!==null`,'空hash保持可用页面');
   await click('分类管理');
   await wait(`document.querySelector('h1')?.textContent==='分类管理' && document.querySelectorAll('tbody tr.el-table__row').length===1`,'长分类字段显示');
+  assert.equal(await evaluate(`document.querySelector('.category-preview')?.textContent.includes('长分类'.repeat(8))`),true,'微信发布预览显示可发布的分类全名');
+  await click('仅浏览 0');
+  await wait(`!document.querySelector('tbody tr.el-table__row') && document.querySelector('.category-preview').textContent.includes('长分类')`,'管理列表筛选不改变微信预览');
+  await click('全部 1');
   for(const width of [600,390,1280]) {
     await send('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:false});
     await evaluate(`new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))`);
     assert.equal(await evaluate(`document.documentElement.scrollWidth<=document.documentElement.clientWidth`),true,'长分类字段不撑开页面');
   }
+  // 压缩可用高度，让末尾菜单与页签都排到背景上，命中检测使用实际屏幕坐标。
+  await send('Emulation.setDeviceMetricsOverride',{width:1280,height:500,deviceScaleFactor:1,mobile:false});
+  for (const title of ['内容审核','举报处理','评论管理','反馈管理','校园墙助手','帖子管理']) {
+    await clickElement(`Array.from(document.querySelectorAll('nav button')).find(b=>b.textContent.trim()===${JSON.stringify(title)})`);
+    await wait(`document.querySelector('h1')?.textContent===${JSON.stringify(title)}`,title+'菜单切换');
+  }
+  const hit = async selector => {
+    const point = await evaluate(`(() => {
+      const b = document.querySelector(${JSON.stringify(selector)});
+      if (!b) return null;
+      b.scrollIntoView({block:'nearest'});
+      const {x,y,width,height} = b.getBoundingClientRect();
+      const point = {x:x+width/2,y:y+height/2};
+      return b.contains(document.elementFromPoint(point.x,point.y)) ? point : null;
+    })()`);
+    assert.ok(point,selector+'可见且未被背景遮挡');
+    for (const type of ['mousePressed','mouseReleased']) await send('Input.dispatchMouseEvent',{type,...point,button:'left',clickCount:1});
+  };
+  await hit('nav [aria-label="反馈管理"]');
+  await wait(`document.querySelector('h1')?.textContent==='反馈管理'`,'图上菜单点击可用');
+  const positions = () => evaluate(`[...document.querySelectorAll('nav button,.page-tab button,.more-tabs,.admin-tools,.page-heading,.panel')].map(el=>{
+    const {x,y,width,height}=el.getBoundingClientRect();
+    return [x,y,width,height];
+  })`);
+  const withArt = await positions();
+  for (const selector of ['.page-tabs','.sidebar']) {
+    assert.equal(await evaluate(`(() => {
+      const region=document.querySelector('${selector}'), bg=getComputedStyle(region,'::before');
+      return bg.backgroundImage!=='none' && +bg.opacity>0 && +bg.opacity<=0.3 &&
+        bg.pointerEvents==='none' && getComputedStyle(region).opacity==='1';
+    })()`),true,selector+'仅装饰背景降低不透明度且不接收点击');
+  }
+  await evaluate(`const noArt = document.createElement('style'); noArt.textContent='.page-tabs::before,.sidebar::before { content: none !important }'; document.head.append(noArt); void 0`);
+  assert.deepEqual(await positions(),withArt,'校景不占空间，隐藏背景不移动功能区');
+  await evaluate('noArt.remove()');
+  await hit('.page-tab:nth-last-child(2) .tab-select');
+  await wait(`document.querySelector('.page-tab:nth-last-child(2)').classList.contains('active')`,'校景上方的页签可直接点击');
+  const tools = await evaluate(`document.querySelector('.admin-tools').getBoundingClientRect().x`);
+  await hit('.page-tabs .more-tabs');
+  const nextTab = await evaluate(`document.querySelector('.tab-menu button').textContent.trim()`);
+  await hit('.tab-menu button');
+  await wait(`document.querySelector('.page-tab [aria-current="page"]')?.textContent.trim()===${JSON.stringify(nextTab)} && document.querySelector('h1').textContent===${JSON.stringify(nextTab)}`,'溢出页签可切换且当前页可见');
+  await hit('.page-tab.active .close-tab');
+  await wait(`document.querySelector('h1').textContent!==${JSON.stringify(nextTab)}`,'关闭当前页签切换到相邻页面');
+  await hit('[aria-label="收起导航"]');
+  await hit('[aria-label="展开导航"]');
+  assert.equal(await evaluate(`document.querySelector('.admin-tools').getBoundingClientRect().x`),tools,'页签增减、导航折叠不挤占账号区');
+  await send('Emulation.setDeviceMetricsOverride',{width:360,height:540,deviceScaleFactor:1,mobile:false});
+  await hit('.mobile-nav-toggle');
+  await evaluate(`new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))`);
+  assert.equal(await evaluate(`document.activeElement===document.querySelector('nav [aria-current="page"]')`),true,'窗口缩窄后立即打开菜单，焦点留在当前入口');
+  await hit('nav [aria-label="校园墙助手"]');
+  await wait(`document.querySelector('h1').textContent==='校园墙助手' && !document.querySelector('nav').offsetWidth`,'移动端菜单可滚到背景区域并正常切换');
+  await hit('.mobile-nav-toggle');
+  await send('Emulation.setDeviceMetricsOverride',{width:1280,height:720,deviceScaleFactor:1,mobile:false});
+  await wait(`document.querySelector('.mobile-nav-toggle').getAttribute('aria-expanded')==='false'`,'切回桌面收起移动菜单');
+  await send('Emulation.setDeviceMetricsOverride',{width:360,height:540,deviceScaleFactor:1,mobile:false});
+  assert.equal(await evaluate(`document.querySelector('.mobile-backdrop')===null`),true,'再次缩窄不会残留遮罩');
   assert.equal(runtimeErrors,0,'浏览器运行时错误');
-  console.log('PASS：六类列表7种数量的分页与空态、跳页边界、滚动不追加、错误重试、离页迟到响应、401回登录；hash直达与前进后退、非法及空hash；运行时错误0（模拟接口）');
+  console.log('PASS：六类列表分页、空态与错误恢复，路由导航，分类预览，校景区域的菜单与页签点击、折叠和移动切换，运行时错误0（模拟接口）');
   await send('Browser.close',{},null);
 } finally {socket?.close();chrome.kill()}

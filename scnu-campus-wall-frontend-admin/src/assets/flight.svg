@@ -1,0 +1,16 @@
+<svg class="paperRoute" viewBox="0 0 224 125" preserveAspectRatio="xMaxYMin meet" fill="none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <path d="M-6 107C26 61 77 96 116 75C145 59 118 37 109 57C96 37 71 71 118 74C140 75 160 60 175 41" stroke="#63a2c9" stroke-width="1.45" stroke-linecap="round" stroke-dasharray="4.7 5.5"/>
+    <g transform="translate(162 6) rotate(-5 18 18)" stroke-linejoin="round" stroke-linecap="round">
+      <path d="M1 14L41 1L29 36L18 25L10 29L12 20Z" fill="#fbfeff" stroke="#5597cb" stroke-width="1.7"/>
+      <path d="M10.4 28.3L12 20L40.7 1L18 25Z" fill="#8acbf2" stroke="#5597cb" stroke-width="1.4"/>
+      <path d="M18 25L29 36L41 1Z" fill="#d4efff" stroke="#5597cb" stroke-width="1.4"/>
+    </g>
+    <g fill="#e795a9">
+      <path d="M126 30Q131 19 139 23Q136 31 126 30Z"/>
+      <path d="M202 74Q194 65 200 60Q207 64 202 74Z"/>
+      <path d="M27 66Q30 59 36 61Q34 66 27 66Z"/>
+    </g>
+    <path d="M163 92q3-10 12-10q-2 9-12 10Z" fill="#9bc79b"/>
+    <path d="M154 6q1 7 6 8q-5 1-6 7q-1-6-6-7q5-1 6-8Z" fill="#f2bf59"/>
+    <circle cx="204" cy="40" r="2.4" fill="#f3ba57"/>
+  </svg>

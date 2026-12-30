@@ -20,8 +20,12 @@
 
 ### 管理后台
 
+管理后台支持折叠导航、多页签切换和窄屏布局，列表保留页码分页。内容审核在桌面端并排展示队列与详情，窄屏下使用抽屉查看；分类管理提供发布权限筛选和微信端预览。详细操作见[管理端开发说明](docs/development.md#管理端)。
+
+![管理端登录](docs/images/admin-login.png)
 ![内容审核](docs/images/admin-audits.png)
 ![帖子管理](docs/images/admin-posts.png)
+![分类管理与微信端发布预览](docs/images/admin-categories.png)
 
 ## 主要功能
 

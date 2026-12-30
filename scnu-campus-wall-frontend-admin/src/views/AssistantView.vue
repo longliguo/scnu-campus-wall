@@ -51,7 +51,8 @@ onMounted(() => run('load'))
 </script>
 
 <template>
-  <section class="assistant-card">
+  <div class="page-heading"><h1>校园墙助手</h1></div>
+  <section class="assistant-card panel">
     <form v-if="form" @submit.prevent="run('save')">
       <fieldset :disabled="busy">
         <label class="toggle"><input v-model="form.enabled" type="checkbox">启用校园墙助手</label>
@@ -69,10 +70,13 @@ onMounted(() => run('load'))
 </template>
 
 <style scoped>
-.assistant-card { max-width: 720px; border: 1px solid #e3e5ea; padding: 24px; border-radius: 10px; background: white; }
+.assistant-card { max-width: 760px; padding: clamp(16px, 3vw, 32px); }
+fieldset > div { display: flex; gap: 10px; flex-wrap: wrap; }
+fieldset .el-button { margin: 0; min-height: 38px; }
 fieldset, label { display: grid; gap: 18px; min-width: 0; padding: 0; border: 0; }
 label { gap: 8px; font-size: 14px; }
 .toggle { display: flex; align-items: center; font-weight: 600; }
-input:not([type=checkbox]) { width: 100%; box-sizing: border-box; border: 1px solid #ccd4df; border-radius: 6px; padding: 10px; font: inherit; }
+input:not([type=checkbox]) { width: 100%; min-width: 0; border: 1px solid var(--el-border-color); border-radius: 9px; padding: 10px; font: inherit; }
+input[type=checkbox] { width: 18px; height: 18px; margin: 0; }
 [role=status] { color: #126c56; }
 </style>
